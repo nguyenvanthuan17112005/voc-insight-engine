@@ -21,4 +21,17 @@ jira_*
 
 __local
 target/
+rust_dashboard/target/
+frontend/node_modules/
+frontend/dist/
+node_modules/
+dist/
+*.db
+*.sqlite
+*.pem
+*.p12
+*.pfx
+*.log
+.env.*
+!.env.example
 

@@ -1,213 +1,96 @@
+mod auth;
+mod models;
+mod routes;
+
 use std::env;
-use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::net::{TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
-use std::thread;
+use std::net::SocketAddr;
+use std::path::PathBuf;
 
-fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push(' '),
-            c => out.push(c),
-        }
-    }
-    out
-}
+use axum::{
+    routing::{get, patch, post},
+    Router,
+};
+use sqlx::postgres::PgPoolOptions;
+use tower_http::{
+    cors::CorsLayer,
+    services::{ServeDir, ServeFile},
+};
+use tracing_subscriber::EnvFilter;
 
-fn parse_csv_line(line: &str) -> Vec<String> {
-    let mut fields = Vec::new();
-    let mut current = String::new();
-    let mut in_quotes = false;
-    let mut chars = line.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '"' {
-            if in_quotes && chars.peek() == Some(&'"') {
-                current.push('"');
-                chars.next();
-            } else {
-                in_quotes = !in_quotes;
-            }
-        } else if c == ',' && !in_quotes {
-            fields.push(current);
-            current = String::new();
-        } else {
-            current.push(c);
-        }
-    }
-    fields.push(current);
-    fields
-}
+use crate::models::AppState;
 
-fn read_csv_as_json(path: &Path, limit: usize, source_tag: Option<&str>) -> String {
-    let content = match fs::read_to_string(path) {
-        Ok(c) => c,
-        Err(_) => return "[]".to_string(),
-    };
-    let mut lines = content.lines();
-    let headers: Vec<String> = match lines.next() {
-        Some(h) => parse_csv_line(h),
-        None => return "[]".to_string(),
-    };
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::from_default_env().add_directive("info".parse().unwrap()))
+        .init();
 
-    let mut rows_json = Vec::new();
-    for line in lines.take(limit) {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let values = parse_csv_line(line);
-        let mut pairs = Vec::new();
-        if let Some(tag) = source_tag {
-            pairs.push(format!("\"_source_file\":\"{}\"", json_escape(tag)));
-        }
-        for (idx, key) in headers.iter().enumerate() {
-            let val = values.get(idx).map(|s| s.as_str()).unwrap_or("");
-            pairs.push(format!("\"{}\":\"{}\"", json_escape(key), json_escape(val)));
-        }
-        rows_json.push(format!("{{{}}}", pairs.join(",")));
-    }
-    format!("[{}]", rows_json.join(","))
-}
-
-fn read_quarantine_json(root: &Path) -> String {
-    let qdir = root.join("5_layer_core/1_controlled_intake/intake_output_b2b_pilot/quarantine_queue");
-    let entries = match fs::read_dir(&qdir) {
-        Ok(e) => e,
-        Err(_) => return "[]".to_string(),
-    };
-    let mut all_items = Vec::new();
-    for entry in entries.flatten() {
-        let p = entry.path();
-        if p.extension().and_then(|s| s.to_str()) == Some("csv") {
-            let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("quarantine.csv");
-            let arr = read_csv_as_json(&p, 100, Some(fname));
-            let trimmed = arr.trim_start_matches('[').trim_end_matches(']');
-            if !trimmed.is_empty() {
-                all_items.push(trimmed.to_string());
-            }
-        }
-    }
-    format!("[{}]", all_items.join(","))
-}
-
-fn send_response(mut stream: TcpStream, status: &str, content_type: &str, body: &str) {
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
-        body.len()
+    let database_url = env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "postgresql://voc:voc@localhost:5432/voc_insight".to_string());
+    let ai_engine_url = env::var("AI_ENGINE_URL")
+        .unwrap_or_else(|_| "http://127.0.0.1:8001".to_string())
+        .trim_end_matches('/')
+        .to_string();
+    let static_dir = PathBuf::from(
+        env::var("FRONTEND_DIST_DIR").unwrap_or_else(|_| "../frontend/dist".to_string()),
     );
-    let _ = stream.write_all(response.as_bytes());
-    let _ = stream.flush();
-}
+    let port: u16 = env::var("PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8080);
 
-fn handle_client(stream: TcpStream, workspace_root: PathBuf) {
-    let mut reader = BufReader::new(&stream);
-    let mut request_line = String::new();
-    if reader.read_line(&mut request_line).is_err() {
-        return;
-    }
-    let path = request_line
-        .split_whitespace()
-        .nth(1)
-        .unwrap_or("/")
-        .split('?')
-        .next()
-        .unwrap_or("/");
+    let pool = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(&database_url)
+        .await
+        .expect("Failed to connect to PostgreSQL");
 
-    match path {
-        "/" | "/index.html" => {
-            let html_path = workspace_root.join("rust_dashboard/static/index.html");
-            match fs::read_to_string(&html_path) {
-                Ok(html) => send_response(stream, "200 OK", "text/html; charset=utf-8", &html),
-                Err(e) => send_response(
-                    stream,
-                    "500 Internal Server Error",
-                    "text/plain; charset=utf-8",
-                    &format!("Failed to load UI: {e}"),
-                ),
-            }
-        }
-        "/api/layer1" => serve_json_file(
-            stream,
-            &workspace_root.join("5_layer_core/1_controlled_intake/intake_output_b2b_pilot/normalized_store/coverage_report.json"),
-        ),
-        "/api/quarantine" => {
-            let body = read_quarantine_json(&workspace_root);
-            send_response(stream, "200 OK", "application/json; charset=utf-8", &body);
-        }
-        "/api/layer2" => serve_json_file(
-            stream,
-            &workspace_root.join("5_layer_core/2_nlp_classification/nlp_output/classification_summary.json"),
-        ),
-        "/api/review" => {
-            let p = workspace_root.join("5_layer_core/2_nlp_classification/nlp_output/review_candidates.csv");
-            let body = read_csv_as_json(&p, 50, None);
-            send_response(stream, "200 OK", "application/json; charset=utf-8", &body);
-        }
-        "/api/layer3" => serve_json_file(
-            stream,
-            &workspace_root.join("5_layer_core/3_measurement_service/measurement_output/measurement_snapshot.json"),
-        ),
-        "/api/layer4" => serve_json_file(
-            stream,
-            &workspace_root.join("5_layer_core/4_insight_workspace/workspace_output/report_bundle.json"),
-        ),
-        "/api/layer5" => serve_json_file(
-            stream,
-            &workspace_root.join("5_layer_core/5_human_review_governance/governance_output/report_registry.json"),
-        ),
-        _ => send_response(
-            stream,
-            "404 Not Found",
-            "application/json; charset=utf-8",
-            "{\"error\":\"Not found\"}",
-        ),
-    }
-}
+    sqlx::migrate!("../db/migrations")
+        .run(&pool)
+        .await
+        .expect("Failed to run SQLx PostgreSQL migrations");
 
-fn serve_json_file(stream: TcpStream, path: &Path) {
-    match fs::read_to_string(path) {
-        Ok(content) => send_response(stream, "200 OK", "application/json; charset=utf-8", &content),
-        Err(e) => {
-            let msg = format!(
-                "{{\"error\":\"File not found\",\"path\":\"{}\",\"detail\":\"{}\"}}",
-                json_escape(&path.display().to_string()),
-                json_escape(&e.to_string())
-            );
-            send_response(stream, "404 Not Found", "application/json; charset=utf-8", &msg);
-        }
-    }
-}
+    let state = AppState {
+        pool,
+        http: reqwest::Client::new(),
+        ai_engine_url,
+    };
 
-fn resolve_workspace_root() -> PathBuf {
-    let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    if cwd.join("5_layer_core").exists() {
-        return cwd;
-    }
-    if let Some(parent) = cwd.parent() {
-        if parent.join("5_layer_core").exists() {
-            return parent.to_path_buf();
-        }
-    }
-    cwd
-}
+    let api_router = Router::new()
+        .route("/health", get(routes::health))
+        .route("/auth/login", post(auth::login))
+        .route("/overview", get(routes::get_overview))
+        .route("/explorer", get(routes::get_explorer))
+        .route("/item/:record_id", get(routes::get_item_detail).delete(routes::delete_item))
+        .route("/review/queue", get(routes::get_review_queue))
+        .route("/review/decision", post(routes::submit_review_decision))
+        .route("/intake", get(routes::get_intake))
+        .route("/intake/validate", post(routes::proxy_intake_validate))
+        .route("/intake/ingest", post(routes::proxy_intake_ingest))
+        .route("/reports", get(routes::get_reports))
+        .route("/reports/generate", post(routes::proxy_reports_generate))
+        .route("/reports/export", get(routes::export_report))
+        .route("/reports/:report_id/transition", post(routes::transition_report))
+        .route("/actions", get(routes::get_actions).post(routes::create_action))
+        .route("/actions/:action_id", patch(routes::update_action))
+        .route("/governance", get(routes::get_governance))
+        .route("/ai/providers", get(routes::proxy_ai_providers))
+        .route("/ai/evaluation", get(routes::proxy_ai_evaluation))
+        .route("/ai/analyze", post(routes::proxy_ai_analyze))
+        .route("/copilot/ask", post(routes::proxy_copilot_ask))
+        .route("/intelligence/summary", get(routes::proxy_intelligence_summary))
+        .with_state(state);
 
-fn main() {
-    let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
-    let addr = format!("127.0.0.1:{port}");
-    let workspace_root = resolve_workspace_root();
-    let listener = TcpListener::bind(&addr).expect("Failed to bind TCP listener");
+    let index_html = static_dir.join("index.html");
+    let spa = ServeDir::new(&static_dir).not_found_service(ServeFile::new(index_html));
 
-    println!("SongNhat VoC 5-Layer Dashboard running at http://{addr}");
-    println!("Workspace root: {}", workspace_root.display());
+    let app = Router::new()
+        .nest("/api", api_router)
+        .fallback_service(spa)
+        .layer(CorsLayer::permissive());
 
-    for stream in listener.incoming().flatten() {
-        let root = workspace_root.clone();
-        thread::spawn(move || handle_client(stream, root));
-    }
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    tracing::info!("SongNhat VoC Axum+SQLx Backend listening on http://{addr}");
+    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    axum::serve(listener, app).await.unwrap();
 }
