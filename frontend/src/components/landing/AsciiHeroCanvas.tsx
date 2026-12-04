@@ -1,87 +1,106 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { SIGNATURE_EASE } from "./MotionPrimitives";
 
-export type RenderMode = "ascii" | "dither" | "dots" | "binary" | "squares";
-
-const MODES: Array<{ id: RenderMode; label: string }> = [
-  { id: "ascii", label: "ASCII Typography" },
-  { id: "dither", label: "Bayer Dither" },
-  { id: "dots", label: "Halftone Dots" },
-  { id: "binary", label: "Binary" },
-  { id: "squares", label: "Pixel Grid" },
+const LEFT_SIGNALS = [
+  { id: "l1", label: "“Giao phụ tùng chậm 2 ngày”", sub: "Phiếu dịch vụ" },
+  { id: "l2", label: "“Kỹ thuật hỗ trợ tận tâm”", sub: "Khảo sát B2B" },
+  { id: "l3", label: "“Nhiệt độ ca đêm tăng nhẹ”", sub: "Vận hành" },
 ];
 
-const RAW_FEEDBACK_LINES = [
-  { text: "“Biến tần báo lỗi quá nhiệt khi chạy ca đêm, cần hỗ trợ gấp...”", y: 0.22, x: 0.04 },
-  { text: "“Báo giá rõ ràng nhưng giao hàng kho Đồng Nai hơi chậm.”", y: 0.41, x: 0.06 },
-  { text: "“Đội kỹ thuật hỗ trợ cân chỉnh đồng tâm rất nhiệt tình.”", y: 0.61, x: 0.04 },
-  { text: "“Đề nghị kiểm tra lại tiến độ bảo hành đơn hàng quý 4.”", y: 0.80, x: 0.07 },
-];
-
-const INSIGHT_CALLOUTS = [
-  {
-    tag: "An toàn · Ưu tiên",
-    span: "“quá nhiệt · dừng dây chuyền”",
-    id: "REC_0842",
-    color: "#F87171",
-    x: 0.67,
-    y: 0.23,
-  },
-  {
-    tag: "Tiến độ giao hàng",
-    span: "“giao kho Đồng Nai chậm”",
-    id: "REC_0119",
-    color: "#FBBF24",
-    x: 0.69,
-    y: 0.50,
-  },
-  {
-    tag: "Hỗ trợ kỹ thuật",
-    span: "“cân chỉnh đồng tâm nhiệt tình”",
-    id: "REC_0405",
-    color: "#34D399",
-    x: 0.67,
-    y: 0.77,
-  },
+const RIGHT_SIGNALS = [
+  { id: "r1", title: "Chủ đề · ABSA", sub: "Phân tách đa khía cạnh" },
+  { id: "r2", title: "Cảm xúc · 92%", sub: "Ưu tiên cảnh báo nhiệt độ" },
+  { id: "r3", title: "Minh chứng · Gốc", sub: "Trích đoạn đã che PII" },
 ];
 
 const ASCII_RAMP = " .:-=+*#%@";
 
-/**
- * Signed density of an abstract human head-and-shoulders silhouette centered at (0.5, 0.52).
- * Purely geometric & typographic — no machinery, no audio/microphone imagery.
- */
-function humanSilhouetteDensity(nx: number, ny: number): number {
-  // Head (centered at x=0.50, y=0.33)
-  const hdx = (nx - 0.5) / 0.082;
-  const hdy = (ny - 0.33) / 0.145;
-  const headDist = Math.sqrt(hdx * hdx + hdy * hdy);
-  const head = Math.max(0, 1 - headDist);
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
 
-  // Neck
-  const neckX = Math.abs(nx - 0.5) / 0.036;
-  const neckY = ny > 0.44 && ny < 0.56 ? 1 : 0;
-  const neck = neckY ? Math.max(0, 1 - neckX) * 0.85 : 0;
-
-  // Shoulders / Torso arc (centered at x=0.50, y=0.84)
-  const sdx = (nx - 0.5) / 0.21;
-  const sdy = (ny - 0.84) / 0.31;
-  const shDist = Math.sqrt(sdx * sdx + sdy * sdy);
-  const shoulders = ny >= 0.50 ? Math.max(0, 1 - shDist) : 0;
-
-  return Math.min(1, Math.max(head, neck, shoulders));
+function cubicBezier(
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number],
+  p3: [number, number],
+  t: number
+): [number, number] {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+  return [
+    uuu * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + ttt * p3[0],
+    uuu * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + ttt * p3[1],
+  ];
 }
 
-export function AsciiHeroCanvas({
-  mode,
-  onChangeMode,
-}: {
-  mode: RenderMode;
-  onChangeMode: (m: RenderMode) => void;
-}) {
+function sampleSculpture(
+  nx: number,
+  ny: number,
+  lightX: number,
+  lightY: number
+): { density: number; shade: number } {
+  const cx = 0.5;
+  const dx = nx - cx;
+
+  const headY = 0.305;
+  const jawTaper = ny > headY ? Math.max(0.68, 1 - (ny - headY) * 1.45) : 1;
+  const rxHead = 0.082 * jawTaper;
+  const ryHead = 0.148;
+  const hd = Math.hypot(dx / rxHead, (ny - headY) / ryHead);
+
+  const neckInY = ny >= 0.41 && ny <= 0.545;
+  const neckW = 0.035 + Math.max(0, (ny - 0.45) * 0.09);
+  const nd = neckInY ? Math.abs(dx) / neckW : 2;
+
+  const shY = 0.805;
+  const shd = ny >= 0.485 ? Math.hypot(dx / 0.235, (ny - shY) / 0.325) : 2;
+
+  const minDist = Math.min(hd, nd, shd);
+  if (minDist >= 1.12) return { density: 0, shade: 0 };
+
+  const density = Math.max(0, Math.min(1, (1.12 - minDist) / 0.92));
+  const nxSurf = Math.max(-1, Math.min(1, dx / 0.14));
+  const nySurf = Math.max(-1, Math.min(1, (ny - 0.38) / 0.35));
+  const nzSurf = Math.sqrt(Math.max(0.08, 1 - nxSurf * nxSurf * 0.65 - nySurf * nySurf * 0.35));
+
+  const lx = lightX - cx;
+  const ly = lightY - 0.38;
+  const lLen = Math.hypot(lx, ly, 0.72) || 1;
+  const dot = Math.max(0, (nxSurf * lx + nySurf * ly + nzSurf * 0.72) / lLen);
+  const rim = density > 0.12 && density < 0.46 ? 0.22 : 0;
+  const shade = Math.min(1, density * (0.34 + dot * 0.74) + rim);
+
+  return { density, shade };
+}
+
+export function AsciiHeroCanvas() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [splitPct, setSplitPct] = useState(48);
-  const [dragging, setDragging] = useState(false);
+  const pointerRef = useRef({ x: 0.56, y: 0.36, active: false });
+  const reducedMotion = useReducedMotion();
+
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+
+  const isFinePointer =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(pointer: fine)").matches;
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    const id = window.setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % LEFT_SIGNALS.length);
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [reducedMotion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -89,246 +108,390 @@ export function AsciiHeroCanvas({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-    let frame = 0;
     let rafId = 0;
+    let elapsed = 0;
+    let lastTs = performance.now();
+    let smoothLightX = 0.58;
+    let smoothLightY = 0.34;
 
-    // Data particles flowing gently into the human silhouette
-    const particles = Array.from({ length: 90 }, (_, i) => ({
-      x: ((i * 137.5) % 100) / 100,
-      y: ((i * 61.3) % 100) / 100,
-      speed: 0.00028 + (i % 6) * 0.00009,
+    const particles = Array.from({ length: 30 }, (_, i) => ({
+      lane: i % 3,
+      phase: i / 30 + (i % 3) * 0.08,
+      speed: 0.11 + (i % 4) * 0.014,
       size: 1.5 + (i % 3) * 0.6,
+      glyph: i % 6 === 0 ? "+" : null,
     }));
 
-    const render = () => {
-      if (!reducedMotion) frame += 1;
-      const w = canvas.width;
-      const h = canvas.height;
-      const splitX = Math.floor((splitPct / 100) * w);
+    const resizeCanvas = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const rect = parent.getBoundingClientRect();
+      const w = Math.max(320, Math.floor(rect.width));
+      const h = Math.max(320, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    };
 
-      // Deep editorial obsidian background with subtle ambient depth
-      ctx.fillStyle = "#040406";
-      ctx.fillRect(0, 0, w, h);
+    resizeCanvas();
+    const ro = new ResizeObserver(resizeCanvas);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
 
-      const ambient = ctx.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, w * 0.48);
-      ambient.addColorStop(0, "rgba(16, 185, 129, 0.14)");
-      ambient.addColorStop(0.55, "rgba(15, 23, 42, 0.18)");
-      ambient.addColorStop(1, "rgba(4, 4, 6, 0)");
-      ctx.fillStyle = ambient;
-      ctx.fillRect(0, 0, w, h);
+    const render = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
 
-      // =====================================================
-      // LEFT HALF: BEFORE — Raw Vietnamese Customer Voice + Data Particles
-      // =====================================================
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, splitX, h);
-      ctx.clip();
-
-      // Subtle data particles
-      for (const p of particles) {
-        const px = ((p.x + frame * p.speed) % 1) * w;
-        const py = p.y * h + Math.sin(frame * 0.015 + p.x * 8) * 5;
-        ctx.fillStyle = "rgba(161, 161, 170, 0.32)";
-        ctx.fillRect(px, py, p.size, p.size);
+      if (!reducedMotion) {
+        elapsed += dt;
+        const targetX = pointerRef.current.active
+          ? pointerRef.current.x
+          : 0.56 + Math.sin(elapsed * 0.45) * 0.07;
+        const targetY = pointerRef.current.active
+          ? pointerRef.current.y
+          : 0.34 + Math.cos(elapsed * 0.6) * 0.05;
+        const alpha = 1 - Math.exp(-6 * dt);
+        smoothLightX += (targetX - smoothLightX) * alpha;
+        smoothLightY += (targetY - smoothLightY) * alpha;
       }
 
-      // Soft ghost of human silhouette in raw data particles
-      for (let y = 24; y < h - 20; y += 14) {
-        for (let x = 24; x < splitX; x += 14) {
-          const d = humanSilhouetteDensity(x / w, y / h);
-          if (d > 0.18) {
-            ctx.fillStyle = `rgba(212, 212, 216, ${d * 0.24})`;
-            ctx.fillRect(x, y, 2, 2);
-          }
-        }
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      const isWide = w >= 920;
+
+      ctx.fillStyle = "#030504";
+      ctx.fillRect(0, 0, w, h);
+
+      const radial = ctx.createRadialGradient(
+        w * smoothLightX,
+        h * smoothLightY,
+        24,
+        w * 0.5,
+        h * 0.48,
+        w * 0.48
+      );
+      radial.addColorStop(0, "rgba(16, 185, 129, 0.16)");
+      radial.addColorStop(0.5, "rgba(6, 30, 22, 0.18)");
+      radial.addColorStop(1, "rgba(3, 5, 4, 0)");
+      ctx.fillStyle = radial;
+      ctx.fillRect(0, 0, w, h);
+
+      const leftAnchors: [number, number][] = isWide
+        ? [
+            [w * 0.23, h * 0.25],
+            [w * 0.21, h * 0.5],
+            [w * 0.23, h * 0.75],
+          ]
+        : [
+            [w * 0.06, h * 0.28],
+            [w * 0.05, h * 0.5],
+            [w * 0.06, h * 0.72],
+          ];
+
+      const rightAnchors: [number, number][] = isWide
+        ? [
+            [w * 0.77, h * 0.25],
+            [w * 0.79, h * 0.5],
+            [w * 0.77, h * 0.75],
+          ]
+        : [
+            [w * 0.94, h * 0.28],
+            [w * 0.95, h * 0.5],
+            [w * 0.94, h * 0.72],
+          ];
+
+      const coreIn: [number, number][] = [
+        [w * 0.45, h * 0.34],
+        [w * 0.44, h * 0.49],
+        [w * 0.42, h * 0.66],
+      ];
+      const coreOut: [number, number][] = [
+        [w * 0.55, h * 0.34],
+        [w * 0.56, h * 0.49],
+        [w * 0.58, h * 0.66],
+      ];
+
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 3; i++) {
+        const la = leftAnchors[i];
+        const ci = coreIn[i];
+        const co = coreOut[i];
+        const ra = rightAnchors[i];
+
+        const gradIn = ctx.createLinearGradient(la[0], la[1], ci[0], ci[1]);
+        gradIn.addColorStop(0, "rgba(161, 161, 170, 0.04)");
+        gradIn.addColorStop(1, "rgba(16, 185, 129, 0.2)");
+        ctx.strokeStyle = gradIn;
+        ctx.beginPath();
+        ctx.moveTo(la[0], la[1]);
+        ctx.bezierCurveTo(la[0] + w * 0.08, la[1], ci[0] - w * 0.07, ci[1], ci[0], ci[1]);
+        ctx.stroke();
+
+        const gradOut = ctx.createLinearGradient(co[0], co[1], ra[0], ra[1]);
+        gradOut.addColorStop(0, "rgba(52, 211, 153, 0.24)");
+        gradOut.addColorStop(1, "rgba(16, 185, 129, 0.04)");
+        ctx.strokeStyle = gradOut;
+        ctx.beginPath();
+        ctx.moveTo(co[0], co[1]);
+        ctx.bezierCurveTo(co[0] + w * 0.07, co[1], ra[0] - w * 0.08, ra[1], ra[0], ra[1]);
+        ctx.stroke();
       }
 
-      // Raw Vietnamese feedback lines
-      ctx.font = '400 13.5px "Inter", sans-serif';
-      RAW_FEEDBACK_LINES.forEach((line, idx) => {
-        const drift = reducedMotion ? 0 : Math.sin(frame * 0.012 + idx * 1.4) * 6;
-        const lx = line.x * w + drift;
-        const ly = line.y * h;
-        ctx.fillStyle = idx % 2 === 0 ? "rgba(244, 244, 245, 0.84)" : "rgba(161, 161, 170, 0.64)";
-        ctx.fillText(line.text, lx, ly);
-      });
+      const cellW = isWide ? 8 : 7;
+      const cellH = isWide ? 10 : 9;
+      const startX = Math.floor(w * (isWide ? 0.25 : 0.14));
+      const endX = Math.ceil(w * (isWide ? 0.75 : 0.86));
+      const startY = Math.floor(h * 0.08);
+      const endY = Math.ceil(h * 0.94);
 
-      ctx.restore();
+      ctx.font = '600 9.5px "JetBrains Mono", monospace';
+      ctx.textBaseline = "middle";
 
-      // =====================================================
-      // RIGHT HALF: AFTER — Abstract Human Silhouette in ASCII / Dither + Structured VoC
-      // =====================================================
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(splitX, 0, w - splitX, h);
-      ctx.clip();
-
-      const cellW = mode === "dither" ? 7 : mode === "dots" ? 10 : 9;
-      const cellH = mode === "dither" ? 7 : mode === "dots" ? 10 : 12;
-
-      ctx.font = '600 10.5px "JetBrains Mono", monospace';
-      for (let y = 18; y < h - 18; y += cellH) {
-        for (let x = Math.max(16, splitX - 12); x < w - 16; x += cellW) {
+      for (let y = startY; y < endY; y += cellH) {
+        const rowIdx = Math.floor(y / cellH) % 4;
+        for (let x = startX; x < endX; x += cellW) {
           const nx = x / w;
           const ny = y / h;
-          const sil = humanSilhouetteDensity(nx, ny);
-          const wave = Math.sin(ny * 16 - frame * 0.03) * 0.08;
-          const val = Math.min(1, sil + (sil > 0.08 ? wave : 0));
+          const { density, shade } = sampleSculpture(nx, ny, smoothLightX, smoothLightY);
+          if (density <= 0.04) continue;
 
-          if (val < 0.14) continue;
+          const wave = reducedMotion
+            ? 0
+            : Math.sin(ny * 5.2 - elapsed * 0.75) * 0.032 +
+              Math.cos(nx * 4.5 + elapsed * 0.5) * 0.02;
+          const val = Math.max(0, Math.min(1, shade + wave));
+          if (val < 0.08) continue;
 
-          // Color gradient across the abstract human silhouette (emerald -> cyan/white rim)
-          const isCore = val > 0.55;
-          const color = isCore ? "#34D399" : ny < 0.45 ? "#A7F3D0" : "rgba(228, 228, 231, 0.72)";
-
-          if (mode === "ascii") {
-            const ch = ASCII_RAMP[Math.min(ASCII_RAMP.length - 1, Math.floor(val * ASCII_RAMP.length))];
-            ctx.fillStyle = color;
-            ctx.fillText(ch, x, y);
-          } else if (mode === "dither") {
-            const bayer = (((x / cellW) % 2) + ((y / cellH) % 2) * 2) / 4;
-            if (val > bayer * 0.72) {
-              ctx.fillStyle = isCore ? "#10B981" : "#E4E4E7";
-              ctx.fillRect(x, y, 4.5, 4.5);
-            }
-          } else if (mode === "dots") {
-            const rad = Math.max(1, val * 4.4);
+          if (val < 0.28) {
+            const radius = Math.max(0.8, ((val - 0.08) / 0.2) * 2.4);
             ctx.beginPath();
-            ctx.arc(x + cellW / 2, y + cellH / 2, rad, 0, Math.PI * 2);
-            ctx.fillStyle = color;
+            ctx.arc(x + cellW * 0.5, y + cellH * 0.5, radius, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(16, 185, 129, 0.34)";
             ctx.fill();
-          } else if (mode === "binary") {
-            const bit = (x + y + (reducedMotion ? 0 : Math.floor(frame / 14))) % 2 === 0 ? "1" : "0";
-            ctx.fillStyle = isCore ? "#34D399" : "rgba(16, 185, 129, 0.45)";
-            ctx.fillText(bit, x, y);
+          } else if (val < 0.54) {
+            const colIdx = Math.floor(x / cellW) % 4;
+            const threshold = BAYER_4X4[rowIdx][colIdx] / 16;
+            if ((val - 0.26) / 0.32 > threshold * 0.85) {
+              ctx.fillStyle =
+                val > 0.44 ? "rgba(52, 211, 153, 0.68)" : "rgba(16, 185, 129, 0.48)";
+              ctx.fillRect(x + 1.5, y + 2, 3.8, 3.8);
+            }
           } else {
-            ctx.fillStyle = color;
-            ctx.fillRect(x + 1, y + 1, cellW - 2.5, cellH - 3.5);
+            const ch =
+              ASCII_RAMP[Math.min(ASCII_RAMP.length - 1, Math.floor(val * ASCII_RAMP.length))];
+            ctx.fillStyle =
+              val > 0.8 ? "#ECFDF5" : val > 0.66 ? "#A7F3D0" : "#34D399";
+            ctx.fillText(ch, x, y + cellH * 0.5);
           }
         }
       }
 
-      // Structured VoC Insight Callouts positioned cleanly on right
-      for (const c of INSIGHT_CALLOUTS) {
-        const cx = c.x * w;
-        const cy = c.y * h - 28;
-        const bw = 340;
-        const bh = 56;
+      const cycleTime = reducedMotion ? 0.35 : elapsed;
+      for (const p of particles) {
+        const lane = p.lane;
+        const progress = (p.phase + cycleTime * p.speed) % 1;
+        const la = leftAnchors[lane];
+        const ci = coreIn[lane];
+        const co = coreOut[lane];
+        const ra = rightAnchors[lane];
 
-        ctx.fillStyle = "rgba(8, 10, 14, 0.92)";
-        ctx.fillRect(cx, cy, bw, bh);
-        ctx.strokeStyle = c.color;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(cx, cy, bw, bh);
+        let px = 0;
+        let py = 0;
+        let alpha = 0;
+        let isOutput = false;
 
-        ctx.font = '600 10.5px "JetBrains Mono", monospace';
-        ctx.fillStyle = c.color;
-        ctx.fillText(`${c.tag.toUpperCase()}  ·  ${c.id}`, cx + 14, cy + 20);
+        if (progress < 0.44) {
+          const t = progress / 0.44;
+          [px, py] = cubicBezier(
+            la,
+            [la[0] + w * 0.08, la[1]],
+            [ci[0] - w * 0.07, ci[1]],
+            ci,
+            t
+          );
+          alpha = Math.sin(t * Math.PI) * 0.78;
+        } else if (progress < 0.56) {
+          const t = (progress - 0.44) / 0.12;
+          px = ci[0] + (co[0] - ci[0]) * t;
+          py = ci[1] + (co[1] - ci[1]) * t + Math.sin(t * Math.PI) * -6;
+          alpha = 0.85;
+          isOutput = t > 0.5;
+        } else {
+          const t = (progress - 0.56) / 0.44;
+          [px, py] = cubicBezier(
+            co,
+            [co[0] + w * 0.07, co[1]],
+            [ra[0] - w * 0.08, ra[1]],
+            ra,
+            t
+          );
+          alpha = Math.sin(t * Math.PI) * 0.92;
+          isOutput = true;
+        }
 
-        ctx.font = '500 12.5px "Inter", sans-serif';
-        ctx.fillStyle = "#F4F4F5";
-        ctx.fillText(c.span, cx + 14, cy + 42);
+        if (alpha <= 0.05) continue;
+
+        ctx.fillStyle = isOutput
+          ? `rgba(52, 211, 153, ${alpha.toFixed(2)})`
+          : `rgba(228, 228, 231, ${(alpha * 0.75).toFixed(2)})`;
+
+        if (p.glyph) {
+          ctx.font = '600 10px "JetBrains Mono", monospace';
+          ctx.fillText(p.glyph, px, py);
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-
-      ctx.restore();
-
-      // Split Divider Line
-      ctx.strokeStyle = "rgba(255,255,255,0.85)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(splitX, 0);
-      ctx.lineTo(splitX, h);
-      ctx.stroke();
 
       if (!reducedMotion) {
         rafId = requestAnimationFrame(render);
       }
     };
 
-    render();
-    return () => cancelAnimationFrame(rafId);
-  }, [splitPct, mode]);
+    rafId = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [reducedMotion]);
 
-  const handleMove = (clientX: number) => {
-    if (!dragging) return;
-    const el = containerRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const pct = Math.max(14, Math.min(86, ((clientX - rect.left) / rect.width) * 100));
-    setSplitPct(pct);
+  const handlePointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    pointerRef.current = { x: nx, y: ny, active: true };
+
+    if (!reducedMotion && isFinePointer) {
+      setParallax({
+        x: (nx - 0.5) * 8,
+        y: (ny - 0.5) * 6,
+      });
+    }
+  };
+
+  const handlePointerLeave = () => {
+    pointerRef.current.active = false;
+    if (parallax.x !== 0 || parallax.y !== 0) {
+      setParallax({ x: 0, y: 0 });
+    }
   };
 
   return (
     <div
       ref={containerRef}
-      onMouseMove={(e) => handleMove(e.clientX)}
-      onMouseUp={() => setDragging(false)}
-      onMouseLeave={() => setDragging(false)}
-      onTouchMove={(e) => {
-        if (e.touches[0]) {
-          const el = containerRef.current;
-          if (!el) return;
-          const rect = el.getBoundingClientRect();
-          setSplitPct(Math.max(14, Math.min(86, ((e.touches[0].clientX - rect.left) / rect.width) * 100)));
-        }
-      }}
-      className="relative overflow-hidden border border-white/15 bg-[#040406] select-none"
+      onMouseMove={handlePointerMove}
+      onMouseLeave={handlePointerLeave}
+      className="relative w-full"
     >
-      {/* Clean Editorial BEFORE / AFTER labels */}
-      <div className="pointer-events-none absolute top-4 left-4 z-20 border border-white/15 bg-black/80 px-2.5 py-1 font-mono text-[10px] tracking-widest text-zinc-200 backdrop-blur-xs">
-        PHẢN HỒI THÔ ĐA KÊNH
-      </div>
-      <div className="pointer-events-none absolute top-4 right-4 z-20 border border-emerald-500/40 bg-black/80 px-2.5 py-1 font-mono text-[10px] tracking-widest text-emerald-400 backdrop-blur-xs">
-        CHỦ ĐỀ · CẢM XÚC · MINH CHỨNG
-      </div>
+      {/* Borderless Seamless Sculptural Stage */}
+      <div
+        className="relative h-[340px] w-full sm:h-[430px] lg:h-[520px]"
+        style={{
+          maskImage:
+            "radial-gradient(ellipse 90% 90% at 50% 50%, black 65%, transparent 100%)",
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          aria-label="Hình tượng dữ liệu ASCII: Phản hồi chuyển hóa thành chủ đề, cảm xúc và bằng chứng"
+          className="block h-full w-full"
+        />
 
-      {/* Interactive Split Stage */}
-      <div className="relative flex w-full items-center justify-center overflow-hidden bg-[#040406] aspect-[16/10] sm:aspect-[16/7] lg:h-[460px] lg:aspect-auto">
-        <canvas ref={canvasRef} width={1280} height={460} className="h-full w-full object-contain lg:object-cover" />
-
-        <button
-          type="button"
-          aria-label="Kéo để so sánh phản hồi thô và trí tuệ khách hàng"
-          onMouseDown={() => setDragging(true)}
-          onTouchStart={() => setDragging(true)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") setSplitPct((p) => Math.max(14, p - 4));
-            if (e.key === "ArrowRight") setSplitPct((p) => Math.min(86, p + 4));
-          }}
-          style={{ left: `${splitPct}%` }}
-          className="absolute top-1/2 z-20 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border border-white/75 bg-[#040406]/95 font-mono text-xs text-white shadow-lg transition hover:scale-105 hover:border-emerald-400 hover:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        {/* Whisper-quiet Borderless Left Signals (Desktop) */}
+        <div
+          style={
+            reducedMotion || !isFinePointer
+              ? undefined
+              : {
+                  transform: `translate3d(${-parallax.x * 0.45}px, ${-parallax.y * 0.45}px, 0)`,
+                  transition: "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+                }
+          }
+          className="pointer-events-none absolute inset-y-0 left-2 hidden w-[235px] flex-col justify-center gap-10 lg:flex xl:left-6 xl:w-[265px]"
         >
-          &lt; &gt;
-        </button>
-      </div>
-
-      {/* Bottom Visual Mode Strip */}
-      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#07070A]/95 px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => onChangeMode(m.id)}
-              className={`cursor-pointer border px-2.5 py-1 font-mono text-[11px] transition-all ${
-                mode === m.id
-                  ? "border-white bg-white font-semibold text-black"
-                  : "border-white/15 bg-transparent text-zinc-300 hover:border-white/45 hover:text-white"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+          {LEFT_SIGNALS.map((sig, idx) => {
+            const isActive = idx === activeIdx;
+            return (
+              <motion.div
+                key={sig.id}
+                animate={
+                  reducedMotion
+                    ? undefined
+                    : { opacity: isActive ? 0.95 : 0.42, x: isActive ? 4 : 0 }
+                }
+                transition={{ duration: 0.5, ease: SIGNATURE_EASE }}
+                className="pl-2"
+              >
+                <div className="font-mono text-[10px] tracking-widest text-zinc-500">
+                  {sig.sub}
+                </div>
+                <div className="mt-1 text-sm font-normal text-zinc-200">
+                  {sig.label}
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
 
-        <span className="hidden font-mono text-[10.5px] uppercase tracking-widest text-zinc-400 md:inline">
-          KÉO THANH &lt; &gt; ĐỂ XEM PHẢN HỒI THÔ CHUYỂN THÀNH CHỦ ĐỀ &amp; MINH CHỨNG
-        </span>
+        {/* Borderless Floating Right Signals (Desktop) */}
+        <div
+          style={
+            reducedMotion || !isFinePointer
+              ? undefined
+              : {
+                  transform: `translate3d(${parallax.x * 0.55}px, ${parallax.y * 0.55}px, 0)`,
+                  transition: "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+                }
+          }
+          className="pointer-events-none absolute inset-y-0 right-2 hidden w-[235px] flex-col justify-center gap-10 lg:flex xl:right-6 xl:w-[265px]"
+        >
+          {RIGHT_SIGNALS.map((sig, idx) => {
+            const isActive = idx === activeIdx;
+            return (
+              <motion.div
+                key={sig.id}
+                animate={
+                  reducedMotion
+                    ? undefined
+                    : { opacity: isActive ? 1 : 0.46, x: isActive ? -4 : 0 }
+                }
+                transition={{ duration: 0.5, ease: SIGNATURE_EASE }}
+                className="border-l border-emerald-400/35 pl-3.5"
+              >
+                <div className="text-sm font-medium text-emerald-300">
+                  {sig.title}
+                </div>
+                <div className="mt-1 text-xs text-zinc-400">{sig.sub}</div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tablet & Mobile Minimalist Signal Strip (Zero Cards/Borders) */}
+      <div className="mt-4 grid grid-cols-2 gap-6 px-2 lg:hidden">
+        <div className="space-y-3">
+          {LEFT_SIGNALS.slice(0, 2).map((sig) => (
+            <div key={sig.id}>
+              <div className="font-mono text-[10px] text-zinc-500">{sig.sub}</div>
+              <div className="mt-0.5 text-xs text-zinc-200">{sig.label}</div>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-3">
+          {RIGHT_SIGNALS.slice(0, 2).map((sig) => (
+            <div key={sig.id} className="border-l border-emerald-400/35 pl-3">
+              <div className="text-xs font-medium text-emerald-300">{sig.title}</div>
+              <div className="mt-0.5 text-[11px] text-zinc-400">{sig.sub}</div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -101,14 +101,11 @@ export function EChartBox({
   }, [spec]);
 
   return (
-    <div className="rounded-[2px] border border-zinc-900/20 bg-white p-3.5 shadow-[2px_2px_0px_rgba(9,9,11,0.06)] dark:border-zinc-800 dark:bg-[#111115]">
+    <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-[#181B22]">
       {spec.title && (
-        <div className="mb-2 flex items-center justify-between border-b border-zinc-900/10 pb-1.5 dark:border-zinc-800">
-          <span className="font-display text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100">
+        <div className="mb-3 border-b border-slate-100 pb-2 dark:border-zinc-800/80">
+          <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
             {spec.title}
-          </span>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-400">
-            ECHARTS::LIVE
           </span>
         </div>
       )}

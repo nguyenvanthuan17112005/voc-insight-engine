@@ -1,40 +1,43 @@
 import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
   AlertTriangle,
   BarChart3,
   Bot,
   Building2,
   Database,
+  Eye,
   HelpCircle,
+  History,
+  Info,
   MessageSquare,
   Package,
   RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
+  Table2,
   Trash2,
   User,
 } from "lucide-react";
-import { AsciiSignalStrip } from "@/components/ui/AsciiMotif";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EChartBox, type ChartSpec } from "@/components/EChartBox";
 import { apiRequest, sentVariant } from "@/lib/api";
-import { sentimentLabelVi } from "@/locales/vi-VN";
+import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { RoleType } from "@/types/voc";
 
 interface Citation {
   record_id: string;
-  customer_id: string;
-  product_id: string;
-  channel: string;
-  theme_label: string;
+  customer_id?: string;
+  product_id?: string;
+  channel?: string;
+  theme_label?: string;
   sentiment: string;
-  priority_flag: boolean;
-  evidence_span: string;
-  excerpt: string;
+  priority_flag?: boolean;
+  evidence_span?: string;
+  excerpt?: string;
 }
 
 interface CopilotReply {
@@ -51,9 +54,9 @@ interface CopilotReply {
 
 interface ChatTurn {
   id: string;
-  role: "user" | "assistant";
-  content: string;
+  question: string;
   reply?: CopilotReply;
+  error?: string;
 }
 
 interface IntelligenceSummary {
@@ -88,14 +91,85 @@ interface IntelligenceSummary {
   }>;
 }
 
-const QUICK_PROMPTS = [
-  "Tổng hợp nhanh tình hình VoC và các vấn đề nổi bật hiện nay",
-  "Vẽ biểu đồ phân bố chủ đề phản hồi khách hàng",
-  "So sánh chất lượng phản hồi giữa các sản phẩm",
-  "Đề xuất các hành động cải thiện nội bộ ưu tiên",
-  "Liệt kê các sự cố an toàn hoặc cảnh báo ưu tiên cần xử lý ngay",
-  "Lịch sử tương tác của khách hàng có mức độ rủi ro cao nhất",
+const PROMPT_GROUPS: Array<{ title: string; prompts: string[] }> = [
+  {
+    title: "Tổng quan & Chủ đề",
+    prompts: [
+      "Tổng hợp nhanh tình hình VoC và các vấn đề nổi bật hiện nay",
+      "Vẽ biểu đồ phân bố chủ đề phản hồi khách hàng",
+    ],
+  },
+  {
+    title: "Sản phẩm & Cảnh báo",
+    prompts: [
+      "So sánh chất lượng phản hồi giữa các sản phẩm",
+      "Liệt kê các sự cố an toàn hoặc cảnh báo ưu tiên cần xử lý ngay",
+    ],
+  },
+  {
+    title: "Khách hàng & Hành động",
+    prompts: [
+      "Lịch sử tương tác của khách hàng có mức độ rủi ro cao nhất",
+      "Đề xuất các hành động cải thiện nội bộ ưu tiên",
+    ],
+  },
 ];
+
+const QUICK_PROMPTS = PROMPT_GROUPS.flatMap((g) => g.prompts);
+
+const cardShell =
+  "rounded-xl border border-slate-200/80 bg-white transition-colors dark:border-zinc-800/80 dark:bg-[#181B22]";
+
+const saasBtn =
+  "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
+
+const pillBadge =
+  "rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal";
+
+function renderFormattedAnswer(text: string) {
+  const parts = String(text || "").split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900 dark:text-zinc-50">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <span
+          key={idx}
+          className="rounded bg-slate-100 px-1.5 py-0.5 text-[12px] font-medium text-emerald-700 dark:bg-zinc-800 dark:text-emerald-300"
+        >
+          {part.slice(1, -1)}
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function severityLabelVi(sev: string): string {
+  const s = (sev || "").toLowerCase();
+  if (s === "high") return "Mức độ cao";
+  if (s === "medium") return "Trung bình";
+  return "Theo dõi";
+}
+
+function intentLabelVi(intent: string): string {
+  const map: Record<string, string> = {
+    summary: "Tổng hợp điều hành",
+    chart_themes: "Biểu đồ phân bố chủ đề",
+    product_intelligence: "Phân tích sản phẩm",
+    customer_360: "Hồ sơ khách hàng 360°",
+    priority_alerts: "Cảnh báo ưu tiên",
+    action_recommendations: "Đề xuất hành động nội bộ",
+    clarification: "Cần làm rõ yêu cầu",
+    out_of_scope: "Ngoài phạm vi cho phép",
+  };
+  return map[intent] || intent;
+}
 
 export function CopilotView({
   role,
@@ -111,10 +185,13 @@ export function CopilotView({
   const [subTab, setSubTab] = useState<"copilot" | "product" | "customer">("copilot");
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
-  const [messages, setMessages] = useState<ChatTurn[]>([]);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [lastFailedQuestion, setLastFailedQuestion] = useState("");
   const [error, setError] = useState("");
   const [intel, setIntel] = useState<IntelligenceSummary | null>(intelData || null);
   const [loadingIntel, setLoadingIntel] = useState(false);
+  const [intelError, setIntelError] = useState("");
+  const [showTableMap, setShowTableMap] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -123,12 +200,13 @@ export function CopilotView({
 
   const loadIntel = async () => {
     setLoadingIntel(true);
+    setIntelError("");
     try {
       const data = await apiRequest<IntelligenceSummary>("/api/intelligence/summary", role);
       setIntel(data);
     } catch (e: any) {
-      const msg = e.message || "Không thể tải Intelligence Summary";
-      setError(msg);
+      const msg = e.message || "Không thể tải dữ liệu phân tích tổng hợp";
+      setIntelError(msg);
       onToast?.(msg);
     } finally {
       setLoadingIntel(false);
@@ -140,49 +218,46 @@ export function CopilotView({
   }, [role]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, asking]);
+    if (turns.length > 0 || asking) {
+      endRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [turns.length, asking]);
 
   const askCopilot = async (q?: string) => {
     const query = (q ?? question).trim();
-    if (!query) return;
+    if (!query || asking) return;
     setAsking(true);
     setError("");
-    const userTurn: ChatTurn = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      content: query,
-    };
-    setMessages((prev) => [...prev, userTurn]);
+    setLastFailedQuestion("");
     if (!q) setQuestion("");
 
+    const turnId = `turn-${Date.now()}`;
     try {
-      const historyPayload = messages.slice(-8).map((m) => ({
-        role: m.role,
-        content: m.content,
-        intent: m.reply?.intent,
-      }));
+      const historyPayload = turns.slice(-6).flatMap((t) => [
+        { role: "user", content: t.question },
+        ...(t.reply ? [{ role: "assistant", content: t.reply.answer, intent: t.reply.intent }] : []),
+      ]);
       const res = await apiRequest<CopilotReply>("/api/copilot/ask", role, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: query, history: historyPayload }),
       });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          content: res.answer,
-          reply: res,
-        },
-      ]);
+      setTurns((prev) => [...prev, { id: turnId, question: query, reply: res }]);
+      if (res.chart_spec) {
+        setShowTableMap((m) => ({ ...m, [turnId]: true }));
+      }
     } catch (e: any) {
       const msg = e.message || "Không thể gửi yêu cầu tới Trợ lý AI";
       setError(msg);
+      setLastFailedQuestion(query);
       onToast?.(msg);
     } finally {
       setAsking(false);
     }
+  };
+
+  const scrollToTurn = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const products = intel?.product_intelligence || [];
@@ -193,24 +268,12 @@ export function CopilotView({
     products.length > 0
       ? {
           type: "bar",
-          title: "Phân tích Phản hồi theo Sản phẩm (Tiêu cực vs Tích cực vs Ưu tiên)",
+          title: "Phân tích phản hồi theo sản phẩm",
           labels: products.slice(0, 8).map((p) => p.product_id),
           series: [
-            {
-              name: "Tiêu cực",
-              data: products.slice(0, 8).map((p) => p.negative),
-              color: "#ef4444",
-            },
-            {
-              name: "Tích cực",
-              data: products.slice(0, 8).map((p) => p.positive),
-              color: "#10b981",
-            },
-            {
-              name: "Ưu tiên",
-              data: products.slice(0, 8).map((p) => p.priority_flags),
-              color: "#f59e0b",
-            },
+            { name: "Tiêu cực", data: products.slice(0, 8).map((p) => p.negative), color: "#EF4444" },
+            { name: "Tích cực", data: products.slice(0, 8).map((p) => p.positive), color: "#10B981" },
+            { name: "Ưu tiên", data: products.slice(0, 8).map((p) => p.priority_flags), color: "#F59E0B" },
           ],
         }
       : null;
@@ -219,406 +282,638 @@ export function CopilotView({
     customers.length > 0
       ? {
           type: "bar",
-          title: "Hồ sơ rủi ro khách hàng B2B (Nhóm tài khoản trọng điểm)",
+          title: "Hồ sơ rủi ro khách hàng B2B",
           labels: customers.slice(0, 8).map((c) => c.customer_id),
           series: [
-            {
-              name: "Tổng phản hồi",
-              data: customers.slice(0, 8).map((c) => c.items),
-              color: "#4f46e5",
-            },
-            {
-              name: "Tiêu cực",
-              data: customers.slice(0, 8).map((c) => c.negative_items),
-              color: "#ef4444",
-            },
-            {
-              name: "Cảnh báo ưu tiên",
-              data: customers.slice(0, 8).map((c) => c.priority_flags),
-              color: "#f59e0b",
-            },
+            { name: "Tổng phản hồi", data: customers.slice(0, 8).map((c) => c.items), color: "#0EA5E9" },
+            { name: "Tiêu cực", data: customers.slice(0, 8).map((c) => c.negative_items), color: "#EF4444" },
+            { name: "Cảnh báo ưu tiên", data: customers.slice(0, 8).map((c) => c.priority_flags), color: "#F59E0B" },
           ],
         }
       : null;
 
   return (
-    <div className="animate-view-in space-y-4">
-      <AsciiSignalStrip
-        code="TRỢ LÝ AI // HYBRID RAG + ECHARTS"
-        label="Trí tuệ VoC tiếng Việt tại chỗ & Truy vấn PostgreSQL xác định"
-        meta={`SẢN PHẨM: ${products.length} · TÀI KHOẢN: ${customers.length} · CẢNH BÁO: ${alerts.length}`}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5"
+    >
+      {/* Header + Sub-tabs */}
+      <div className={`${cardShell} flex flex-wrap items-center justify-between gap-4 p-4 sm:px-5`}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-lg font-bold uppercase tracking-wide text-zinc-950 dark:text-zinc-50">
-              Trợ lý phân tích AI &amp; Trung tâm dữ liệu
+            <h2 className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-zinc-50">
+              Trợ lý phân tích dữ liệu &amp; Hỗ trợ ra quyết định
             </h2>
-            <Badge variant="default">Hybrid RAG + ECharts</Badge>
-            <Badge variant="positive" className="gap-1">
-              <ShieldCheck className="h-3 w-3" /> Đã xác thực RBAC
+            <Badge variant="positive" className={`${pillBadge} gap-1`}>
+              <ShieldCheck className="h-3 w-3" /> Số liệu xác thực PostgreSQL
             </Badge>
           </div>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
-            Hội thoại nhiều lượt tiếng Việt, tìm kiếm ngữ nghĩa + từ khóa, truy vấn PostgreSQL xác định &amp; biểu đồ động nội bộ.
+          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+            Phân tích phản hồi khách hàng theo ngữ cảnh nghiệp vụ, tách bạch số liệu thực tế, nhận định AI và bằng chứng trích nguồn.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-[2px] border border-zinc-900/20 bg-white p-1 dark:border-zinc-800 dark:bg-[#111115]">
-          <Button
-            size="sm"
-            variant={subTab === "copilot" ? "primary" : "default"}
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1 dark:border-zinc-800 dark:bg-zinc-900/70">
+          <button
+            type="button"
             onClick={() => setSubTab("copilot")}
-            className="h-7 gap-1.5 text-xs"
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              subTab === "copilot"
+                ? "bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
+                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }`}
           >
             <Bot className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabCopilot}
-          </Button>
-          <Button
-            size="sm"
-            variant={subTab === "product" ? "primary" : "default"}
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab("product")}
-            className="h-7 gap-1.5 text-xs"
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              subTab === "product"
+                ? "bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
+                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }`}
           >
             <Package className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabProducts}
-          </Button>
-          <Button
-            size="sm"
-            variant={subTab === "customer" ? "primary" : "default"}
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab("customer")}
-            className="h-7 gap-1.5 text-xs"
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              subTab === "customer"
+                ? "bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
+                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }`}
           >
             <Building2 className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabCustomers}
-          </Button>
+          </button>
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
-          {error}
-        </div>
-      )}
-
       {subTab === "copilot" && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Card className="flex flex-col lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <Sparkles className="h-4 w-4 text-indigo-500" /> Trợ lý Phân tích VoC SongNhat
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Hỗ trợ hỏi tiếp nối ngữ cảnh, so sánh sản phẩm/kênh, vẽ biểu đồ &amp; đề xuất hành động dựa trên dữ liệu đã xác thực.
-                </CardDescription>
-              </div>
-              {messages.length > 0 && (
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="h-7 gap-1 text-xs"
-                  onClick={() => setMessages([])}
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Xóa hội thoại
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-3">
-              <div className="flex max-h-[460px] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-muted/20 p-3">
-                {messages.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
-                    <MessageSquare className="h-8 w-8 text-indigo-400/70" />
-                    <p className="text-xs font-medium text-foreground">
-                      Bắt đầu đặt câu hỏi bằng tiếng Việt tự nhiên hoặc chọn gợi ý bên dưới
-                    </p>
-                    <p className="max-w-md text-[11px]">
-                      Dữ liệu mới sau khi Import CSV, Staff Review hoặc Xóa bản ghi sẽ được cập nhật vào chỉ mục tìm kiếm ngay lập tức.
-                    </p>
-                  </div>
-                ) : (
-                  messages.map((turn) => (
-                    <div
-                      key={turn.id}
-                      className={`flex gap-2.5 ${turn.role === "user" ? "justify-end" : "justify-start"}`}
-                    >
-                      {turn.role === "assistant" && (
-                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white">
-                          <Bot className="h-3.5 w-3.5" />
-                        </div>
-                      )}
-                      <div
-                        className={`max-w-[88%] space-y-2.5 rounded-xl px-3.5 py-2.5 text-xs ${
-                          turn.role === "user"
-                            ? "bg-indigo-600 text-white"
-                            : "border border-border bg-card text-foreground shadow-xs"
-                        }`}
-                      >
-                        {turn.reply && (
-                          <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-1.5 text-[11px] text-muted-foreground">
-                            <Database className="h-3 w-3 text-emerald-500" />
-                            <span>{VI_WORKSPACE.copilot.intentPrefix} {turn.reply.intent}</span>
-                            {!turn.reply.blocked_by_rfp ? (
-                              <Badge variant="positive" className="h-4 px-1.5 text-[10px]">
-                                Có trích nguồn
-                              </Badge>
-                            ) : (
-                              <Badge variant="mixed" className="h-4 px-1.5 text-[10px]">
-                                Đã kiểm soát ({turn.reply.exclusion_code || "RFP"})
-                              </Badge>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="whitespace-pre-wrap leading-relaxed">{turn.content}</div>
-
-                        {turn.reply?.needs_clarification &&
-                          turn.reply.suggestions &&
-                          turn.reply.suggestions.length > 0 && (
-                            <div className="space-y-1.5 rounded-lg border border-amber-300/70 bg-amber-50/70 p-2.5 dark:border-amber-800 dark:bg-amber-950/30">
-                              <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                                <HelpCircle className="h-3.5 w-3.5" /> Chọn hướng làm rõ:
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {turn.reply.suggestions.map((sug) => (
-                                  <button
-                                    key={sug}
-                                    type="button"
-                                    onClick={() => askCopilot(sug)}
-                                    className="rounded-md border border-amber-300 bg-white px-2 py-1 text-[11px] text-foreground transition hover:bg-amber-100 dark:border-amber-700 dark:bg-card dark:hover:bg-amber-900/40"
-                                  >
-                                    {sug}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                        {turn.reply?.chart_spec && <EChartBox spec={turn.reply.chart_spec} height={220} />}
-
-                        {turn.reply && (turn.reply.citations || []).length > 0 && (
-                          <div className="space-y-1.5 pt-1">
-                            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                              Minh chứng nguồn ({turn.reply.citations.length})
-                            </div>
-                            <div className="space-y-1.5">
-                              {turn.reply.citations.map((c) => (
-                                <div
-                                  key={c.record_id}
-                                  className="flex items-start justify-between gap-2 rounded-md border border-border bg-muted/30 p-2"
-                                >
-                                  <div className="space-y-0.5 text-[11px]">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
-                                        {c.record_id}
-                                      </span>
-                                      <Badge variant="default" className="h-4 px-1 text-[10px]">
-                                        {c.theme_label}
-                                      </Badge>
-                                      <Badge variant={sentVariant(c.sentiment)} className="h-4 px-1 text-[10px]">
-                                        {sentimentLabelVi(c.sentiment)}
-                                      </Badge>
-                                      <span className="text-muted-foreground">
-                                        {c.product_id} · {c.channel}
-                                      </span>
-                                    </div>
-                                    <p className="text-muted-foreground">
-                                      &ldquo;{c.evidence_span || c.excerpt}&rdquo;
-                                    </p>
-                                  </div>
-                                  <Button
-                                    size="sm"
-                                    variant="default"
-                                    className="h-6 shrink-0 px-2 text-[11px]"
-                                    onClick={() => onInspectRecord(c.record_id)}
-                                  >
-                                    Xem gốc
-                                  </Button>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                      {turn.role === "user" && (
-                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100">
-                          <User className="h-3.5 w-3.5" />
-                        </div>
-                      )}
-                    </div>
-                  ))
-                )}
-                {asking && (
-                  <div className="flex items-center gap-2 font-mono text-xs text-zinc-600 dark:text-emerald-400">
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    ĐANG TRUY VẤN NGỮ NGHĨA &amp; POSTGRESQL<span className="animate-cursor">▌</span>
-                  </div>
-                )}
-                <div ref={endRef} />
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_PROMPTS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => askCopilot(p)}
-                    className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex gap-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Left 8 cols: Analysis Stream + Input */}
+          <div className="space-y-4 lg:col-span-8">
+            {/* Query Input Card */}
+            <section className={`${cardShell} p-4 sm:p-5`}>
+              <label
+                htmlFor="copilot-query-input"
+                className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                Đặt câu hỏi phân tích dữ liệu VoC
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
+                  id="copilot-query-input"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && !asking && askCopilot()}
-                  placeholder="Nhập câu hỏi tiếng Việt (VD: Vẽ biểu đồ chủ đề, hoặc hỏi tiếp về minh chứng)..."
-                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  placeholder="Ví dụ: Vẽ biểu đồ phân bố chủ đề phản hồi hoặc so sánh chất lượng sản phẩm..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400"
                 />
-                <Button variant="primary" onClick={() => askCopilot()} disabled={asking || !question.trim()} className="gap-1.5">
-                  <Send className="h-3.5 w-3.5" /> {asking ? VI_WORKSPACE.copilot.askingBtn : VI_WORKSPACE.copilot.askBtn}
+                <Button
+                  variant="primary"
+                  onClick={() => askCopilot()}
+                  disabled={asking || !question.trim()}
+                  className={`${saasBtn} border-emerald-600 bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+                >
+                  {asking ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                  {asking ? VI_WORKSPACE.copilot.askingBtn : VI_WORKSPACE.copilot.askBtn}
                 </Button>
               </div>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-1.5 text-sm font-semibold">
-                  <AlertTriangle className="h-4 w-4 text-amber-500" /> Cảnh báo thông minh
-                </CardTitle>
-                <Button variant="default" size="sm" className="h-7 px-2" onClick={loadIntel} disabled={loadingIntel}>
+              {/* Compact Prompt Chips when turns exist */}
+              {turns.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {QUICK_PROMPTS.slice(0, 4).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      disabled={asking}
+                      onClick={() => askCopilot(p)}
+                      className="cursor-pointer rounded-full border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-emerald-500/40 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Error State */}
+            {error && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                <span>Không thể xử lý yêu cầu: {error}</span>
+                {lastFailedQuestion && (
+                  <Button size="sm" onClick={() => askCopilot(lastFailedQuestion)} className={saasBtn}>
+                    <RefreshCw className="h-3.5 w-3.5" /> Thử lại
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Empty State with Grouped Business Prompts */}
+            {turns.length === 0 && !asking && (
+              <section className={`${cardShell} space-y-5 p-6`}>
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                    <MessageSquare className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                      Chọn câu hỏi nghiệp vụ để bắt đầu phân tích
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                      Trợ lý truy vấn trực tiếp dữ liệu thật trên PostgreSQL, trả về số liệu xác thực, biểu đồ và trích dẫn văn bản gốc. Nếu dữ liệu không đủ hoặc ngoài phạm vi, hệ thống sẽ thông báo rõ ràng.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {PROMPT_GROUPS.map((grp) => (
+                    <div
+                      key={grp.title}
+                      className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/50"
+                    >
+                      <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {grp.title}
+                      </div>
+                      <div className="space-y-1.5">
+                        {grp.prompts.map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => askCopilot(p)}
+                            className="block w-full cursor-pointer rounded-lg border border-slate-200/80 bg-white p-2.5 text-left text-xs font-medium text-slate-700 transition hover:border-emerald-500/50 hover:bg-emerald-50/50 hover:text-emerald-900 dark:border-zinc-800 dark:bg-[#0E1117] dark:text-zinc-200 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/10"
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Analysis Results Stream */}
+            {turns.map((turn) => {
+              const r = turn.reply;
+              const gm = r?.grounded_metrics;
+              const chartCats = r?.chart_spec?.categories || r?.chart_spec?.labels || [];
+              const chartSeries = r?.chart_spec?.series || [];
+              const citations = r?.citations || [];
+              const insufficientData =
+                r && !r.blocked_by_rfp && !r.needs_clarification && citations.length === 0 && !r.chart_spec && !gm;
+              const tableVisible = !!showTableMap[turn.id];
+
+              return (
+                <article key={turn.id} id={turn.id} className={`${cardShell} overflow-hidden`}>
+                  {/* Question Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5 dark:border-zinc-800/80 dark:bg-zinc-900/50">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                      <User className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>{turn.question}</span>
+                    </div>
+                    {r && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="neutral" className={pillBadge}>
+                          {intentLabelVi(r.intent)}
+                        </Badge>
+                        {!r.blocked_by_rfp ? (
+                          <Badge variant="positive" className={pillBadge}>
+                            Có trích nguồn
+                          </Badge>
+                        ) : (
+                          <Badge variant="mixed" className={pillBadge}>
+                            Ngoài phạm vi ({r.exclusion_code || "RFP"})
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {r && (
+                    <div className="space-y-4 p-5">
+                      {/* 1. AI Synthesis Block */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          <Bot className="h-3.5 w-3.5" />
+                          Nhận định tổng hợp từ trợ lý
+                        </div>
+                        <div className="whitespace-pre-wrap text-[14px] leading-relaxed text-slate-800 dark:text-zinc-200">
+                          {renderFormattedAnswer(r.answer)}
+                        </div>
+                      </div>
+
+                      {/* 2. Grounded Real Metrics Strip */}
+                      {gm && typeof gm.item_count === "number" && (
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-950/20">
+                          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                            <Database className="h-3.5 w-3.5" />
+                            Dữ liệu thực tế từ hệ thống
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
+                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Phản hồi hợp lệ</div>
+                              <div className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                                {formatNumberVi(gm.item_count)}
+                              </div>
+                            </div>
+                            <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
+                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Vụ việc</div>
+                              <div className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                                {formatNumberVi(Number(gm.known_case_count || 0))}
+                              </div>
+                            </div>
+                            <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
+                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Khách hàng</div>
+                              <div className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                                {formatNumberVi(Number(gm.known_customer_count || 0))}
+                              </div>
+                            </div>
+                            <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
+                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Cảnh báo ưu tiên</div>
+                              <div className="font-display text-base font-bold tabular-nums text-rose-700 dark:text-rose-400">
+                                {formatNumberVi(Number(gm.priority_flagged_items || 0))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 3. Clarification or Insufficient Data Notice */}
+                      {r.needs_clarification && r.suggestions && r.suggestions.length > 0 && (
+                        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-800 dark:bg-amber-950/30">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                            <HelpCircle className="h-3.5 w-3.5" /> Cần làm rõ câu hỏi — chọn một hướng sau:
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {r.suggestions.map((sug) => (
+                              <button
+                                key={sug}
+                                type="button"
+                                onClick={() => askCopilot(sug)}
+                                className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-zinc-200"
+                              >
+                                {sug}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {insufficientData && (
+                        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
+                          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>Không có đủ dữ liệu hoặc trích dẫn khớp trực tiếp cho truy vấn này trong phạm vi hiện tại.</span>
+                        </div>
+                      )}
+
+                      {/* 4. Chart & Statistical Table */}
+                      {r.chart_spec && (
+                        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                              {r.chart_spec.title || "Biểu đồ thống kê"}
+                            </span>
+                            {chartCats.length > 0 && chartSeries.length > 0 && (
+                              <Button
+                                size="sm"
+                                className={saasBtn}
+                                onClick={() => setShowTableMap((m) => ({ ...m, [turn.id]: !tableVisible }))}
+                              >
+                                <Table2 className="h-3.5 w-3.5" />
+                                {tableVisible ? "Ẩn bảng số liệu" : "Xem bảng số liệu"}
+                              </Button>
+                            )}
+                          </div>
+                          <EChartBox spec={r.chart_spec} height={240} />
+
+                          {tableVisible && chartCats.length > 0 && chartSeries.length > 0 && (
+                            <div className="overflow-x-auto rounded-lg border border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-[#0E1117]">
+                              <table className="w-full border-collapse text-xs">
+                                <thead>
+                                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                                    <th className="px-3 py-2">Danh mục</th>
+                                    {chartSeries.map((s) => (
+                                      <th key={s.name} className="px-3 py-2 text-right">
+                                        {s.name}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
+                                  {chartCats.map((cat, cIdx) => (
+                                    <tr key={cat}>
+                                      <td className="px-3 py-2 font-medium text-slate-800 dark:text-zinc-200">{cat}</td>
+                                      {chartSeries.map((s) => (
+                                        <td key={s.name} className="px-3 py-2 text-right tabular-nums text-slate-700 dark:text-zinc-300">
+                                          {formatNumberVi(Number(s.data[cIdx] ?? 0))}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* 5. Source Citations */}
+                      {citations.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                            Bằng chứng nguồn trích dẫn ({citations.length})
+                          </div>
+                          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                            {citations.map((c) => (
+                              <div
+                                key={c.record_id}
+                                className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/50"
+                              >
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                      {c.record_id}
+                                    </span>
+                                    <Badge variant={sentVariant(c.sentiment)} className={pillBadge}>
+                                      {sentimentLabelVi(c.sentiment)}
+                                    </Badge>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                                    {c.theme_label && <span>{c.theme_label} ·</span>}
+                                    {c.channel && <span>{c.channel}</span>}
+                                    {c.product_id && <span>· {c.product_id}</span>}
+                                  </div>
+                                  <p className="line-clamp-2 text-[11.5px] leading-relaxed text-slate-600 dark:text-zinc-300">
+                                    &ldquo;{c.evidence_span || c.excerpt}&rdquo;
+                                  </p>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  className={`w-fit ${saasBtn}`}
+                                  onClick={() => onInspectRecord(c.record_id)}
+                                >
+                                  <Eye className="h-3 w-3" /> Xem gốc
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+
+            {/* Loading State */}
+            {asking && (
+              <div className={`${cardShell} space-y-3 p-5`}>
+                <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  Đang truy vấn dữ liệu thực tế và trích xuất bằng chứng nguồn...
+                </div>
+                <div className="h-16 animate-pulse rounded-xl bg-slate-100 dark:bg-zinc-900" />
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          {/* Right 4 cols: Session History + Smart Alerts */}
+          <div className="space-y-5 lg:col-span-4">
+            {/* Session History */}
+            <section className={cardShell}>
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5 dark:border-zinc-800/80">
+                <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                  <History className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Lịch sử phân tích ({turns.length})
+                </h3>
+                {turns.length > 0 && (
+                  <Button
+                    size="sm"
+                    className={saasBtn}
+                    onClick={() => setTurns([])}
+                  >
+                    <Trash2 className="h-3 w-3" /> Xóa
+                  </Button>
+                )}
+              </div>
+              <div className="p-4">
+                {turns.length === 0 ? (
+                  <div className="py-4 text-center text-xs text-slate-400">
+                    Chưa có câu hỏi nào trong phiên làm việc này.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {turns.map((t, idx) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => scrollToTurn(t.id)}
+                        className="block w-full cursor-pointer rounded-lg border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-left text-xs transition hover:border-emerald-500/40 hover:bg-emerald-50/50 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-emerald-500/40"
+                      >
+                        <div className="line-clamp-1 font-medium text-slate-800 dark:text-zinc-200">
+                          {idx + 1}. {t.question}
+                        </div>
+                        {t.reply && (
+                          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                            {intentLabelVi(t.reply.intent)} · {t.reply.citations?.length || 0} trích dẫn
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Smart Alerts */}
+            <section className={cardShell}>
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
+                <div>
+                  <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                    <AlertTriangle className="h-4 w-4 text-amber-500" /> Cảnh báo thông minh
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                    Từ {formatNumberVi(products.length)} sản phẩm · {formatNumberVi(customers.length)} khách hàng
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  className={`${saasBtn} px-2`}
+                  onClick={loadIntel}
+                  disabled={loadingIntel}
+                  aria-label="Làm mới cảnh báo"
+                >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingIntel ? "animate-spin" : ""}`} />
                 </Button>
               </div>
-              <CardDescription className="text-xs">
-                Cảnh báo tự động từ {products.length} dòng sản phẩm · {customers.length} khách hàng
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {alerts.map((a, idx) => (
-                <div
-                  key={`${a.title}-${idx}`}
-                  className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs dark:border-amber-900 dark:bg-amber-950/30"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-amber-800 dark:text-amber-300">
-                      {a.category}
-                    </span>
-                    <Badge variant={a.severity === "high" ? "negative" : "neutral"} className="text-[10px]">
-                      {a.severity.toUpperCase()}
-                    </Badge>
+
+              <div className="space-y-2.5 p-5">
+                {loadingIntel && !intel ? (
+                  <div className="space-y-2">
+                    <div className="h-16 animate-pulse rounded-xl bg-slate-100 dark:bg-zinc-900" />
+                    <div className="h-16 animate-pulse rounded-xl bg-slate-100 dark:bg-zinc-900" />
                   </div>
-                  <div className="mt-1 font-medium text-foreground">{a.title}</div>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">{a.detail}</p>
-                </div>
-              ))}
-              {alerts.length === 0 && (
-                <div className="py-6 text-center text-xs text-muted-foreground">
-                  Không có cảnh báo khẩn cấp chưa xử lý.
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                ) : intelError ? (
+                  <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                    <div>Không thể tải cảnh báo: {intelError}</div>
+                    <Button size="sm" onClick={loadIntel} className={saasBtn}>
+                      Thử lại
+                    </Button>
+                  </div>
+                ) : alerts.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Không có cảnh báo khẩn cấp chưa xử lý.
+                  </div>
+                ) : (
+                  alerts.map((a, idx) => (
+                    <div
+                      key={`${a.title}-${idx}`}
+                      className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 text-xs dark:border-amber-900/60 dark:bg-amber-950/30"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-amber-800 dark:text-amber-300">{a.category}</span>
+                        <Badge
+                          variant={a.severity === "high" ? "negative" : "neutral"}
+                          className={pillBadge}
+                        >
+                          {severityLabelVi(a.severity)}
+                        </Badge>
+                      </div>
+                      <div className="mt-1 font-medium text-slate-900 dark:text-zinc-100">{a.title}</div>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-zinc-400">{a.detail}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
         </div>
       )}
 
       {subTab === "product" && (
-        <div className="space-y-4">
-          {productChartSpec && <EChartBox spec={productChartSpec} height={260} />}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <BarChart3 className="h-4 w-4 text-indigo-500" /> Ma trận chất lượng theo sản phẩm
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Tổng hợp phản hồi, vụ việc, cờ ưu tiên và chủ đề nổi cộm theo từng dòng sản phẩm SongNhat
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
+        <div className="space-y-5">
+          {productChartSpec && (
+            <div className={`${cardShell} p-4`}>
+              <EChartBox spec={productChartSpec} height={260} />
+            </div>
+          )}
+          <section className={cardShell}>
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
+              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                <BarChart3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                Ma trận chất lượng theo sản phẩm
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                Tổng hợp phản hồi, vụ việc, cờ ưu tiên và chủ đề nổi cộm theo từng dòng sản phẩm SongNhat.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Mã sản phẩm</th>
-                    <th className="py-2 pr-3 font-medium">Tổng VoC</th>
-                    <th className="py-2 pr-3 font-medium">Vụ việc</th>
-                    <th className="py-2 pr-3 font-medium">Tiêu cực</th>
-                    <th className="py-2 pr-3 font-medium">Tích cực</th>
-                    <th className="py-2 pr-3 font-medium">Ưu tiên</th>
-                    <th className="py-2 font-medium">Chủ đề nổi bật</th>
+                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                    <th className="px-4 py-3">Mã sản phẩm</th>
+                    <th className="px-4 py-3 text-right">Tổng phản hồi</th>
+                    <th className="px-4 py-3 text-right">Vụ việc</th>
+                    <th className="px-4 py-3 text-right">Tiêu cực</th>
+                    <th className="px-4 py-3 text-right">Tích cực</th>
+                    <th className="px-4 py-3 text-right">Ưu tiên</th>
+                    <th className="px-4 py-3">Chủ đề nổi bật</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
                   {products.map((p) => (
-                    <tr key={p.product_id} className="border-b border-border/60">
-                      <td className="py-2 pr-3 font-mono font-semibold text-foreground">{p.product_id}</td>
-                      <td className="py-2 pr-3">{p.items}</td>
-                      <td className="py-2 pr-3">{p.cases}</td>
-                      <td className="py-2 pr-3 text-red-600 dark:text-red-400">{p.negative}</td>
-                      <td className="py-2 pr-3 text-emerald-600 dark:text-emerald-400">{p.positive}</td>
-                      <td className="py-2 pr-3">
-                        <Badge variant={p.priority_flags >= 10 ? "negative" : "neutral"}>
+                    <tr key={p.product_id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{p.product_id}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(p.items)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(p.cases)}</td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums text-rose-600 dark:text-rose-400">
+                        {formatNumberVi(p.negative)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {formatNumberVi(p.positive)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Badge variant={p.priority_flags >= 10 ? "negative" : "neutral"} className={pillBadge}>
                           {p.priority_flags}
                         </Badge>
                       </td>
-                      <td className="py-2">{p.top_theme}</td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{p.top_theme}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       )}
 
       {subTab === "customer" && (
-        <div className="space-y-4">
-          {customerChartSpec && <EChartBox spec={customerChartSpec} height={260} />}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Building2 className="h-4 w-4 text-indigo-500" /> Hồ sơ khách hàng 360 (Sức khỏe tài khoản B2B)
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Hồ sơ tổng hợp theo khách hàng doanh nghiệp: đa kênh, vụ việc &amp; cờ ưu tiên
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
+        <div className="space-y-5">
+          {customerChartSpec && (
+            <div className={`${cardShell} p-4`}>
+              <EChartBox spec={customerChartSpec} height={260} />
+            </div>
+          )}
+          <section className={cardShell}>
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
+              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                Hồ sơ khách hàng 360° (Sức khỏe tài khoản B2B)
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                Hồ sơ tổng hợp theo từng khách hàng doanh nghiệp: kênh tiếp nhận, vụ việc và cảnh báo ưu tiên.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Mã khách hàng</th>
-                    <th className="py-2 pr-3 font-medium">Tín hiệu</th>
-                    <th className="py-2 pr-3 font-medium">Vụ việc</th>
-                    <th className="py-2 pr-3 font-medium">Tiêu cực</th>
-                    <th className="py-2 pr-3 font-medium">Cảnh báo</th>
-                    <th className="py-2 pr-3 font-medium">Kênh</th>
-                    <th className="py-2 font-medium">Cập nhật gần nhất</th>
+                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                    <th className="px-4 py-3">Mã khách hàng</th>
+                    <th className="px-4 py-3 text-right">Phản hồi</th>
+                    <th className="px-4 py-3 text-right">Vụ việc</th>
+                    <th className="px-4 py-3 text-right">Tiêu cực</th>
+                    <th className="px-4 py-3 text-right">Cảnh báo</th>
+                    <th className="px-4 py-3">Kênh tiếp nhận</th>
+                    <th className="px-4 py-3">Cập nhật gần nhất</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
                   {customers.map((c) => (
-                    <tr key={c.customer_id} className="border-b border-border/60">
-                      <td className="py-2 pr-3 font-mono font-semibold text-foreground">{c.customer_id}</td>
-                      <td className="py-2 pr-3">{c.items}</td>
-                      <td className="py-2 pr-3">{c.cases}</td>
-                      <td className="py-2 pr-3 text-red-600 dark:text-red-400">{c.negative_items}</td>
-                      <td className="py-2 pr-3">
-                        <Badge variant={c.priority_flags >= 3 ? "negative" : c.priority_flags > 0 ? "mixed" : "positive"}>
+                    <tr key={c.customer_id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{c.customer_id}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(c.items)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(c.cases)}</td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums text-rose-600 dark:text-rose-400">
+                        {formatNumberVi(c.negative_items)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Badge
+                          variant={c.priority_flags >= 3 ? "negative" : c.priority_flags > 0 ? "mixed" : "positive"}
+                          className={pillBadge}
+                        >
                           {c.priority_flags}
                         </Badge>
                       </td>
-                      <td className="py-2 pr-3">{(c.channels || []).join(", ")}</td>
-                      <td className="py-2 text-muted-foreground">{c.latest_time}</td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">
+                        {(c.channels || []).join(", ")}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-slate-500 dark:text-zinc-400">{c.latest_time}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

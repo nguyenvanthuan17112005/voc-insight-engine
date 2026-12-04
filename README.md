@@ -38,9 +38,9 @@
 
 ### 1. Trang giới thiệu & Trải nghiệm đăng nhập (Dark Editorial + ASCII Magic)
 
-| Landing Page V4 — Human Voice ASCII & Tương tác Before/After | Trang đăng nhập — Split-screen & Xác thực HMAC-SHA256 |
+| Landing Page V5.1 — Human Voice ASCII & Tương tác Before/After | Trang đăng nhập — Split-screen & Xác thực HMAC-SHA256 |
 | :---: | :---: |
-| ![Landing Page V4](docs/assets/01-landing-hero.png) | ![Login Page](docs/assets/02-login-human-voice.png) |
+| ![Landing Page V5.1](docs/assets/01-landing-hero.png) | ![Login Page](docs/assets/02-login-human-voice.png) |
 
 ### 2. Intelligence Workspace — Tổng quan (Light & Dark Mode + ECharts)
 

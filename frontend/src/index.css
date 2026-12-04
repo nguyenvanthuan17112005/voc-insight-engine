@@ -89,6 +89,33 @@
   50%, 100% { opacity: 0; }
 }
 
+/* Calm Enterprise Workspace Density Tokens */
+[data-density="comfortable"] {
+  --ws-cell-y: 0.75rem;
+  --ws-cell-x: 1rem;
+  --ws-card-pad: 1.25rem;
+  --ws-gap: 1.25rem;
+}
+
+[data-density="compact"] {
+  --ws-cell-y: 0.45rem;
+  --ws-cell-x: 0.75rem;
+  --ws-card-pad: 0.875rem;
+  --ws-gap: 0.875rem;
+}
+
+[data-density="compact"] table td,
+[data-density="compact"] table th {
+  padding-top: var(--ws-cell-y);
+  padding-bottom: var(--ws-cell-y);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-in {
+    animation: none;
+  }
+}
+
 .animate-cursor {
   animation: blinkCursor 1s steps(1) infinite;
 }

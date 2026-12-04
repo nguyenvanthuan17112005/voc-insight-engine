@@ -1,118 +1,95 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
-import { AnimatePresence, motion } from "motion/react";
 import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  Cpu,
-  Database,
-  FileCheck2,
-  Lock,
-  Menu,
-  ShieldAlert,
-  Sparkles,
-  Terminal,
-  X,
-} from "lucide-react";
-import {
-  AsciiHeroCanvas,
-  type RenderMode,
-} from "@/components/landing/AsciiHeroCanvas";
-import { AsciiMagicPlayer } from "@/components/landing/AsciiMagicPlayer";
-import { PublicFooter, PublicHeader, type PublicRoute } from "@/components/landing/PublicNav";
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
 import * as networkTopology from "ascii-magic-art/pieces/network-topology.js";
+import { AsciiMagicPlayer } from "@/components/landing/AsciiMagicPlayer";
+import { IsometricArchitectureVisual } from "@/components/landing/IsometricArchitectureVisual";
+import {
+  ClipRevealLine,
+  MagneticButton,
+  SIGNATURE_EASE,
+  SPRING_SCROLL,
+  SPRING_UI,
+  SpotlightCard,
+} from "@/components/landing/MotionPrimitives";
+import {
+  PublicFooter,
+  PublicHeader,
+  type PublicRoute,
+} from "@/components/landing/PublicNav";
+import { VocParticleField } from "@/components/landing/VocParticleField";
 
-const WORKFLOW_STAGES = [
-  {
-    step: "01",
-    code: "BƯỚC 01 // TIẾP NHẬN & LÀM SẠCH",
-    title: "Chuẩn hóa phản hồi đa kênh từ CSV",
-    summary:
-      "Hệ thống kiểm tra cấu trúc file phản hồi từ ticket hỗ trợ, email, khảo sát và ghi chú kỹ thuật. Dòng lỗi được tách riêng để xử lý, giữ nguyên 100% nội dung gốc.",
-    visualType: "intake" as const,
-  },
-  {
-    step: "02",
-    code: "BƯỚC 02 // PHÂN TÍCH NGÔN NGỮ VIỆT",
-    title: "Tách đa khía cạnh & Cảm xúc (ABSA)",
-    summary:
-      "Nhận diện đồng thời nhiều chủ đề trong một câu phản hồi tiếng Việt, gắn nhãn cảm xúc cho từng khía cạnh và phát hiện từ khóa sự cố an toàn.",
-    visualType: "nlp" as const,
-  },
-  {
-    step: "03",
-    code: "BƯỚC 03 // THỐNG KÊ XÁC ĐỊNH",
-    title: "Tách biệt Mục phản hồi, Vụ việc & Khách hàng",
-    summary:
-      "Không gộp nhầm số lượng phản hồi với số vụ việc hay số doanh nghiệp. Chỉ số hài lòng NPS được tính thuần túy từ điểm khảo sát.",
-    visualType: "counting" as const,
-  },
-  {
-    step: "04",
-    code: "BƯỚC 04 // DẪN CHỨNG NGUỒN",
-    title: "Neo mọi con số về nguyên văn phản hồi",
-    summary:
-      "Nhân viên bấm vào bất kỳ chủ đề hoặc trích dẫn nào để mở ngay nguyên văn phản hồi gốc và đoạn văn bản được tô sáng.",
-    visualType: "evidence" as const,
-  },
-  {
-    step: "05",
-    code: "BƯỚC 05 // KIỂM DUYỆT NHÂN SỰ",
-    title: "Duyệt nhãn & Lưu vết kiểm toán (HITL)",
-    summary:
-      "Chuyên viên VoC xác nhận, chỉnh sửa hoặc từ chối kết quả AI kèm lý do bắt buộc. Mọi thay đổi được lưu lịch sử minh bạch.",
-    visualType: "hitl" as const,
-  },
-];
+interface LandingPageProps {
+  onNavigate: (route: PublicRoute) => void;
+  onOpenLogin: () => void;
+  onEnterWorkspace: () => void;
+}
 
-const VOC_THEME_DEMO = [
-  { name: "Chất lượng & Vận hành thiết bị", total: 537, neg: 112, pct: 60 },
-  { name: "Hỗ trợ kỹ thuật & Bảo hành", total: 530, neg: 38, pct: 59 },
-  { name: "Tiến độ giao hàng & Cung ứng", total: 392, neg: 124, pct: 44 },
-  { name: "Thái độ & Quy trình CSKH", total: 319, neg: 81, pct: 36 },
-  { name: "Báo giá & Thanh toán", total: 312, neg: 42, pct: 35 },
-  { name: "An toàn & Sự cố nghiêm trọng", total: 96, neg: 91, pct: 11 },
-];
+const SHOWCASE_TABS = [
+  {
+    id: "overview",
+    label: "Tổng quan",
+    image: "/showcase/overview-dark.png",
+    route: "/console/overview",
+  },
+  {
+    id: "explorer",
+    label: "Tra cứu",
+    image: "/showcase/explorer-dark.png",
+    route: "/console/explorer",
+  },
+  {
+    id: "copilot",
+    label: "AI Copilot",
+    image: "/showcase/copilot-dark.png",
+    route: "/console/copilot",
+  },
+  {
+    id: "reports",
+    label: "Báo cáo",
+    image: "/showcase/reports-dark.png",
+    route: "/console/reports",
+  },
+] as const;
 
-const FAQS = [
-  {
-    q: "SongNhat VoC có phụ thuộc vào API AI trả phí bên ngoài không?",
-    a: "Không. Toàn bộ quy trình phân loại tiếng Việt và trợ lý tìm kiếm vận hành trên hạ tầng nội bộ của doanh nghiệp, không bắt buộc kết nối API trả phí.",
-  },
-  {
-    q: "Dữ liệu mới sau khi nhập CSV hoặc chỉnh sửa có cập nhật ngay không?",
-    a: "Có. Ngay khi nhập CSV mới, duyệt nhãn hoặc xóa bản ghi, dữ liệu và chỉ mục tìm kiếm được đồng bộ tức thì mà không cần huấn luyện lại mô hình.",
-  },
-  {
-    q: "Làm sao đảm bảo hệ thống không tự suy diễn số liệu?",
-    a: "Mọi con số thống kê được tính trực tiếp từ cơ sở dữ liệu. Khi câu hỏi mơ hồ, trợ lý sẽ chủ động hỏi lại để làm rõ thay vì tự đoán.",
-  },
-];
+const CHAPTERS = [
+  { id: "hero-section", code: "01", label: "Tổng quan" },
+  { id: "problem-section", code: "02", label: "Bài toán" },
+  { id: "showcase-section", code: "03", label: "Sản phẩm" },
+  { id: "pipeline-section", code: "04", label: "Kiến trúc" },
+  { id: "pillars-section", code: "05", label: "Chuẩn mực" },
+  { id: "finale-section", code: "06", label: "Bắt đầu" },
+] as const;
+
+const SECTION_IDS = CHAPTERS.map((c) => c.id);
 
 export function LandingPage({
   onNavigate,
-  onEnterWorkspace,
   onOpenLogin,
-}: {
-  onNavigate: (route: PublicRoute) => void;
-  onEnterWorkspace: () => void;
-  onOpenLogin: () => void;
-}) {
-  const [mode, setMode] = useState<RenderMode>("ascii");
-  const [activeStage, setActiveStage] = useState(1);
-  const [showcaseTab, setShowcaseTab] = useState<"dashboard" | "explorer" | "review">("dashboard");
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  onEnterWorkspace,
+}: LandingPageProps) {
+  const reducedMotion = useReducedMotion();
+  const [activeTab, setActiveTab] =
+    useState<(typeof SHOWCASE_TABS)[number]["id"]>("overview");
+  const [activeChapter, setActiveChapter] = useState<string>("hero-section");
 
-  // Lenis smooth scroll strictly scoped to Landing Page & disabled on prefers-reduced-motion
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const showcaseRef = useRef<HTMLDivElement | null>(null);
+
+  // Lenis smooth scroll strictly scoped to LandingPage
   useEffect(() => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
-
-    const lenis = new Lenis({ duration: 1.05, smoothWheel: true });
+    if (reducedMotion) return;
+    const lenis = new Lenis({
+      lerp: 0.085,
+      smoothWheel: true,
+    });
     let rafId = 0;
     const raf = (time: number) => {
       lenis.raf(time);
@@ -123,758 +100,459 @@ export function LandingPage({
       cancelAnimationFrame(rafId);
       lenis.destroy();
     };
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const updateActive = () => {
+      const viewCenter = window.scrollY + window.innerHeight * 0.45;
+      let current: string = CHAPTERS[0].id;
+      for (const ch of CHAPTERS) {
+        const el = document.getElementById(ch.id);
+        if (!el) continue;
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        if (viewCenter >= top) {
+          current = ch.id;
+        }
+      }
+      setActiveChapter(current);
+    };
+    updateActive();
+    window.addEventListener("scroll", updateActive, { passive: true });
+    return () => window.removeEventListener("scroll", updateActive);
   }, []);
 
-  const currentStage = WORKFLOW_STAGES[activeStage];
+  const { scrollYProgress: showcaseProgress } = useScroll({
+    target: showcaseRef,
+    offset: ["start end", "center center"],
+  });
+  const smoothShowcaseProgress = useSpring(showcaseProgress, SPRING_SCROLL);
+  const showcaseRotateX = useTransform(smoothShowcaseProgress, [0, 1], [8, 0]);
+  const showcaseScale = useTransform(smoothShowcaseProgress, [0, 1], [0.95, 1]);
+  const showcaseOpacity = useTransform(
+    smoothShowcaseProgress,
+    [0, 0.35, 1],
+    [0.72, 0.94, 1]
+  );
+
+  const currentShowcase =
+    SHOWCASE_TABS.find((t) => t.id === activeTab) ?? SHOWCASE_TABS[0];
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+    }
+  };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#040406] text-zinc-100 selection:bg-emerald-400 selection:text-black">
-      <PublicHeader
-        active="landing"
-        onNavigate={onNavigate}
-        onOpenLogin={onOpenLogin}
-        onEnterWorkspace={onEnterWorkspace}
-      />
+    <div
+      ref={pageRef}
+      className="relative min-h-screen bg-[#030504] text-zinc-100 selection:bg-emerald-500/30 selection:text-emerald-200"
+    >
+      {/* Persistent 3D Scroll-Morphing VoC Particle Field synced 1:1 to DOM sections */}
+      <VocParticleField sectionIds={SECTION_IDS} />
 
-      <main id="top" className="mx-auto max-w-[1320px] px-4 pt-6 pb-16 sm:px-6">
-        {/* 2. CINEMATIC HERO WITH REAL INDUSTRIAL PHOTO <-> ASCII/DITHER SLIDER */}
-        <AsciiHeroCanvas mode={mode} onChangeMode={setMode} />
+      <div className="relative z-10">
+        <PublicHeader
+          active="landing"
+          onNavigate={onNavigate}
+          onOpenLogin={onOpenLogin}
+          onEnterWorkspace={onEnterWorkspace}
+        />
 
-        <div className="mt-10 grid grid-cols-1 items-end gap-8 border-b border-white/10 pb-14 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-400">
-              SongNhat Voice of Customer Intelligence
-            </div>
-            <h1 className="font-display text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl lg:text-[48px]">
-              Biến phản hồi khách hàng
-              <br />
-              thành{" "}
-              <span className="inline-block sm:whitespace-nowrap font-display font-bold text-emerald-400">
-                {"{ Trí tuệ Khách hàng }"}
-              </span>
-            </h1>
-            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-              Nền tảng Voice of Customer Intelligence dành cho doanh nghiệp B2B tại Việt Nam. Tổng hợp ticket, email,
-              khảo sát và ghi chú hiện trường; phân tách chủ đề, cảm xúc đa khía cạnh và neo mọi số liệu về nguyên văn
-              gốc.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-start gap-3 lg:col-span-4 lg:items-end">
-            <button
-              type="button"
-              onClick={onEnterWorkspace}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-2.5 border border-white bg-white px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-black transition hover:border-emerald-400 hover:bg-emerald-400 sm:w-auto"
-            >
-              Mở Intelligence Workspace <ArrowRight className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-white/20 px-6 py-3 font-mono text-xs uppercase tracking-wider text-zinc-200 transition hover:border-white hover:text-white sm:w-auto"
-            >
-              Đăng nhập theo vai trò nhân sự
-            </button>
-          </div>
-        </div>
-
-        {/* 3. PRODUCT INTRODUCTION */}
-        <motion.section
-          id="intro"
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="border-b border-white/10 py-12"
+        {/* Subtle Desktop Right-Edge Chapter Rail */}
+        <aside
+          aria-label="Mục lục cuộn trang"
+          className="fixed top-1/2 right-5 z-40 hidden -translate-y-1/2 flex-col items-end gap-3 xl:flex"
         >
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <div className="font-mono text-xs tracking-widest text-emerald-400">/01 BẢN CHẤT SẢN PHẨM</div>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Hiểu đúng tiếng nói khách hàng từ dữ liệu văn bản đa kênh
-              </h2>
-            </div>
-            <div className="space-y-4 text-sm leading-relaxed text-zinc-300 lg:col-span-7">
-              <p>
-                Mỗi ngày doanh nghiệp tiếp nhận hàng trăm phản hồi dạng văn bản qua ticket hỗ trợ, email, biểu mẫu khảo
-                sát và ghi chú chăm sóc khách hàng. Một phản hồi thường chứa nhiều ý kiến đan xen về chất lượng, hỗ trợ
-                kỹ thuật và tiến độ giao hàng.
-              </p>
-              <p>
-                SongNhat AI-12 chuyển hóa luồng văn bản rời rạc đó thành bản đồ chủ đề, cảm xúc và cảnh báo ưu tiên có
-                thể kiểm chứng ngược về từng hồ sơ khách hàng — hoàn toàn không ghi âm hay nhận dạng giọng nói.
-              </p>
-              <div className="pt-1">
-                <div className="mb-2 font-mono text-[10.5px] uppercase tracking-widest text-zinc-400">
-                  DỮ LIỆU MINH HỌA (PILOT DEMO DATASET)
-                </div>
-                <div className="grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
-                  {[
-                    ["891", "Mục phản hồi hợp lệ"],
-                    ["297", "Vụ việc độc lập"],
-                    ["35", "Khách hàng B2B"],
-                    ["96", "Cảnh báo ưu tiên"],
-                  ].map(([val, lbl]) => (
-                    <div key={lbl} className="border border-white/15 bg-[#07070A] p-3">
-                      <div className="font-display text-2xl font-bold text-white">{val}</div>
-                      <div className="mt-1 text-[11px] text-zinc-300">{lbl}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 4. INTERACTIVE AI WORKFLOW (Visual Vietnamese Classification, not raw JSON) */}
-        <motion.section
-          id="workflow"
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="border-b border-white/10 py-12"
-        >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="font-mono text-xs tracking-widest text-emerald-400">/02 QUY TRÌNH PHÂN LOẠI TRỰC QUAN</div>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Một phản hồi tiếng Việt được xử lý như thế nào?
-              </h2>
-            </div>
-            <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-400">
-              CHỌN TỪNG BƯỚC ĐỂ XEM MINH HỌA
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="space-y-2 lg:col-span-5">
-              {WORKFLOW_STAGES.map((st, idx) => {
-                const active = activeStage === idx;
-                return (
-                  <button
-                    key={st.step}
-                    type="button"
-                    onClick={() => setActiveStage(idx)}
-                    className={`w-full cursor-pointer border p-3.5 text-left transition ${
-                      active
-                        ? "border-emerald-400 bg-[#0B0E11]"
-                        : "border-white/12 bg-[#060608] hover:border-white/35"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className={active ? "text-emerald-400" : "text-zinc-400"}>{st.code}</span>
-                      <span className="text-zinc-500">{st.step}</span>
-                    </div>
-                    <div className="mt-1 font-display text-sm font-bold text-white">{st.title}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-col justify-between border border-white/15 bg-[#060608] p-6 lg:col-span-7">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentStage.step}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18 }}
-                  className="space-y-4"
+          {CHAPTERS.map((ch) => {
+            const isActive = activeChapter === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => scrollToSection(ch.id)}
+                className="group flex cursor-pointer items-center gap-2.5 text-right focus-visible:outline-none"
+              >
+                <span
+                  className={`font-mono text-[10px] tracking-wider uppercase transition-all ${
+                    isActive
+                      ? "text-emerald-300 opacity-100"
+                      : "text-zinc-500 opacity-0 group-hover:opacity-100"
+                  }`}
                 >
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3 font-mono text-xs">
-                    <span className="text-emerald-400">{currentStage.code}</span>
-                    <span className="text-zinc-400">BƯỚC {currentStage.step} / 05</span>
+                  {ch.label}
+                </span>
+                <span
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    isActive
+                      ? "w-6 bg-emerald-400"
+                      : "w-2 bg-zinc-700 group-hover:w-4 group-hover:bg-zinc-400"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </aside>
+
+        <main className="relative overflow-x-clip">
+          {/* =====================================================
+              1. HERO — Editorial Split Framing Live 3D Voice Sphere
+             ===================================================== */}
+          <section
+            id="hero-section"
+            className="relative mx-auto flex min-h-[calc(100vh-64px)] max-w-[1320px] items-center px-4 py-16 sm:px-6 lg:py-20"
+          >
+            <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <motion.div
+                  initial={reducedMotion ? undefined : { opacity: 0, y: 10 }}
+                  animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: SIGNATURE_EASE }}
+                  className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3.5 py-1.5 font-mono text-xs text-emerald-300"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Song Nhật · Voice of Customer Intelligence
+                </motion.div>
+
+                <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[66px] lg:leading-[1.06]">
+                  <ClipRevealLine delay={0.06}>
+                    Tiếng nói khách hàng.
+                  </ClipRevealLine>
+                  <ClipRevealLine delay={0.16} className="text-emerald-400">
+                    Sự thật có kiểm chứng.
+                  </ClipRevealLine>
+                </h1>
+
+                <motion.p
+                  initial={reducedMotion ? undefined : { opacity: 0, y: 12 }}
+                  animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                  transition={{ duration: 0.52, delay: 0.28, ease: SIGNATURE_EASE }}
+                  className="mt-6 max-w-xl text-base leading-relaxed text-zinc-400 sm:text-lg"
+                >
+                  Chuyển hóa phản hồi đa kênh từ khảo sát, email và kênh hỗ trợ thành chủ đề ABSA, cảnh báo ưu tiên và bằng chứng nguyên văn.
+                </motion.p>
+
+                <motion.div
+                  initial={reducedMotion ? undefined : { opacity: 0, y: 12 }}
+                  animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                  transition={{ duration: 0.52, delay: 0.36, ease: SIGNATURE_EASE }}
+                  className="mt-8 flex flex-wrap items-center gap-3.5"
+                >
+                  <MagneticButton
+                    onClick={onEnterWorkspace}
+                    className="rounded-xl px-6 py-3 text-sm font-semibold"
+                  >
+                    Mở Console →
+                  </MagneticButton>
+                  <MagneticButton
+                    variant="secondary"
+                    onClick={() => scrollToSection("pipeline-section")}
+                    className="rounded-xl px-6 py-3 text-sm"
+                  >
+                    Xem kiến trúc 5 tầng
+                  </MagneticButton>
+                </motion.div>
+
+                {/* Verified Telemetry Strip */}
+                <motion.div
+                  initial={reducedMotion ? undefined : { opacity: 0 }}
+                  animate={reducedMotion ? undefined : { opacity: 1 }}
+                  transition={{ duration: 0.6, delay: 0.48, ease: SIGNATURE_EASE }}
+                  className="mt-12 grid max-w-lg grid-cols-3 divide-x divide-white/10 border-t border-white/10 pt-6"
+                >
+                  <div className="pr-4">
+                    <div className="font-mono text-xl font-semibold text-white">891</div>
+                    <div className="mt-1 text-xs text-zinc-400">Phản hồi hợp lệ</div>
                   </div>
-                  <div>
-                    <h3 className="font-display text-xl font-bold text-white">{currentStage.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">{currentStage.summary}</p>
+                  <div className="px-4">
+                    <div className="font-mono text-xl font-semibold text-emerald-400">2.186</div>
+                    <div className="mt-1 text-xs text-zinc-400">Nhãn cảm xúc ABSA</div>
                   </div>
-
-                  {/* Visual Stage Illustration (No raw JSON dumps) */}
-                  <div className="border border-white/15 bg-[#040406] p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-zinc-400">
-                      <span>MẪU MINH HỌA // REC_SN_0842 · ABB-ACS580</span>
-                      <span className="border border-emerald-500/40 px-2 py-0.5 text-emerald-400">Dữ liệu demo</span>
-                    </div>
-
-                    {currentStage.visualType === "intake" && (
-                      <div className="space-y-3 text-xs">
-                        <div className="grid grid-cols-3 gap-2 font-mono">
-                          <div className="border border-white/10 bg-[#09090D] p-2">
-                            <div className="text-[10px] text-zinc-400">KÊNH</div>
-                            <div className="mt-0.5 font-semibold text-white">Service Ticket</div>
-                          </div>
-                          <div className="border border-white/10 bg-[#09090D] p-2">
-                            <div className="text-[10px] text-zinc-400">KHÁCH HÀNG</div>
-                            <div className="mt-0.5 font-semibold text-white">Thép Bình Dương</div>
-                          </div>
-                          <div className="border border-emerald-500/30 bg-emerald-950/30 p-2">
-                            <div className="text-[10px] text-emerald-300">TRẠNG THÁI</div>
-                            <div className="mt-0.5 font-semibold text-emerald-400">Hợp lệ (Accepted)</div>
-                          </div>
-                        </div>
-                        <p className="border-l-2 border-white/25 pl-3 leading-relaxed text-zinc-200">
-                          &ldquo;Biến tần ABB-ACS580 báo lỗi quá nhiệt và dừng dây chuyền, kỹ thuật hỗ trợ xử lý trong
-                          4h nhưng giao linh kiện thay thế hơi chậm.&rdquo;
-                        </p>
-                      </div>
-                    )}
-
-                    {currentStage.visualType === "nlp" && (
-                      <div className="space-y-3 text-xs">
-                        <p className="leading-relaxed text-zinc-200">
-                          &ldquo;Biến tần ABB-ACS580{" "}
-                          <span className="border-b border-red-400 bg-red-500/20 px-1 text-red-200">
-                            báo lỗi quá nhiệt và dừng dây chuyền
-                          </span>
-                          ,{" "}
-                          <span className="border-b border-emerald-400 bg-emerald-500/20 px-1 text-emerald-200">
-                            kỹ thuật hỗ trợ xử lý trong 4h
-                          </span>{" "}
-                          nhưng{" "}
-                          <span className="border-b border-amber-400 bg-amber-500/20 px-1 text-amber-200">
-                            giao linh kiện thay thế hơi chậm
-                          </span>
-                          .&rdquo;
-                        </p>
-                        <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
-                          <span className="border border-red-500/50 bg-red-950/50 px-2.5 py-1 text-red-300">
-                            ▲ ƯU TIÊN AN TOÀN: quá nhiệt · dừng dây chuyền
-                          </span>
-                          <span className="border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-1 text-emerald-300">
-                            Hỗ trợ kỹ thuật: Tích cực
-                          </span>
-                          <span className="border border-amber-500/40 bg-amber-950/40 px-2.5 py-1 text-amber-300">
-                            Tiến độ giao hàng: Tiêu cực
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {currentStage.visualType === "counting" && (
-                      <div className="grid grid-cols-1 gap-3 font-mono text-xs sm:grid-cols-3">
-                        <div className="border border-white/15 bg-[#09090D] p-3">
-                          <div className="text-[10px] text-zinc-400">ĐƠN VỊ MỤC (ITEM)</div>
-                          <div className="mt-1 text-lg font-bold text-white">1 mục phản hồi</div>
-                          <div className="mt-0.5 text-[11px] text-zinc-400">Chứa 3 khía cạnh</div>
-                        </div>
-                        <div className="border border-white/15 bg-[#09090D] p-3">
-                          <div className="text-[10px] text-zinc-400">ĐƠN VỊ VỤ VIỆC (CASE)</div>
-                          <div className="mt-1 text-lg font-bold text-white">1 vụ việc độc lập</div>
-                          <div className="mt-0.5 text-[11px] text-zinc-400">Không gộp sai</div>
-                        </div>
-                        <div className="border border-white/15 bg-[#09090D] p-3">
-                          <div className="text-[10px] text-zinc-400">KHẢO SÁT NPS</div>
-                          <div className="mt-1 text-lg font-bold text-emerald-400">Chỉ tính từ Rating</div>
-                          <div className="mt-0.5 text-[11px] text-zinc-400">Không suy từ cảm xúc</div>
-                        </div>
-                      </div>
-                    )}
-
-                    {currentStage.visualType === "evidence" && (
-                      <div className="space-y-2.5 text-xs">
-                        <div className="flex items-center justify-between font-mono text-[11px]">
-                          <span className="text-emerald-400">EVIDENCE DRAWER // REC_SN_0842</span>
-                          <span className="text-zinc-400">Độ khớp nguyên văn: 100%</span>
-                        </div>
-                        <div className="border border-white/15 bg-[#09090D] p-3 leading-relaxed text-zinc-200">
-                          Đoạn trích dẫn được tô sáng trực tiếp từ hồ sơ gốc, giúp trưởng bộ phận xác minh bối cảnh trước
-                          khi lập hành động khắc phục nội bộ.
-                        </div>
-                      </div>
-                    )}
-
-                    {currentStage.visualType === "hitl" && (
-                      <div className="space-y-3 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border border-white/15 bg-[#09090D] p-3">
-                          <div>
-                            <div className="font-semibold text-white">Người duyệt: VoC_Lead_SongNhat</div>
-                            <div className="mt-0.5 text-zinc-400">
-                              Quyết định: Phê duyệt nhãn An toàn &amp; Hỗ trợ kỹ thuật
-                            </div>
-                          </div>
-                          <div className="flex gap-1.5 font-mono text-[11px]">
-                            <span className="border border-emerald-400 bg-emerald-950/60 px-2.5 py-1 text-emerald-300">
-                              ✓ ĐÃ DUYỆT
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                  <div className="pl-4">
+                    <div className="font-mono text-xl font-semibold text-white">100%</div>
+                    <div className="mt-1 text-xs text-zinc-400">Gắn trích dẫn gốc</div>
                   </div>
                 </motion.div>
-              </AnimatePresence>
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 5. PLATFORM FEATURES (Real VoC Charts & Business Content) */}
-        <motion.section
-          id="features"
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="border-b border-white/10 py-12"
-        >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="font-mono text-xs tracking-widest text-emerald-400">/03 NĂNG LỰC PHÂN TÍCH VOC</div>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Từ dữ liệu phản hồi đến quyết định vận hành
-              </h2>
-            </div>
-            <span className="font-mono text-[11px] text-zinc-400">BIỂU ĐỒ DỮ LIỆU DEMO (891 MỤC)</span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Real VoC Theme & Negative Breakdown Chart */}
-            <div className="border border-white/15 bg-[#07070A] p-6 lg:col-span-7">
-              <div className="flex items-center justify-between font-mono text-[11px] text-emerald-400">
-                <span>01 // PHÂN BỐ CHỦ ĐỀ &amp; TỶ LỆ TIÊU CỰC</span>
-                <ShieldAlert className="h-4 w-4 text-red-400" />
               </div>
-              <h3 className="mt-2 font-display text-lg font-bold text-white">
-                Nhận diện điểm nghẽn theo từng nhóm nghiệp vụ
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                Biểu đồ minh họa tỷ lệ xuất hiện của 6 nhóm chủ đề và phần phản hồi tiêu cực cần ưu tiên xử lý trên tập
-                dữ liệu mẫu.
+
+              {/* Right 5 cols left open for the live 3D Voice Signal Sphere */}
+              <div className="hidden h-[460px] lg:col-span-5 lg:block" aria-hidden="true" />
+            </div>
+          </section>
+
+          {/* =====================================================
+              2. PROBLEM BEAT — Scattered Signals vs. Structured Truth
+             ===================================================== */}
+          <section
+            id="problem-section"
+            className="relative mx-auto max-w-[1320px] px-4 py-24 sm:px-6 lg:py-32"
+          >
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="font-mono text-xs tracking-widest text-emerald-400 uppercase">
+                Bài toán vận hành
               </p>
-
-              <div className="mt-5 space-y-3">
-                {VOC_THEME_DEMO.map((t) => (
-                  <div key={t.name} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-zinc-200">{t.name}</span>
-                      <span className="font-mono text-[11px] text-zinc-300">
-                        {t.total} mục · <span className="text-red-400">{t.neg} tiêu cực</span>
-                      </span>
-                    </div>
-                    <div className="flex h-2.5 w-full overflow-hidden border border-white/10 bg-[#040406]">
-                      <div style={{ width: `${t.pct}%` }} className="bg-emerald-500/80" />
-                      <div
-                        style={{ width: `${Math.round((t.neg / t.total) * t.pct)}%` }}
-                        className="bg-red-500"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Balanced Evidence Grounding + Key Capabilities (No dead whitespace) */}
-            <div className="flex flex-col justify-between gap-4 border border-white/15 bg-[#07070A] p-6 lg:col-span-5">
-              <div>
-                <div className="flex items-center justify-between font-mono text-[11px] text-blue-400">
-                  <span>02 // MINH CHỨNG NGUỒN (INS-02)</span>
-                  <FileCheck2 className="h-4 w-4" />
-                </div>
-                <h3 className="mt-2 font-display text-lg font-bold text-white">
-                  Mọi báo cáo đều kiểm chứng được
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                  Bấm vào bất kỳ con số nào để xem nguyên văn phản hồi khách hàng, mã thiết bị và lịch sử nhân viên đã
-                  duyệt.
-                </p>
-              </div>
-
-              <div className="space-y-2 border border-white/10 bg-[#040406] p-3.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between text-zinc-400">
-                  <span>REC_CORR_00001</span>
-                  <span className="text-emerald-400">BALDOR-NEMA</span>
-                </div>
-                <p className="font-sans text-xs leading-relaxed text-zinc-200">
-                  &ldquo;...đã gửi lịch giao hàng dự kiến{" "}
-                  <span className="bg-emerald-500/20 px-1 text-emerald-300">đến kho Đồng Nai</span>.&rdquo;
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <div className="border border-white/10 bg-[#040406] p-3">
-                  <div className="font-mono text-[10.5px] text-amber-400">KIỂM DUYỆT HITL</div>
-                  <div className="mt-1 text-xs font-semibold text-white">Bắt buộc lý do khi sửa</div>
-                </div>
-                <div className="border border-white/10 bg-[#040406] p-3">
-                  <div className="font-mono text-[10.5px] text-emerald-400">BẢO MẬT RBAC</div>
-                  <div className="mt-1 text-xs font-semibold text-white">Xác thực theo vai trò</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 6. PRODUCT INTERFACE SHOWCASE (Realistic Dashboard, Explorer, Staff Review Previews) */}
-        <motion.section
-          id="showcase"
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="border-b border-white/10 py-12"
-        >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="font-mono text-xs tracking-widest text-emerald-400">/04 GIAO DIỆN LÀM VIỆC THỰC TẾ</div>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Thiết kế tối ưu cho thao tác hằng ngày của nhân viên
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                Tín hiệu rủi ro không biến mất. Chúng chỉ nằm rải rác.
               </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onEnterWorkspace}
-              className="cursor-pointer border border-emerald-400/60 px-4 py-2 font-mono text-xs text-emerald-400 transition hover:bg-emerald-400 hover:text-black"
-            >
-              Mở Workspace →
-            </button>
-          </div>
-
-          <div className="border border-white/15 bg-[#060608] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-            {/* Authentic Workspace Application Window Frame */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0A0B0E] px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
-                <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
-                <span className="ml-2 font-mono text-[11px] text-zinc-400">
-                  SongNhat VoC Workspace · Pilot Demo
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {(
-                  [
-                    ["dashboard", "Dashboard Tổng quan"],
-                    ["explorer", "Feedback Explorer"],
-                    ["review", "Staff Review (HITL)"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setShowcaseTab(id)}
-                    className={`cursor-pointer border px-3 py-1 font-mono text-[11px] transition ${
-                      showcaseTab === id
-                        ? "border-white bg-white font-semibold text-black"
-                        : "border-white/15 text-zinc-300 hover:border-white/40 hover:text-white"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <p className="mt-4 text-base text-zinc-400">
+                Khi phản hồi nằm rời rạc giữa email, khảo sát NPS và ticket kỹ thuật, những sự cố lặp lại rất dễ bị bỏ sót cho tới khi ảnh hưởng đến khách hàng doanh nghiệp.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12">
-              {/* Real Workspace Left Sidebar Mini-Preview */}
-              <aside className="hidden border-r border-white/10 bg-[#08090C] p-3.5 font-mono text-[11px] lg:col-span-3 lg:block">
-                <div className="mb-3 border-b border-white/10 pb-2.5 font-display text-xs font-bold tracking-wider text-white">
-                  SONGNHAṬ VOC
+            <div className="mt-12 grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-[#070B09]/80 p-6 backdrop-blur-md">
+                <div className="flex items-center justify-between font-mono text-xs">
+                  <span className="text-emerald-300">ABB-ACH580</span>
+                  <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-rose-300">
+                    11 cờ kỹ thuật
+                  </span>
                 </div>
-                <div className="space-y-1">
-                  {[
-                    ["01", "Overview", showcaseTab === "dashboard", null],
-                    ["02", "Feedback Explorer", showcaseTab === "explorer", null],
-                    ["03", "Themes & Sentiment", false, null],
-                    ["04", "Staff Review (HITL)", showcaseTab === "review", "535"],
-                    ["05", "Priority & Allegations", false, "96"],
-                    ["06", "Intake & Quarantine", false, null],
-                    ["07", "Reports & Export", false, null],
-                    ["08", "AI Copilot Pro", false, null],
-                  ].map(([num, label, active, badge]) => (
-                    <div
-                      key={num as string}
-                      className={`flex items-center justify-between px-2.5 py-1.5 ${
-                        active
-                          ? "border border-emerald-400/60 bg-emerald-950/40 font-semibold text-emerald-300"
-                          : "text-zinc-400"
+                <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                  Biến tần báo lỗi quá dòng lặp lại khi vận hành tải cao tại nhà máy.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#070B09]/80 p-6 backdrop-blur-md">
+                <div className="flex items-center justify-between font-mono text-xs">
+                  <span className="text-emerald-300">BALDOR-NEMA</span>
+                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-amber-300">
+                    10 cờ giao hàng
+                  </span>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                  Chậm bàn giao phụ kiện thay thế và thiếu chứng từ đối soát tại kho.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#070B09]/80 p-6 backdrop-blur-md">
+                <div className="flex items-center justify-between font-mono text-xs">
+                  <span className="text-emerald-300">REC_SC_00009</span>
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-300">
+                    96 ưu tiên
+                  </span>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                  Mỗi phản hồi nóng được gắn tự động vào vụ việc để đội ngũ xử lý kịp thời.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* =====================================================
+              3. 3D PRODUCT SHOWCASE — Large Real Docker UI, Minimal Chrome
+             ===================================================== */}
+          <section
+            id="showcase-section"
+            ref={showcaseRef}
+            className="relative mx-auto max-w-[1320px] px-4 py-24 sm:px-6 lg:py-32"
+          >
+            <div className="mb-10 flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+              <div>
+                <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                  Toàn cảnh vận hành.
+                </h2>
+                <p className="mt-3 text-sm text-zinc-400 sm:text-base">
+                  Một không gian thống nhất từ KPI tổng quan đến từng trích đoạn gốc.
+                </p>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Phân hệ sản phẩm"
+                className="flex flex-wrap gap-1 rounded-full border border-white/10 bg-[#070B09]/80 p-1 backdrop-blur-md"
+              >
+                {SHOWCASE_TABS.map((tab) => {
+                  const selected = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`relative cursor-pointer rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
+                        selected ? "text-emerald-300" : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      <span>
-                        <span className="mr-2 opacity-50">{num}</span>
-                        {label}
-                      </span>
-                      {badge && (
-                        <span className="border border-white/15 px-1.5 py-0.5 text-[9.5px] text-zinc-300">
-                          {badge}
-                        </span>
+                      {selected && (
+                        <motion.span
+                          layoutId="showcase-tab-pill"
+                          transition={SPRING_UI}
+                          className="absolute inset-0 rounded-full border border-emerald-400/35 bg-emerald-500/15"
+                        />
                       )}
-                    </div>
-                  ))}
-                </div>
-              </aside>
-
-              {/* Main Workspace Content Preview */}
-              <div className="p-5 sm:p-6 lg:col-span-9">
-              {showcaseTab === "dashboard" && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-emerald-400">MÀN HÌNH OVERVIEW // DỮ LIỆU DEMO</span>
-                    <span className="font-mono text-zinc-400">BATCH_20261126_B2B_GEN</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    {[
-                      ["Mục hợp lệ", "891", "text-white"],
-                      ["Vụ việc", "297", "text-white"],
-                      ["Khách hàng B2B", "35", "text-white"],
-                      ["Chờ kiểm duyệt", "535", "text-amber-400"],
-                      ["Cảnh báo an toàn", "96", "text-red-400"],
-                    ].map(([k, v, cls]) => (
-                      <div key={k} className="border border-white/15 bg-[#040406] p-3">
-                        <div className="font-mono text-[10px] uppercase text-zinc-400">{k}</div>
-                        <div className={`mt-1 font-display text-2xl font-bold ${cls}`}>{v}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="border border-white/10 bg-[#040406] p-4">
-                      <div className="font-mono text-[11px] text-zinc-300">PHÂN BỐ KÊNH TIẾP NHẬN</div>
-                      <div className="mt-3 flex h-24 items-end gap-3">
-                        {[
-                          ["Email", 95, "299"],
-                          ["Survey", 94, "298"],
-                          ["Service", 36, "104"],
-                          ["Portal", 33, "98"],
-                          ["Ticket", 30, "92"],
-                        ].map(([ch, h, cnt]) => (
-                          <div key={ch as string} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                            <span className="font-mono text-[10px] text-zinc-400">{cnt}</span>
-                            <div style={{ height: `${Math.round((h as number) * 0.68)}px` }} className="w-full bg-emerald-500/85" />
-                            <span className="font-mono text-[10px] text-zinc-300">{ch}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="border border-white/10 bg-[#040406] p-4">
-                      <div className="font-mono text-[11px] text-zinc-300">SURVEY NPS &amp; ĐÁNH GIÁ</div>
-                      <div className="mt-3 flex items-baseline gap-3">
-                        <span className="font-display text-3xl font-bold text-white">-5.8</span>
-                        <span className="font-mono text-xs text-zinc-400">(276 phản hồi có điểm rating)</span>
-                      </div>
-                      <p className="mt-2 text-xs text-zinc-300">
-                        Tính trực tiếp từ cột điểm khảo sát, không quy đổi cảm tính từ văn bản.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {showcaseTab === "explorer" && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-emerald-400">FEEDBACK EXPLORER // TRA CỨU NGUYÊN VĂN</span>
-                    <span className="font-mono text-zinc-400">Bấm bản ghi để mở Evidence Drawer</span>
-                  </div>
-                  <div className="divide-y divide-white/10 border border-white/15 bg-[#040406] text-xs">
-                    {[
-                      [
-                        "REC_CORR_00001",
-                        "BALDOR-NEMA",
-                        "Email",
-                        "Tiến độ giao hàng",
-                        "neutral",
-                        "Đã gửi lịch giao hàng dự kiến đến kho Đồng Nai.",
-                      ],
-                      [
-                        "REC_SERV_00104",
-                        "ABB-ACS580",
-                        "Ticket",
-                        "An toàn & Sự cố",
-                        "negative",
-                        "Biến tần báo lỗi quá nhiệt khi chạy tải cao tại xưởng.",
-                      ],
-                      [
-                        "REC_CORR_00003",
-                        "ABB-M2BAX",
-                        "Email",
-                        "Hỗ trợ kỹ thuật",
-                        "positive",
-                        "Service SongNhat đã giúp cân chỉnh đồng tâm trục thành công.",
-                      ],
-                    ].map(([id, prod, ch, theme, sent, txt]) => (
-                      <div key={id} className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12 sm:items-center">
-                        <span className="font-mono font-semibold text-emerald-400 sm:col-span-2">{id}</span>
-                        <span className="font-mono text-zinc-300 sm:col-span-2">{prod} · {ch}</span>
-                        <span className="text-zinc-200 sm:col-span-2">{theme}</span>
-                        <span className="text-zinc-300 sm:col-span-5">&ldquo;{txt}&rdquo;</span>
-                        <span
-                          className={`font-mono text-[10.5px] uppercase sm:col-span-1 sm:text-right ${
-                            sent === "negative"
-                              ? "text-red-400"
-                              : sent === "positive"
-                              ? "text-emerald-400"
-                              : "text-zinc-400"
-                          }`}
-                        >
-                          {sent}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {showcaseTab === "review" && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-emerald-400">STAFF REVIEW (HITL) // HÀNG ĐỢI KIỂM DUYỆT</span>
-                    <span className="font-mono text-amber-400">535 bản ghi chờ duyệt</span>
-                  </div>
-                  <div className="border border-white/15 bg-[#040406] p-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-white">REC_SERV_00104 · ABB-ACS580</span>
-                      <span className="border border-red-500/40 bg-red-950/50 px-2 py-0.5 font-mono text-[10.5px] text-red-300">
-                        CẢNH BÁO AN TOÀN
-                      </span>
-                    </div>
-                    <p className="mt-2.5 leading-relaxed text-zinc-200">
-                      &ldquo;Biến tần ABB-ACS580 báo lỗi quá nhiệt khi chạy liên tục ca đêm, đề nghị kỹ thuật kiểm tra
-                      quạt làm mát.&rdquo;
-                    </p>
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 font-mono text-[11px]">
-                      <span className="border border-emerald-400/60 bg-emerald-950/50 px-3 py-1.5 text-emerald-300">
-                        ✓ Duyệt nhãn
-                      </span>
-                      <span className="border border-amber-400/50 px-3 py-1.5 text-amber-300">
-                        ✎ Sửa chủ đề (kèm lý do)
-                      </span>
-                      <span className="border border-red-400/50 px-3 py-1.5 text-red-300">
-                        ✕ Từ chối
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-              </div>
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 7. TECHNOLOGY SECTION */}
-        <motion.section
-          id="technology"
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="border-b border-white/10 py-12"
-        >
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <div className="font-mono text-xs tracking-widest text-emerald-400">/05 KIẾN TRÚC NỘI BỘ</div>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Hiệu năng cao &amp; Không phụ thuộc bên thứ ba
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-                Kiến trúc tách lớp rõ ràng giữa giao diện React, cổng API Rust tốc độ cao, cơ sở dữ liệu PostgreSQL và
-                lõi phân tích Python nội bộ.
-              </p>
-
-              <div className="mt-5 space-y-2.5 font-mono text-xs">
-                <div className="flex items-center gap-3 border border-white/10 bg-[#08080C] px-3.5 py-2.5">
-                  <Cpu className="h-4 w-4 text-emerald-400" />
-                  <span className="text-white">Rust Axum</span>
-                  <span className="ml-auto text-zinc-400">API &amp; Kiểm soát phân quyền</span>
-                </div>
-                <div className="flex items-center gap-3 border border-white/10 bg-[#08080C] px-3.5 py-2.5">
-                  <Database className="h-4 w-4 text-blue-400" />
-                  <span className="text-white">PostgreSQL 16</span>
-                  <span className="ml-auto text-zinc-400">Lưu trữ &amp; Tìm kiếm ngữ nghĩa</span>
-                </div>
-                <div className="flex items-center gap-3 border border-white/10 bg-[#08080C] px-3.5 py-2.5">
-                  <Sparkles className="h-4 w-4 text-amber-400" />
-                  <span className="text-white">Python AI Core</span>
-                  <span className="ml-auto text-zinc-400">Phân loại tiếng Việt &amp; Copilot</span>
-                </div>
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="border border-white/15 bg-[#060608] p-5 font-mono text-xs lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3 text-[11px] text-zinc-400">
-                <span>TOPOLOGY // LUỒNG DỮ LIỆU NỘI BỘ</span>
-                <span className="text-emerald-400">LOCAL-FIRST</span>
-              </div>
-              <div className="my-3 flex justify-center border border-white/10 bg-[#040406] p-3">
-                <AsciiMagicPlayer piece={networkTopology} look="ascii" fontSize={10} />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-zinc-300">
-                <span>DOCKER COMPOSE</span>
-                <span>KHÔNG CẦN API TRẢ PHÍ</span>
-                <span className="text-emerald-400">TÔN TRỌNG REDUCED MOTION</span>
-              </div>
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 8. SIGN-IN CTA & FAQ */}
-        <section id="access" className="py-12">
-          <div className="mb-10 border border-emerald-400/45 bg-[#080B0E] p-7 sm:p-9">
-            <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-8">
-                <div className="font-mono text-xs uppercase tracking-widest text-emerald-400">
-                  /06 TRUY CẬP HỆ THỐNG
+            <div style={{ perspective: "1400px" }}>
+              <motion.div
+                style={
+                  reducedMotion
+                    ? undefined
+                    : {
+                        rotateX: showcaseRotateX,
+                        scale: showcaseScale,
+                        opacity: showcaseOpacity,
+                        transformStyle: "preserve-3d",
+                      }
+                }
+                className="overflow-hidden rounded-2xl border border-white/15 bg-[#070B09] shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
+              >
+                <div className="flex items-center justify-between border-b border-white/10 bg-[#0A0F0D] px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
+                  </div>
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    {currentShowcase.route}
+                  </span>
+                  <span className="w-10" />
                 </div>
-                <h2 className="mt-2 font-display text-2xl font-bold text-white sm:text-3xl">
-                  Đăng nhập để làm việc trên dữ liệu SongNhat
-                </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-300">
-                  Hệ thống yêu cầu xác thực vai trò (Admin, Staff Reviewer hoặc Viewer) trước khi truy cập vào
-                  Intelligence Workspace nhằm bảo vệ dữ liệu khách hàng B2B.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
-                <button
-                  type="button"
-                  onClick={onOpenLogin}
-                  className="cursor-pointer border border-white bg-white px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-black transition hover:border-emerald-400 hover:bg-emerald-400"
-                >
-                  Đăng nhập ngay
-                </button>
-                <button
-                  type="button"
-                  onClick={onEnterWorkspace}
-                  className="cursor-pointer border border-white/25 px-5 py-3 font-mono text-xs font-semibold uppercase tracking-wider text-white transition hover:border-emerald-400 hover:text-emerald-300"
-                >
-                  Vào Workspace →
-                </button>
-              </div>
-            </div>
-          </div>
 
-          <div className="divide-y divide-white/10 border border-white/15 bg-[#07070A]">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={item.q}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-white/[0.03]"
-                  >
-                    <span className="font-display text-sm font-semibold text-white">{item.q}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-zinc-300 transition-transform ${
-                        isOpen ? "rotate-180 text-emerald-400" : ""
-                      }`}
+                <div className="relative bg-[#040706]">
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={currentShowcase.id}
+                      src={currentShowcase.image}
+                      alt={currentShowcase.label}
+                      initial={reducedMotion ? undefined : { opacity: 0 }}
+                      animate={reducedMotion ? undefined : { opacity: 1 }}
+                      exit={reducedMotion ? undefined : { opacity: 0 }}
+                      transition={{ duration: 0.24 }}
+                      className="block w-full object-cover object-top"
+                      loading="lazy"
                     />
-                  </button>
-                  {isOpen && (
-                    <div className="border-t border-white/5 px-5 py-4 text-xs leading-relaxed text-zinc-300">
-                      {item.a}
-                    </div>
-                  )}
+                  </AnimatePresence>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      </main>
+              </motion.div>
+            </div>
+          </section>
 
-      <PublicFooter
-        onNavigate={onNavigate}
-        onOpenLogin={onOpenLogin}
-        onEnterWorkspace={onEnterWorkspace}
-      />
+          {/* =====================================================
+              4. ISOMETRIC 3D 5-LAYER ARCHITECTURE SCULPTURE
+             ===================================================== */}
+          <IsometricArchitectureVisual onNavigate={onNavigate} />
+
+          {/* =====================================================
+              5. VISUAL-FIRST BENTO — 3 Minimalist Pillars
+             ===================================================== */}
+          <section
+            id="pillars-section"
+            className="relative mx-auto max-w-[1320px] px-4 py-24 sm:px-6 lg:py-32"
+          >
+            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+              Chuẩn mực doanh nghiệp.
+            </h2>
+
+            <div className="mt-12 grid gap-6 lg:grid-cols-3">
+              {/* Pillar 1: Evidence Highlight Visual */}
+              <SpotlightCard className="bg-[#070B09]/80 p-8 backdrop-blur-md" delay={0.05}>
+                <div className="flex h-full flex-col justify-between gap-10">
+                  <div>
+                    <h3 className="text-xl font-medium text-white">
+                      Truy vết nguyên văn
+                    </h3>
+                    <p className="mt-2 text-sm text-zinc-400">
+                      Mọi kết luận đều mở được câu gốc.
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-[#040706] p-4 text-sm leading-relaxed text-zinc-300 ring-1 ring-white/10">
+                    “Thiết bị vận hành ổn định nhưng{" "}
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-300">
+                      giao phụ tùng chậm 2 ngày
+                    </span>
+                    .”
+                  </div>
+                </div>
+              </SpotlightCard>
+
+              {/* Pillar 2: Giant Typographic Visual */}
+              <SpotlightCard className="bg-[#070B09]/80 p-8 backdrop-blur-md" delay={0.1}>
+                <div className="flex h-full flex-col justify-between gap-10">
+                  <div>
+                    <h3 className="text-xl font-medium text-white">
+                      Đếm xác định SQL
+                    </h3>
+                    <p className="mt-2 text-sm text-zinc-400">
+                      AI không bao giờ tự cộng trừ KPI.
+                    </p>
+                  </div>
+
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-6xl font-semibold tracking-tight text-emerald-400">
+                      0%
+                    </span>
+                    <span className="text-sm text-zinc-400">ảo giác số liệu</span>
+                  </div>
+                </div>
+              </SpotlightCard>
+
+              {/* Pillar 3: ASCII Magic Local-First Visual */}
+              <SpotlightCard className="bg-[#070B09]/80 p-8 backdrop-blur-md" delay={0.15}>
+                <div className="flex h-full flex-col justify-between gap-6">
+                  <div>
+                    <h3 className="text-xl font-medium text-white">
+                      Bảo mật nội bộ
+                    </h3>
+                    <p className="mt-2 text-sm text-zinc-400">
+                      Local-First · Tự động che PII.
+                    </p>
+                  </div>
+
+                  <div className="overflow-hidden rounded-xl bg-[#040706] ring-1 ring-white/10">
+                    <AsciiMagicPlayer
+                      piece={networkTopology}
+                      look="ascii"
+                      fontSize={8}
+                      className="h-[130px] p-2 text-emerald-400"
+                    />
+                  </div>
+                </div>
+              </SpotlightCard>
+            </div>
+          </section>
+
+          {/* =====================================================
+              6. OPEN CINEMATIC FINALE
+             ===================================================== */}
+          <section
+            id="finale-section"
+            className="relative mx-auto max-w-[1320px] px-4 py-28 text-center sm:px-6 lg:py-36"
+          >
+            <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+              Bắt đầu lắng nghe chính xác hơn.
+            </h2>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+              <MagneticButton
+                onClick={onEnterWorkspace}
+                className="rounded-xl px-7 py-3.5 text-sm font-semibold"
+              >
+                Mở Console →
+              </MagneticButton>
+              <MagneticButton
+                variant="secondary"
+                onClick={onOpenLogin}
+                className="rounded-xl px-6 py-3.5 text-sm"
+              >
+                Đăng nhập
+              </MagneticButton>
+            </div>
+          </section>
+        </main>
+
+        <PublicFooter
+          onNavigate={onNavigate}
+          onOpenLogin={onOpenLogin}
+          onEnterWorkspace={onEnterWorkspace}
+        />
+      </div>
     </div>
   );
 }

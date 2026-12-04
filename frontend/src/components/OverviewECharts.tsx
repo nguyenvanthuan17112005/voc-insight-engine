@@ -89,11 +89,15 @@ export function OverviewSentimentDonut({
           {
             name: "Nhãn cảm xúc",
             type: "pie",
-            radius: ["54%", "78%"],
+            radius: ["58%", "80%"],
             center: ["50%", "44%"],
             avoidLabelOverlap: true,
+            emphasis: {
+              scale: true,
+              scaleSize: 5,
+            },
             itemStyle: {
-              borderRadius: 4,
+              borderRadius: 5,
               borderColor: isDark ? "#0E1117" : "#ffffff",
               borderWidth: 2,
             },
@@ -127,6 +131,12 @@ export function OverviewSentimentDonut({
   return <div ref={ref} className="h-[250px] w-full" aria-label={VI_WORKSPACE.charts.donutAria} />;
 }
 
+function formatDateViShort(iso: string): string {
+  const parts = String(iso || "").slice(0, 10).split("-");
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
+  return String(iso || "").slice(5);
+}
+
 export function OverviewTrendChart({
   series,
   dark,
@@ -138,7 +148,7 @@ export function OverviewTrendChart({
     (isDark) => {
       if (!series.length) return null;
       const t = getThemeTokens(isDark);
-      const dates = series.map((d) => d.date.slice(5));
+      const dates = series.map((d) => formatDateViShort(d.date));
       return {
         backgroundColor: "transparent",
         textStyle: { fontFamily: t.fontFamily },
@@ -147,6 +157,20 @@ export function OverviewTrendChart({
           backgroundColor: t.tooltipBg,
           borderColor: t.tooltipBorder,
           textStyle: { color: t.strong, fontSize: 12 },
+          formatter: (params: any) => {
+            const list = Array.isArray(params) ? params : [params];
+            if (!list.length) return "";
+            const header = `<div style="font-weight:600;margin-bottom:4px">Ngày ${list[0].axisValue}</div>`;
+            const rows = list
+              .map(
+                (p: any) =>
+                  `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:2px">` +
+                  `<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};display:inline-block"></span>${p.seriesName}</span>` +
+                  `<strong style="font-variant-numeric:tabular-nums">${formatNumberVi(Number(p.value || 0))}</strong></div>`
+              )
+              .join("");
+            return header + rows;
+          },
         },
         legend: {
           bottom: 0,
@@ -193,6 +217,12 @@ export function OverviewTrendChart({
             data: series.map((d) => d.positive),
             lineStyle: { width: 2.2, color: "#10B981" },
             itemStyle: { color: "#10B981" },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: "rgba(16, 185, 129, 0.16)" },
+                { offset: 1, color: "rgba(16, 185, 129, 0.0)" },
+              ]),
+            },
           },
           {
             name: VI_WORKSPACE.overview.legendNeg,
@@ -273,6 +303,11 @@ export function OverviewChannelBarChart({
             name: "Phản hồi",
             type: "bar",
             barMaxWidth: 38,
+            showBackground: true,
+            backgroundStyle: {
+              color: isDark ? "rgba(148, 163, 184, 0.08)" : "rgba(15, 23, 42, 0.04)",
+              borderRadius: [6, 6, 0, 0],
+            },
             data: entries.map(([, v]) => v),
             label: {
               show: true,
@@ -287,6 +322,14 @@ export function OverviewChannelBarChart({
                 { offset: 0, color: "#10B981" },
                 { offset: 1, color: "#059669" },
               ]),
+            },
+            emphasis: {
+              itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: "#34D399" },
+                  { offset: 1, color: "#10B981" },
+                ]),
+              },
             },
           },
         ],
@@ -328,7 +371,33 @@ export function OverviewStackedSentimentChart({
           backgroundColor: t.tooltipBg,
           borderColor: t.tooltipBorder,
           textStyle: { color: t.strong, fontSize: 12 },
-          valueFormatter: (val: any) => `${val}%`,
+          formatter: (params: any) => {
+            const list = Array.isArray(params) ? params : [params];
+            if (!list.length) return "";
+            const idx = list[0].dataIndex;
+            const row = slice[idx];
+            if (!row) return "";
+            const countsMap: Record<string, number> = {
+              [VI_WORKSPACE.charts.sentiments.positive]: row.positive,
+              [VI_WORKSPACE.charts.sentiments.neutral]: row.neutral,
+              [VI_WORKSPACE.charts.sentiments.mixed]: row.mixed,
+              [VI_WORKSPACE.charts.sentiments.negative]: row.negative,
+            };
+            const header = `<div style="font-weight:600;margin-bottom:4px">${row.site} (${formatNumberVi(
+              row.total
+            )} nhãn)</div>`;
+            const body = list
+              .map(
+                (p: any) =>
+                  `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:2px">` +
+                  `<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${p.color};display:inline-block"></span>${p.seriesName}</span>` +
+                  `<strong style="font-variant-numeric:tabular-nums">${p.value}% (${formatNumberVi(
+                    countsMap[p.seriesName] ?? 0
+                  )})</strong></div>`
+              )
+              .join("");
+            return header + body;
+          },
         },
         legend: {
           bottom: 0,

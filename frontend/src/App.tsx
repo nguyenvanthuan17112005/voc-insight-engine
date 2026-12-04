@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { MotionConfig } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { FilterBar, type FilterState } from "@/components/layout/FilterBar";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { Topbar } from "@/components/layout/Topbar";
+import { Topbar, type DensityMode } from "@/components/layout/Topbar";
 import { Card } from "@/components/ui/card";
 import { apiRequest, clearSessionAuth, getSessionAuth, setSessionAuth } from "@/lib/api";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
@@ -57,6 +57,12 @@ export default function App() {
       : ""
   );
   const [dark, setDark] = useState<boolean>(() => localStorage.getItem("voc-theme") === "dark");
+  const [density, setDensity] = useState<DensityMode>(
+    () => (localStorage.getItem("voc_density") === "compact" ? "compact" : "comfortable")
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    () => localStorage.getItem("voc_sidebar_collapsed") === "true"
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [loading, setLoading] = useState(false);
@@ -82,6 +88,27 @@ export default function App() {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("voc-theme", dark ? "dark" : "light");
   }, [dark]);
+
+  useEffect(() => {
+    localStorage.setItem("voc_density", density);
+  }, [density]);
+
+  useEffect(() => {
+    localStorage.setItem("voc_sidebar_collapsed", String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (surfaceMode !== "workspace") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "[") {
+        setSidebarCollapsed((c) => !c);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [surfaceMode]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -148,8 +175,9 @@ export default function App() {
   }, [filters, overview, role, view]);
 
   useEffect(() => {
+    if (surfaceMode !== "workspace") return;
     loadView();
-  }, [view, role, filters.period, filters.site, filters.channel, filters.product_id, filters.theme_id, filters.sentiment, filters.page]);
+  }, [surfaceMode, view, role, filters.period, filters.site, filters.channel, filters.product_id, filters.theme_id, filters.sentiment, filters.page]);
 
   const openItemDrawer = async (recordId: string) => {
     try {
@@ -191,62 +219,60 @@ export default function App() {
     setSurfaceMode("login");
   };
 
-  if (surfaceMode === "landing") {
+  if (
+    surfaceMode === "landing" ||
+    surfaceMode === "platform" ||
+    surfaceMode === "features" ||
+    surfaceMode === "technology" ||
+    surfaceMode === "about"
+  ) {
     return (
       <MotionConfig reducedMotion="user">
-        <LandingPage
-          onNavigate={navigatePublic}
-          onOpenLogin={openLogin}
-          onEnterWorkspace={enterWorkspaceOrLogin}
-        />
-      </MotionConfig>
-    );
-  }
-
-  if (surfaceMode === "platform") {
-    return (
-      <MotionConfig reducedMotion="user">
-        <PlatformPage
-          onNavigate={navigatePublic}
-          onOpenLogin={openLogin}
-          onEnterWorkspace={enterWorkspaceOrLogin}
-        />
-      </MotionConfig>
-    );
-  }
-
-  if (surfaceMode === "features") {
-    return (
-      <MotionConfig reducedMotion="user">
-        <FeaturesPage
-          onNavigate={navigatePublic}
-          onOpenLogin={openLogin}
-          onEnterWorkspace={enterWorkspaceOrLogin}
-        />
-      </MotionConfig>
-    );
-  }
-
-  if (surfaceMode === "technology") {
-    return (
-      <MotionConfig reducedMotion="user">
-        <TechnologyPage
-          onNavigate={navigatePublic}
-          onOpenLogin={openLogin}
-          onEnterWorkspace={enterWorkspaceOrLogin}
-        />
-      </MotionConfig>
-    );
-  }
-
-  if (surfaceMode === "about") {
-    return (
-      <MotionConfig reducedMotion="user">
-        <AboutPage
-          onNavigate={navigatePublic}
-          onOpenLogin={openLogin}
-          onEnterWorkspace={enterWorkspaceOrLogin}
-        />
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={surfaceMode}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {surfaceMode === "landing" && (
+              <LandingPage
+                onNavigate={navigatePublic}
+                onOpenLogin={openLogin}
+                onEnterWorkspace={enterWorkspaceOrLogin}
+              />
+            )}
+            {surfaceMode === "platform" && (
+              <PlatformPage
+                onNavigate={navigatePublic}
+                onOpenLogin={openLogin}
+                onEnterWorkspace={enterWorkspaceOrLogin}
+              />
+            )}
+            {surfaceMode === "features" && (
+              <FeaturesPage
+                onNavigate={navigatePublic}
+                onOpenLogin={openLogin}
+                onEnterWorkspace={enterWorkspaceOrLogin}
+              />
+            )}
+            {surfaceMode === "technology" && (
+              <TechnologyPage
+                onNavigate={navigatePublic}
+                onOpenLogin={openLogin}
+                onEnterWorkspace={enterWorkspaceOrLogin}
+              />
+            )}
+            {surfaceMode === "about" && (
+              <AboutPage
+                onNavigate={navigatePublic}
+                onOpenLogin={openLogin}
+                onEnterWorkspace={enterWorkspaceOrLogin}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </MotionConfig>
     );
   }
@@ -275,12 +301,17 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#07090D] dark:text-zinc-100">
+    <div
+      data-density={density}
+      className="flex min-h-screen bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#111318] dark:text-zinc-100"
+    >
       <Sidebar
         view={view}
         role={role}
         overview={overview}
         mobileOpen={mobileOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setMobileOpen(false)}
         onSelectView={setView}
         onBackToSite={() => {
@@ -294,10 +325,6 @@ export default function App() {
           setSurfaceMode("login");
           showToast("Đã đăng xuất phiên làm việc");
         }}
-        onChangeRole={(r) => {
-          setRole(r);
-          showToast(`Đã chuyển vai trò sang: ${VI_WORKSPACE.roles[r]}`);
-        }}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -305,14 +332,16 @@ export default function App() {
           view={view}
           overview={overview}
           dark={dark}
+          density={density}
           onToggleDark={() => setDark((d) => !d)}
+          onToggleDensity={() => setDensity((d) => (d === "comfortable" ? "compact" : "comfortable"))}
           onOpenMobile={() => setMobileOpen(true)}
           onRefresh={loadView}
           onGoReports={() => setView("reports")}
           onGoExplorer={() => setView("explorer")}
         />
 
-        <main className="mx-auto w-full max-w-[1440px] p-4 lg:p-5">
+        <main className="w-full px-4 py-5 lg:px-7">
           {(view === "overview" || view === "explorer") && (
             <FilterBar
               filters={filters}
@@ -346,6 +375,8 @@ export default function App() {
                 setView("explorer");
               }}
               onGoExplorer={() => setView("explorer")}
+              onGoReview={() => setView("review")}
+              onGoPriority={() => setView("priority")}
             />
           )}
 
@@ -355,6 +386,8 @@ export default function App() {
               role={role}
               filters={filters}
               data={explorerData}
+              loading={loading}
+              error={errorMsg}
               onChangeFilter={(patch) => setFilters((f) => ({ ...f, ...patch }))}
               onSearch={loadView}
               onInspect={openItemDrawer}
@@ -383,11 +416,14 @@ export default function App() {
             <IntakeView role={role} data={intakeData} onToast={showToast} />
           )}
 
-          {view === "reports" && reportsData && (
+          {view === "reports" && (
             <ReportsView
               role={role}
               reportsData={reportsData}
               actionsList={actionsList}
+              loading={loading}
+              error={errorMsg}
+              onInspectRecord={openItemDrawer}
               onReload={loadView}
               onToast={showToast}
             />
@@ -416,8 +452,11 @@ export default function App() {
       />
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-[2px] border border-zinc-900 bg-zinc-950 px-4 py-2.5 font-mono text-xs font-medium text-emerald-400 brutal-shadow dark:border-emerald-400">
-          &gt; {toast}
+        <div
+          role="status"
+          className="fixed right-5 bottom-5 z-50 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-800 shadow-lg dark:border-emerald-500/35 dark:bg-[#1B1F27] dark:text-emerald-300"
+        >
+          {toast}
         </div>
       )}
     </div>
