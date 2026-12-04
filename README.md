@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Nền tảng Phân tích Tiếng nói Khách hàng (VoC) Doanh nghiệp — Đề tài AI-12 theo RFP SongNhat</strong>
+  <strong>Nền tảng Phân tích Tiếng nói Khách hàng (VoC) Doanh nghiệp — Đề tài AI-12 theo RFP Song Nhật</strong>
 </p>
 
 <p align="center">
@@ -18,11 +18,11 @@
 
 ## Tổng quan sản phẩm
 
-**SongNhat VoC Intelligence Engine** là hệ thống phân tích phản hồi khách hàng tiếng Việt đa kênh dành cho doanh nghiệp B2B/B2C. Hệ thống tiếp nhận dữ liệu phản hồi có kiểm soát, tách câu và che thông tin cá nhân (PII), phân loại **chủ đề & cảm xúc theo khía cạnh (ABSA)**, tính toán số liệu xác định trên PostgreSQL và trình bày báo cáo có **trích dẫn ngược đến từng đoạn văn bản gốc** để nhân viên doanh nghiệp kiểm duyệt.
+**Song Nhật VoC Intelligence Engine** là hệ thống phân tích phản hồi khách hàng tiếng Việt đa kênh dành cho doanh nghiệp B2B/B2C. Hệ thống tiếp nhận dữ liệu phản hồi có kiểm soát, tách câu và che thông tin cá nhân (PII), phân loại **chủ đề & cảm xúc theo khía cạnh (ABSA)**, tính toán số liệu xác định trên PostgreSQL và trình bày báo cáo có **trích dẫn ngược đến từng đoạn văn bản gốc** để nhân viên doanh nghiệp kiểm duyệt.
 
-> **Lưu ý dữ liệu:** Toàn bộ dữ liệu mẫu trong repository là **dữ liệu tổng hợp (giả lập)** phục vụ phát triển và kiểm thử, không phải dữ liệu vận hành thực tế của SongNhat.
+> **Lưu ý dữ liệu:** Toàn bộ dữ liệu mẫu trong repository là **dữ liệu tổng hợp (giả lập)** phục vụ phát triển và kiểm thử, không phải dữ liệu vận hành thực tế của Song Nhật.
 
-### 7 nguyên tắc cốt lõi (tuân thủ RFP SongNhat AI-12)
+### 7 nguyên tắc cốt lõi (tuân thủ RFP Song Nhật AI-12)
 
 1. **Truy vết nguồn gốc:** Mọi nhận định và số liệu tổng hợp đều truy được về văn bản gốc kèm vị trí trích đoạn (`evidence_span`).
 2. **Đếm xác định bằng mã nguồn:** Số liệu thống kê do SQL/code tính toán trực tiếp; mô hình ngôn ngữ không tự sinh số liệu.
@@ -36,22 +36,28 @@
 
 ## Giao diện thực tế (Visual Showcase)
 
-### 1. Trang giới thiệu & Trải nghiệm đăng nhập (Dark Editorial + ASCII Magic)
+### 1. Trang giới thiệu Scrollytelling 3D & Trải nghiệm đăng nhập (Cập nhật mới)
 
-| Landing Page V5.1 — Human Voice ASCII & Tương tác Before/After | Trang đăng nhập — Split-screen & Xác thực HMAC-SHA256 |
+| Trang chủ Scrollytelling 3D (`VocParticleField` 6 chương) | Trang đăng nhập Sáng/Tối (`LoginHumanVoiceCanvas` + Monogram `SN`) |
 | :---: | :---: |
-| ![Landing Page V5.1](docs/assets/01-landing-hero.png) | ![Login Page](docs/assets/02-login-human-voice.png) |
+| ![Landing Page Scrollytelling 3D](docs/assets/01-landing-hero.png) | ![Login Page V5](docs/assets/02-login-human-voice.png) |
 
-### 2. Intelligence Workspace — Tổng quan (Light & Dark Mode + ECharts)
+### 2. Hệ thống nhận diện `SN` & Kiến trúc 5 tầng 3D tương tác
+
+| Architectural `SN` Monogram (`SongNhatLogo.tsx`) | Kiến trúc 5 tầng đồng bộ hạt 3D (`IsometricArchitectureVisual`) |
+| :---: | :---: |
+| ![Song Nhật SN Monogram](docs/assets/00-songnhat-logo-system.png) | ![5-Layer Scrollytelling](docs/assets/06-landing-5-layer-scrollytelling.png) |
+
+### 3. Intelligence Workspace — Tổng quan (Light & Dark Mode + ECharts)
 
 | Tổng quan Workspace (Light Mode) | Tổng quan Workspace (Dark Mode) |
 | :---: | :---: |
 | ![Overview Light Mode](docs/assets/03-workspace-overview-light.png) | ![Overview Dark Mode](docs/assets/04-workspace-overview-dark.png) |
 
-### 3. Tra cứu phản hồi & Bằng chứng trích nguồn
+### 4. Tra cứu phản hồi & Bằng chứng trích nguồn
 
 <p align="center">
-  <img src="docs/assets/05-feedback-explorer.png" alt="Tra cứu phản hồi khách hàng SongNhat" width="92%" />
+  <img src="docs/assets/05-feedback-explorer.png" alt="Tra cứu phản hồi khách hàng Song Nhật" width="92%" />
 </p>
 
 ---
@@ -61,7 +67,7 @@
 | Tầng hệ thống | Công nghệ & Thư viện | Vai trò chính |
 |---|---|---|
 | **Frontend UI** | `React 19`, `TypeScript 5.7`, `Vite 6`, `Tailwind CSS 4` | Giao diện Public Website, Login và Intelligence Workspace chuẩn doanh nghiệp (Việt hóa 100%, Light/Dark Mode). |
-| **Biểu đồ & Chuyển động** | `Apache ECharts 6`, `Motion`, `Lenis`, `ASCII Magic Art`, `Lucide React` | Trực quan hóa dữ liệu tương tác (Line/Area, Donut, Bar, Stacked 100%), chuyển cảnh mượt và hiệu ứng ASCII tương tác trên Landing/Login. |
+| **Biểu đồ & Chuyển động** | `Apache ECharts 6`, `Motion`, `Lenis`, `HTML5 Canvas 3D`, `Lucide React` | Trực quan hóa dữ liệu tương tác, hệ hạt 3D `VocParticleField` biến hình đồng bộ 6 chương theo cuộn trang, sóng điện tử `LoginHumanVoiceCanvas` và kiến trúc 5 tầng Isometric. |
 | **Backend API** | `Rust`, `Axum 0.7`, `Tokio`, `SQLx 0.8`, `HMAC-SHA256` | API Gateway hiệu năng cao, xác thực phiên làm việc, phân quyền RBAC 3 vai trò (`admin`, `reviewer`, `viewer`) và phục vụ static build. |
 | **Cơ sở dữ liệu** | `PostgreSQL 16` | Lưu trữ phản hồi đã che PII, nhãn khía cạnh ABSA, hàng đợi kiểm duyệt, nhật ký kiểm toán và dữ liệu tổng hợp xác định. |
 | **AI Core & NLP** | `Python 3.12`, `Flask` (`voc_ai_bridge`), `5_layer_core` | Pipeline xử lý 5 lớp, phân loại chủ đề & cảm xúc tiếng Việt (Hybrid Lexicon / PhoBERT / Ollama tùy chọn) và trợ lý truy vấn có trích nguồn. |
@@ -113,11 +119,17 @@ flowchart TD
 
 ```text
 voc-insight-engine/
-├── frontend/                   # React 19 + TypeScript + Tailwind 4 + ECharts + ASCII Magic
+├── frontend/                   # React 19 + TypeScript + Tailwind 4 + ECharts + 3D Particle Canvas
+│   ├── public/
+│   │   ├── songnhat-logo.svg   # Vector Architectural SN Monogram & Favicon
+│   │   └── showcase/           # Ảnh chụp màn hình Console thực tế cho Landing Showcase
 │   ├── src/
-│   │   ├── components/         # Layout (Sidebar, Topbar, FilterBar), ECharts, Landing & Login canvas
+│   │   ├── components/
+│   │   │   ├── brand/          # SongNhatLogo.tsx (SN Monogram: obsidian / emerald / minimal)
+│   │   │   ├── landing/        # VocParticleField, IsometricArchitectureVisual, LoginHumanVoiceCanvas, PublicNav
+│   │   │   └── layout/         # Sidebar, Topbar, FilterBar
 │   │   ├── locales/            # Bộ từ điển chuẩn hóa vi-VN (vi-VN.ts, vi-VN-workspace.ts)
-│   │   └── views/              # Các trang Public (Landing, Platform, Features, Technology, About, Login) & 9 màn hình Workspace
+│   │   └── views/              # Các trang Public (Landing Scrollytelling, Login V5) & 9 màn hình Workspace
 ├── rust_dashboard/             # Rust Axum Backend (auth HMAC-SHA256, RBAC, routes, models)
 ├── src/
 │   ├── voc/                    # Validator schema, bộ đếm xác định & CLI Python
