@@ -1,0 +1,112 @@
+export type RoleType = "admin" | "reviewer" | "viewer";
+
+export type ViewType =
+  | "overview"
+  | "explorer"
+  | "themes"
+  | "review"
+  | "priority"
+  | "intake"
+  | "reports"
+  | "governance"
+  | "copilot";
+
+export interface AspectPrediction {
+  theme_id: string;
+  theme_label: string;
+  sentiment: "positive" | "negative" | "mixed" | "neutral" | string;
+  evidence_span: string;
+  span_start: number;
+  span_end: number;
+  confidence: number;
+}
+
+export interface FeedbackItem {
+  record_id: string;
+  case_id: string;
+  customer_id: string;
+  channel: string;
+  site: string;
+  product_id: string;
+  event_time: string;
+  author_role: string;
+  attribution_type: string;
+  label_stage: string;
+  needs_review: boolean;
+  uncertainty_reason: string;
+  priority_flag: boolean;
+  priority_keywords: string[] | string;
+  aspects: AspectPrediction[];
+  text_preview?: string;
+  full_text: string;
+  passage_anchor?: string;
+}
+
+export interface ThemeMetric {
+  theme_id: string;
+  theme_label: string;
+  item_count: number;
+  case_count: number;
+  item_share_pct: number;
+  sentiment_breakdown: Record<string, number>;
+}
+
+export interface OverviewData {
+  role: string;
+  batch_meta: {
+    batch_id: string;
+    source_version: string;
+    taxonomy_version: string;
+    model_version: string;
+  };
+  units: {
+    item_count: number;
+    known_case_count: number;
+    known_customer_count: number;
+    needs_review_items: number;
+    priority_flagged_items: number;
+    reviewed_items: number;
+    reviewed_coverage_pct: number;
+    unknown_event_time_items: number;
+  };
+  survey_nps: {
+    available: boolean;
+    valid_responses: number;
+    promoters: number;
+    passives: number;
+    detractors: number;
+    nps_score: number | null;
+  };
+  sentiment_overview: Record<string, number>;
+  channel_counts: Record<string, number>;
+  theme_metrics: ThemeMetric[];
+  regional_sentiment: Array<{
+    site: string;
+    mode?: string;
+    total: number;
+    positive: number;
+    neutral: number;
+    mixed: number;
+    negative: number;
+  }>;
+  trend_series: Array<{ date: string; items: number; positive: number; negative: number }>;
+  evaluation: {
+    at01_theme_macro_f1?: number;
+    at01_per_theme_f1?: Record<string, number>;
+    at03_safety_recall?: number;
+  };
+  filter_options: {
+    channels: string[];
+    sites: string[];
+    products: string[];
+  };
+}
+
+export interface AIProviderInfo {
+  id: string;
+  name: string;
+  type: string;
+  available: boolean;
+  model_version?: string;
+  description: string;
+}

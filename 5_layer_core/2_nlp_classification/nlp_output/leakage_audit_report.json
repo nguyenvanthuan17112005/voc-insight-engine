@@ -1,0 +1,10 @@
+{
+  "train_size": 535,
+  "test_size": 183,
+  "skeleton_overlap_count": 23,
+  "skeleton_overlap_pct": 12.57,
+  "unseen_independent_size": 12,
+  "unseen_theme_accuracy": 0.9167,
+  "unseen_sentiment_accuracy": 0.5833,
+  "unseen_safety_recall": 1.0
+}
