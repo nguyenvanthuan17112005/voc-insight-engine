@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="vi">
+<!-- Nâng cấp bởi: Minh_Trung -->
+<html lang="en" data-i18n-page-title="customer.page_title">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cổng Tiếp Nhận Phản Hồi Khách Hàng // SongNhat Vietnam</title>
+  <title>Customer Feedback Portal // SongNhat Vietnam</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -12,9 +13,9 @@
   <main class="container customer-portal-shell">
     <div class="page-header">
       <div>
-        <div class="page-tag">SONGNHAT VIETNAM // HỖ TRỢ &amp; KHẢO SÁT</div>
-        <h1>Gửi Phản Hồi &amp; Đánh Giá Dịch Vụ</h1>
-        <p class="subtitle">Ý kiến của Quý khách giúp SongNhat nâng cao chất lượng sản phẩm, tiến độ giao hàng và dịch vụ kỹ thuật.</p>
+        <div class="page-tag" data-i18n="customer.tag" data-i18n-inline></div>
+        <h1 data-i18n="customer.h1"></h1>
+        <p class="subtitle" data-i18n="customer.subtitle"></p>
       </div>
     </div>
 
@@ -22,63 +23,63 @@
 
     <section class="customer-portal-layout">
       <div class="panel">
-        <h2>Thông tin phản hồi</h2>
+        <h2 data-i18n="customer.form_h2"></h2>
         <div class="tabs" style="margin: 12px 0 16px;">
-          <button type="button" class="tab active" data-mode="service_case_feedback">Phản ánh / Yêu cầu hỗ trợ</button>
-          <button type="button" class="tab" data-mode="survey_response">Khảo sát mức độ hài lòng (NPS)</button>
+          <button type="button" class="tab active" data-mode="service_case_feedback" data-i18n="customer.tab_case" data-i18n-inline></button>
+          <button type="button" class="tab" data-mode="survey_response" data-i18n="customer.tab_survey" data-i18n-inline></button>
         </div>
 
         <form id="customer-form" class="form-stack">
           <div class="form-row">
             <label>
-              Tên khách hàng / Doanh nghiệp
-              <input id="c-name" type="text" placeholder="VD: Công ty TNHH Cơ Khí Minh Phát">
+              <span data-i18n="customer.name_label" data-i18n-inline></span>
+              <input id="c-name" type="text" data-i18n-placeholder="customer.name_placeholder">
             </label>
             <label>
-              Mã khách hàng (nếu có)
-              <input id="c-customer" type="text" placeholder="VD: C101">
+              <span data-i18n="customer.cust_id_label" data-i18n-inline></span>
+              <input id="c-customer" type="text" placeholder="e.g. C101">
             </label>
           </div>
 
           <div class="form-row">
             <label>
-              Mã đơn hàng / Phiếu hỗ trợ
-              <input id="c-case" type="text" placeholder="VD: CASE-2026-01">
+              <span data-i18n="customer.case_id_label" data-i18n-inline></span>
+              <input id="c-case" type="text" placeholder="e.g. CASE-2026-01">
             </label>
             <label>
-              Kênh liên hệ
+              <span data-i18n="customer.channel_label" data-i18n-inline></span>
               <select id="c-channel">
-                <option value="customer_portal">Cổng khách hàng (Web)</option>
-                <option value="email">Email hỗ trợ</option>
-                <option value="hotline">Tổng đài CSKH</option>
+                <option value="customer_portal" data-i18n="customer.ch_portal"></option>
+                <option value="email" data-i18n="customer.ch_email"></option>
+                <option value="hotline" data-i18n="customer.ch_hotline"></option>
               </select>
             </label>
           </div>
 
           <div id="case-extra-group" class="form-row">
             <label>
-              Sản phẩm / Mã thiết bị
-              <input id="c-product" type="text" placeholder="VD: Motor MTR-100">
+              <span data-i18n="customer.product_label" data-i18n-inline></span>
+              <input id="c-product" type="text" placeholder="e.g. Motor MTR-100">
             </label>
             <label>
-              Địa điểm / Nhà máy (Site)
-              <input id="c-site" type="text" placeholder="VD: KCN VSIP Bình Dương">
+              <span data-i18n="customer.site_label" data-i18n-inline></span>
+              <input id="c-site" type="text" data-i18n-placeholder="customer.site_placeholder">
             </label>
           </div>
 
           <div id="survey-rating-group" class="hidden">
             <label>
-              Quý khách có sẵn sàng giới thiệu SongNhat cho đối tác khác? (0 = Không, 10 = Rất sẵn sàng)
+              <span data-i18n="customer.nps_question"></span>
               <div id="rating-picker" class="rating-picker"></div>
             </label>
           </div>
 
           <label>
-            Nội dung chi tiết <span style="color: var(--red);">*</span>
-            <textarea id="c-text" rows="5" required placeholder="Mô tả tình trạng thiết bị, tiến độ giao hàng, chất lượng báo giá hoặc trải nghiệm dịch vụ của Quý khách..."></textarea>
+            <span><span data-i18n="customer.details_label" data-i18n-inline></span> <span style="color: var(--red);">*</span></span>
+            <textarea id="c-text" rows="5" required data-i18n-placeholder="customer.details_placeholder"></textarea>
           </label>
 
-          <button type="submit" class="btn btn-primary">Gửi phản hồi</button>
+          <button type="submit" class="btn btn-primary" data-i18n="customer.submit_btn" data-i18n-inline></button>
         </form>
 
         <div id="customer-receipt" class="receipt-box hidden"></div>
@@ -86,24 +87,23 @@
 
       <aside class="sidebar">
         <div class="panel">
-          <h2>Cam kết tiếp nhận</h2>
+          <h2 data-i18n="customer.commit_h2"></h2>
           <ul class="portal-list" style="margin-top: 8px;">
-            <li>Mọi phản ánh được cấp mã theo dõi riêng ngay sau khi gửi.</li>
-            <li>Các vấn đề liên quan đến vận hành hoặc an toàn thiết bị được chuyển ưu tiên đến bộ phận kỹ thuật.</li>
-            <li>Thông tin cá nhân và mã định danh của Quý khách được bảo mật theo chính sách dữ liệu nội bộ.</li>
+            <li data-i18n="customer.commit_li1"></li>
+            <li data-i18n="customer.commit_li2"></li>
+            <li data-i18n="customer.commit_li3"></li>
           </ul>
         </div>
 
         <div class="panel">
-          <h2>Phiếu đã gửi trong phiên</h2>
-          <div id="submitted-history" class="items-list">
-            <div class="empty-state">Chưa có phản hồi nào được gửi.</div>
-          </div>
+          <h2 data-i18n="customer.history_h2"></h2>
+          <div id="submitted-history" class="items-list"></div>
         </div>
       </aside>
     </section>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/common.js"></script>
   <script src="/static/customer.js"></script>
 </body>

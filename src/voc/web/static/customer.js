@@ -1,7 +1,9 @@
+// Nâng cấp bởi: Minh_Trung
 const customerState = {
   schema: "service_case_feedback",
   rating: "",
   history: [],
+  lastTrackingId: "",
 };
 
 function setMode(schema) {
@@ -39,10 +41,20 @@ function initRatingPicker() {
   });
 }
 
+function renderReceipt() {
+  const receipt = document.getElementById("customer-receipt");
+  if (!receipt || !customerState.lastTrackingId) return;
+  receipt.innerHTML = `
+    <strong>${tHtml("customer.receipt_title", null, true)}</strong><br>
+    ${tHtml("customer.receipt_body", { id: escapeHtml(customerState.lastTrackingId) })}
+  `;
+  receipt.classList.remove("hidden");
+}
+
 function renderSubmittedHistory() {
   const container = document.getElementById("submitted-history");
   if (!customerState.history.length) {
-    container.innerHTML = '<div class="empty-state">Chưa có phản hồi nào được gửi.</div>';
+    container.innerHTML = `<div class="empty-state">${tHtml("customer.history_empty")}</div>`;
     return;
   }
   container.innerHTML = customerState.history.map((entry) => `
@@ -52,10 +64,10 @@ function renderSubmittedHistory() {
         <span>${escapeHtml(entry.time)}</span>
       </div>
       <div class="badge-row">
-        <span class="badge">${entry.schema === "survey_response" ? "Khảo sát NPS" : "Phiếu hỗ trợ"}</span>
-        ${entry.rating !== "" ? `<span class="badge badge-theme">Điểm: ${escapeHtml(entry.rating)}/10</span>` : ""}
+        <span class="badge">${escapeHtml(entry.schema === "survey_response" ? tText("customer.badge_survey") : tText("customer.badge_case"))}</span>
+        ${entry.rating !== "" ? `<span class="badge badge-theme">${escapeHtml(tText("customer.badge_score", { n: entry.rating }))}</span>` : ""}
       </div>
-      <div class="item-text" style="margin-bottom:0;">${escapeHtml(entry.text)}</div>
+      <div class="item-text" style="margin-bottom:0;">${escapeHtml(entry.text || tText("customer.rating_only_text", { n: entry.rating }))}</div>
     </article>
   `).join("");
 }
@@ -80,7 +92,7 @@ document.getElementById("customer-form").addEventListener("submit", async (e) =>
   e.preventDefault();
   const textVal = document.getElementById("c-text").value.trim();
   if (!textVal && (customerState.schema !== "survey_response" || customerState.rating === "")) {
-    showToast("Vui lòng nhập nội dung phản hồi.", true);
+    showToast(tText("customer.toast_empty"), true);
     return;
   }
 
@@ -108,23 +120,18 @@ document.getElementById("customer-form").addEventListener("submit", async (e) =>
       body: JSON.stringify(payload),
     });
     const intakeData = await res.json();
-    if (!res.ok) throw new Error(intakeData.error || "Gửi phản hồi thất bại.");
+    if (!res.ok) throw new Error(intakeData.error || tText("customer.toast_failed"));
 
     const item = intakeData.created_items && intakeData.created_items[0];
     const trackingId = item ? item.record_id : intakeData.batch_id;
-    const receipt = document.getElementById("customer-receipt");
-    receipt.innerHTML = `
-      <strong>Đã tiếp nhận phản hồi thành công</strong><br>
-      Mã theo dõi của Quý khách: <span class="mono">${escapeHtml(trackingId)}</span>.
-      Cảm ơn Quý khách đã gửi ý kiến tới SongNhat Việt Nam.
-    `;
-    receipt.classList.remove("hidden");
+    customerState.lastTrackingId = trackingId;
+    renderReceipt();
 
     customerState.history.unshift({
       record_id: trackingId,
       schema: customerState.schema,
       rating: payload.rating,
-      text: textVal || `(Đánh giá ${payload.rating}/10)`,
+      text: textVal,
       time: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
     });
     renderSubmittedHistory();
@@ -132,12 +139,15 @@ document.getElementById("customer-form").addEventListener("submit", async (e) =>
     document.getElementById("c-text").value = "";
     document.getElementById("c-case").value = "";
     setRating("");
-    showToast(`Cảm ơn Quý khách! Mã tiếp nhận: ${trackingId}`);
+    showToast(tText("customer.toast_thanks", { id: trackingId }));
   } catch (err) {
     showToast(err.message, true);
   }
 });
 
-mountCustomerTopbar();
+mountCustomerTopbar(() => {
+  renderSubmittedHistory();
+  renderReceipt();
+});
 initRatingPicker();
 renderSubmittedHistory();

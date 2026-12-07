@@ -1,26 +1,41 @@
+// Nâng cấp bởi: Minh_Trung
 function buildMarkdownReport(r) {
   const s = r.summary;
   const d = s.disclosure || {};
+  const st = r.structured || {};
   const lines = [
     `# ${r.title}`,
-    `- Trạng thái: ${r.status} | Vai trò tạo: ${r.created_by_role} | Ngày: ${r.created_at}`,
-    `- SEC 04 (k>=5): ${d.overall_threshold_met ? "PASS" : "BLOCKED"} (${s.units.known_customers} khách định danh)`,
-    `- Số liệu xác định: Items=${s.units.items}, Cases=${s.units.cases}, Customers=${s.units.known_customers}, Priority=${s.priority_count}, NPS=${s.nps === null ? "N/A" : s.nps}`,
-    "",
-    "## Phân bổ chủ đề (đã áp dụng SEC 04)",
+    tText("reports.md_meta", { status: r.status, role: r.created_by_role, at: r.created_at }),
+    tText("reports.md_sec04", { state: d.overall_threshold_met ? "PASS" : "BLOCKED", n: s.units.known_customers }),
   ];
-  for (const t of s.themes || []) {
-    const label = getThemeLabel(t.theme_name);
-    if (t.suppressed) {
-      lines.push(`- ${label}: [ĐÃ ẨN - ${t.suppression_reason}]`);
-    } else {
-      lines.push(`- ${label}: ${t.count} (${t.share_pct}%)`);
+  if (st.overflow_control && st.overflow_control.overflow_detected) {
+    lines.push(tText("reports.md_overflow", { note: st.overflow_control.note }));
+  }
+  lines.push("", tText("reports.md_h_facts"));
+  for (const f of st.observed_facts || []) {
+    lines.push(`- [${f.fact_id}] ${f.statement}`);
+  }
+  lines.push("", tText("reports.md_h_allegations"));
+  for (const c of st.customer_allegations || []) {
+    lines.push(`- **[${c.claim_id}] ${c.theme_label}:** ${c.statement}`);
+    for (const sp of c.evidence_spans || []) {
+      lines.push(`  - ${tText("reports.md_evidence")} [${sp.record_id} | ${sp.attribution_type} | ${sp.start}..${sp.end}]: ${sp.quote_redacted ? sp.paraphrase : sp.quote}`);
+    }
+    for (const ce of c.counter_examples || []) {
+      lines.push(`  - ${tText("reports.md_counter")} [${ce.record_id} | ${ce.sentiment}]: ${ce.quote_redacted ? ce.paraphrase : ce.quote}`);
     }
   }
-  if (r.notes) {
-    lines.push("", "## Giả thuyết / Ghi chú nội bộ", r.notes);
+  lines.push("", tText("reports.md_h_hypotheses"));
+  for (const h of st.analyst_hypotheses || []) {
+    lines.push(`- [${h.hypothesis_id}] ${h.text} *(${h.disclaimer})*`);
   }
-  lines.push("", "## Phụ lục trích dẫn nguồn");
+  if ((st.priority_issue_list || []).length) {
+    lines.push("", tText("reports.md_h_priority"));
+    for (const p of st.priority_issue_list) {
+      lines.push(`- [${p.record_id} | ${p.event_time}] ${p.paraphrase}`);
+    }
+  }
+  lines.push("", tText("reports.md_h_citations"));
   for (const c of r.citations || []) {
     lines.push(`- [${c.record_id}] (${c.customer_key} / ${c.case_key}): ${c.text}`);
   }
@@ -48,7 +63,7 @@ function buildCsvReport(r) {
   for (const t of s.themes || []) {
     const label = getThemeLabel(t.theme_name);
     if (t.suppressed) {
-      rows.push(["theme", label, "[ĐÃ ẨN]", t.suppression_reason]);
+      rows.push(["theme", label, "[SUPPRESSED]", t.suppression_reason]);
     } else {
       rows.push(["theme", label, t.count, `${t.share_pct}%`]);
     }
@@ -66,7 +81,7 @@ async function refreshReports() {
 
     const list = document.getElementById("reports-list");
     if (!data.reports.length) {
-      list.innerHTML = '<div class="empty-state">Chưa có báo cáo nào. Nhập tiêu đề ở cột trái và bấm "Sinh Báo cáo (Draft)".</div>';
+      list.innerHTML = `<div class="empty-state">${tHtml("reports.empty_list")}</div>`;
       return;
     }
 
@@ -77,9 +92,30 @@ async function refreshReports() {
       const statusCls =
         r.status === "approved"
           ? "badge-status-approved"
-          : r.status === "rejected"
+          : r.status === "rejected" || r.status === "superseded"
             ? "badge-status-rejected"
             : "badge-quarantine";
+
+      const supersededBanner = r.status === "superseded"
+        ? `<div class="filter-bar" style="border-color:var(--red); color:var(--red); background:var(--red-dim);">SUPERSEDED (${escapeHtml(r.superseded_at || "")}): ${escapeHtml(r.superseded_reason || tText("reports.superseded_default"))}</div>`
+        : "";
+
+      const st = r.structured || {};
+      const overflowBanner = st.overflow_control && st.overflow_control.overflow_detected
+        ? `<div class="filter-bar" style="border-color:var(--yellow); color:var(--yellow);">INS 03 OVERFLOW HOLD: ${escapeHtml(st.overflow_control.note)} (${escapeHtml(tText("reports.overflow_preserved", { n: st.overflow_control.priority_items_preserved }))})</div>`
+        : "";
+      const factsHtml = (st.observed_facts || [])
+        .map((f) => `<div style="font-size:12px; margin-bottom:4px;"><span class="mono" style="color:var(--green);">[${escapeHtml(f.fact_id)}]</span> ${escapeHtml(f.statement)}</div>`)
+        .join("");
+      const allegationsHtml = (st.customer_allegations || [])
+        .map((c) => {
+          const ceTag = c.has_contradictory_evidence ? ` <span class="badge">${escapeHtml(tText("reports.counter_evidence"))}</span>` : "";
+          return `<div style="font-size:12px; margin-bottom:4px;"><span class="mono" style="color:var(--cyan);">[${escapeHtml(c.claim_id)}]</span> ${escapeHtml(c.statement)}${ceTag}</div>`;
+        })
+        .join("");
+      const hypHtml = (st.analyst_hypotheses || [])
+        .map((h) => `<div style="font-size:12px; color:var(--muted);"><span class="mono">[${escapeHtml(h.hypothesis_id)}]</span> ${escapeHtml(h.text)}</div>`)
+        .join("");
 
       const citationsHtml = (r.citations || []).slice(0, 6).map((c) => `
         <div class="item-text" style="margin-bottom:6px; font-size:12px;">
@@ -92,7 +128,7 @@ async function refreshReports() {
         <article class="item-card">
           <div class="item-meta">
             <strong>#${r.id} // ${escapeHtml(r.title)}</strong>
-            <span>Tạo bởi: ${escapeHtml(r.created_by_role)}</span>
+            <span>${escapeHtml(tText("reports.created_by", { role: r.created_by_role }))}</span>
             <span>${escapeHtml(r.created_at)}</span>
             <span class="badge ${statusCls}">${escapeHtml(r.status.toUpperCase())}</span>
           </div>
@@ -105,15 +141,19 @@ async function refreshReports() {
               SEC 04: ${d.overall_threshold_met ? "PASS" : "SUPPRESSED (<5)"}
             </span>
           </div>
-          ${r.notes ? `<p class="subtitle" style="margin-bottom:10px;"><strong>Ghi chú:</strong> ${escapeHtml(r.notes)}</p>` : ""}
-          ${citationsHtml || '<div class="empty-state">Không có trích dẫn.</div>'}
+          ${supersededBanner}
+          ${overflowBanner}
+          ${factsHtml ? `<div class="item-text" style="margin-bottom:8px;"><strong>${tHtml("reports.sec_facts", null, true)}</strong>${factsHtml}</div>` : ""}
+          ${allegationsHtml ? `<div class="item-text" style="margin-bottom:8px;"><strong>${tHtml("reports.sec_allegations", null, true)}</strong>${allegationsHtml}</div>` : ""}
+          ${hypHtml ? `<div class="item-text" style="margin-bottom:8px;"><strong>${tHtml("reports.sec_hypotheses", null, true)}</strong>${hypHtml}</div>` : ""}
+          ${citationsHtml || `<div class="empty-state">${tHtml("reports.no_citations")}</div>`}
           <div class="review-bar">
-            <button class="btn btn-warn btn-sm" data-rstatus="under_review" data-rid="${r.id}">Gửi duyệt</button>
-            <button class="btn btn-ok btn-sm" data-rstatus="approved" data-rid="${r.id}" ${canApprove ? "" : 'disabled title="Chỉ Reviewer/Admin được phê duyệt"'}>Phê duyệt (Reviewer)</button>
-            <button class="btn btn-danger btn-sm" data-rstatus="rejected" data-rid="${r.id}" ${canApprove ? "" : 'disabled title="Chỉ Reviewer/Admin được từ chối"'}>Từ chối</button>
-            <button class="btn btn-secondary btn-sm" data-export-rid="${r.id}">Tải Markdown</button>
-            <button class="btn btn-secondary btn-sm" data-export-csv="${r.id}">Tải CSV</button>
-            <button class="btn btn-secondary btn-sm" data-print-report="${r.id}">In / Lưu PDF</button>
+            <button class="btn btn-warn btn-sm" data-rstatus="under_review" data-rid="${r.id}" ${r.status === "draft" ? "" : "disabled"}>${escapeHtml(tText("reports.btn_submit_review"))}</button>
+            <button class="btn btn-ok btn-sm" data-rstatus="approved" data-rid="${r.id}" ${canApprove && r.status === "under_review" ? "" : `disabled title="${escapeHtml(tText("reports.approve_title"))}"`}>${escapeHtml(tText("reports.btn_approve"))}</button>
+            <button class="btn btn-danger btn-sm" data-rstatus="rejected" data-rid="${r.id}" ${canApprove && r.status === "under_review" ? "" : `disabled title="${escapeHtml(tText("reports.reject_title"))}"`}>${escapeHtml(tText("reports.btn_reject"))}</button>
+            <button class="btn btn-secondary btn-sm" data-export-rid="${r.id}">${escapeHtml(tText("reports.btn_md"))}</button>
+            <button class="btn btn-secondary btn-sm" data-export-csv="${r.id}">${escapeHtml(tText("reports.btn_csv"))}</button>
+            <button class="btn btn-secondary btn-sm" data-print-report="${r.id}">${escapeHtml(tText("reports.btn_pdf"))}</button>
           </div>
         </article>
       `;
@@ -126,7 +166,7 @@ async function refreshReports() {
             method: "POST",
             body: JSON.stringify({ status: btn.dataset.rstatus }),
           });
-          showToast(`Đã chuyển báo cáo #${btn.dataset.rid} -> ${btn.dataset.rstatus}.`);
+          showToast(tText("reports.toast_status", { id: btn.dataset.rid, status: btn.dataset.rstatus }));
           await refreshReports();
         } catch (err) {
           showToast(err.message, true);
@@ -176,7 +216,7 @@ document.getElementById("report-form").addEventListener("submit", async (e) => {
         notes: document.getElementById("r-notes").value,
       }),
     });
-    showToast(`Đã tạo báo cáo #${rep.id} (${rep.status}).`);
+    showToast(tText("reports.toast_created", { id: rep.id, status: rep.status }));
     document.getElementById("r-title").value = "";
     document.getElementById("r-notes").value = "";
     await refreshReports();

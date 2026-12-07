@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi">
+<!-- Nâng cấp bởi: Minh_Trung -->
+<html lang="en" data-i18n-page-title="classify.page_title">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,8 +14,8 @@
     <div class="page-header">
       <div>
         <div class="page-tag">[02 // CLASSIFICATION_AND_EVIDENCE]</div>
-        <h1>Phân loại khía cạnh, Cảm xúc theo chủ đề &amp; Bằng chứng</h1>
-        <p class="subtitle">Theo dõi độ phủ nhãn (AT 01), cảm xúc riêng từng chủ đề (AT 02), cờ ưu tiên (AT 03) và đánh dấu ca chưa chốt cần trọng tài.</p>
+        <h1 data-i18n="classify.h1"></h1>
+        <p class="subtitle" data-i18n="classify.subtitle"></p>
       </div>
     </div>
 
@@ -24,19 +25,19 @@
       <aside class="sidebar">
         <div class="panel">
           <div class="panel-header">
-            <h2>Lọc theo chủ đề</h2>
-            <button id="btn-clear-theme" class="btn-link hidden">Bỏ lọc</button>
+            <h2 data-i18n="classify.filter_theme_h2"></h2>
+            <button id="btn-clear-theme" class="btn-link hidden" data-i18n="classify.clear_filter" data-i18n-inline></button>
           </div>
           <div id="theme-filter-list" class="theme-list"></div>
         </div>
 
         <div class="panel">
-          <h2>Đánh giá chất lượng (AT 01 / AT 02)</h2>
+          <h2 data-i18n="classify.eval_h2"></h2>
           <div id="eval-summary-box" class="eval-box"></div>
         </div>
 
         <div class="panel">
-          <h2>Ghi chú phân quyền (SEC 01)</h2>
+          <h2 data-i18n="classify.role_note_h2"></h2>
           <p id="role-access-note" class="subtitle"></p>
         </div>
       </aside>
@@ -44,18 +45,19 @@
       <section class="panel">
         <div class="toolbar">
           <div class="tabs">
-            <button class="tab active" data-filter="all">Tất cả hợp lệ</button>
-            <button class="tab" data-filter="priority">Chỉ cờ ưu tiên</button>
-            <button class="tab" data-filter="abstention">Chưa gán chủ đề</button>
-            <button class="tab" data-filter="unresolved">Chưa chốt (Trọng tài)</button>
+            <button class="tab active" data-filter="all" data-i18n="classify.tab_all" data-i18n-inline></button>
+            <button class="tab" data-filter="priority" data-i18n="classify.tab_priority" data-i18n-inline></button>
+            <button class="tab" data-filter="abstention" data-i18n="classify.tab_abstention" data-i18n-inline></button>
+            <button class="tab" data-filter="unresolved" data-i18n="classify.tab_unresolved" data-i18n-inline></button>
           </div>
-          <input id="search-input" class="search-input" type="search" placeholder="Tìm văn bản, mã bản ghi, mã khách...">
+          <input id="search-input" class="search-input" type="search" data-i18n-placeholder="classify.search_placeholder">
         </div>
         <div id="classify-list" class="items-list"></div>
       </section>
     </section>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/common.js"></script>
   <script src="/static/classification.js"></script>
 </body>

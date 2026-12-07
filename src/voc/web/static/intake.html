@@ -1,0 +1,333 @@
+<!-- Nâng cấp bởi: Minh_Trung -->
+<!DOCTYPE html>
+<html lang="en" data-i18n-page-title="intake.page_title">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>01_INTAKE // VoC Insight Engine</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[01 // CONTROLLED_INTAKE]</div>
+        <h1 data-i18n="intake.h1"></h1>
+        <p class="subtitle" data-i18n="intake.subtitle"></p>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-load-sample" class="btn btn-primary" data-i18n="intake.btn_load_sample" data-i18n-inline></button>
+        <button id="btn-reset" class="btn btn-danger" data-i18n="intake.btn_reset" data-i18n-inline></button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-static" data-i18n-title="intake.kpi_received_title">
+        <span class="kpi-label" data-i18n="intake.kpi_received"></span>
+        <strong id="kpi-received" class="kpi-value">0</strong>
+        <span id="kpi-batches" class="kpi-sub">0</span>
+      </div>
+      <div class="kpi-card kpi-static" data-i18n-title="intake.kpi_accepted_title">
+        <span class="kpi-label" data-i18n="intake.kpi_accepted"></span>
+        <strong id="kpi-accepted" class="kpi-value">0</strong>
+        <span id="kpi-units" class="kpi-sub">Cases: 0 | Customers: 0</span>
+      </div>
+      <div class="kpi-card kpi-quarantine kpi-static" data-i18n-title="intake.kpi_quarantined_title">
+        <span class="kpi-label" data-i18n="intake.kpi_quarantined"></span>
+        <strong id="kpi-quarantined" class="kpi-value">0</strong>
+        <span id="kpi-dup" class="kpi-sub">0</span>
+      </div>
+      <div class="kpi-card kpi-warn kpi-static" data-i18n-title="intake.kpi_priority_title">
+        <span class="kpi-label" data-i18n="intake.kpi_priority"></span>
+        <strong id="kpi-priority" class="kpi-value">0</strong>
+        <span id="kpi-priority-sub" class="kpi-sub" data-i18n="intake.kpi_priority_sub"></span>
+      </div>
+      <div class="kpi-card kpi-static" data-i18n-title="intake.kpi_unknown_date_title">
+        <span class="kpi-label" data-i18n="intake.kpi_unknown_date"></span>
+        <strong id="kpi-unknown-date" class="kpi-value">0</strong>
+        <span class="kpi-sub" data-i18n="intake.kpi_unknown_date_sub"></span>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="01_INTAKE" style="justify-content: center; margin-bottom: 16px;">
+      <button type="button" class="tab active" role="tab" aria-selected="true" aria-controls="panel-csv" data-intake-tab="csv">
+        <span data-i18n="intake.tab_csv" data-i18n-inline></span>
+      </button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="panel-single" data-intake-tab="single">
+        <span data-i18n="intake.tab_single" data-i18n-inline></span>
+      </button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="panel-batches" data-intake-tab="batches">
+        <span data-i18n="intake.tab_batches" data-i18n-inline></span> (<span id="tab-count-batches">0</span>)
+      </button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="panel-quarantine" data-intake-tab="quarantine">
+        <span data-i18n="intake.tab_quarantine" data-i18n-inline></span> (<span id="tab-count-quarantine">0</span>)
+      </button>
+    </div>
+
+    <section id="panel-csv" class="panel" role="tabpanel" data-intake-panel="csv" style="max-width: 760px; margin: 0 auto;">
+      <h2 data-i18n="intake.csv_h2"></h2>
+      <p class="subtitle" style="margin-bottom: 10px;" data-i18n="intake.csv_sub"></p>
+      <form id="csv-form" class="form-stack">
+        <label>
+          <span data-i18n="intake.csv_schema_label" data-i18n-inline></span>
+          <select id="csv-schema">
+            <option value="service_case_feedback" data-i18n="intake.opt_service"></option>
+            <option value="survey_response" data-i18n="intake.opt_survey"></option>
+            <option value="curated_correspondence" data-i18n="intake.opt_corr"></option>
+          </select>
+        </label>
+        <label>
+          <span data-i18n="intake.csv_file_label" data-i18n-inline></span>
+          <input id="csv-file" type="file" accept=".csv">
+        </label>
+        <button type="submit" class="btn btn-primary" data-i18n="intake.csv_submit" data-i18n-inline></button>
+      </form>
+    </section>
+
+    <section id="panel-single" class="panel hidden" role="tabpanel" data-intake-panel="single" style="max-width: 760px; margin: 0 auto;">
+      <h2 data-i18n="intake.single_h2"></h2>
+      <p class="subtitle" style="margin-bottom: 10px;" data-i18n="intake.single_sub"></p>
+      <form id="single-form" class="form-stack">
+        <label>
+          Schema
+          <select id="f-schema">
+            <option value="service_case_feedback">service_case_feedback</option>
+            <option value="survey_response">survey_response</option>
+            <option value="curated_correspondence">curated_correspondence</option>
+          </select>
+        </label>
+        <div class="form-row">
+          <label>Customer Key <input id="f-customer" type="text" placeholder="e.g. C010"></label>
+          <label>Case Key <input id="f-case" type="text" placeholder="e.g. CASE10"></label>
+        </div>
+        <div class="form-row">
+          <label>
+            <span data-i18n="intake.access_label" data-i18n-inline></span>
+            <select id="f-access">
+              <option value="internal" data-i18n="intake.opt_internal"></option>
+              <option value="restricted" data-i18n="intake.opt_restricted"></option>
+            </select>
+          </label>
+          <label>Rating (0–10) <input id="f-rating" type="number" min="0" max="10" data-i18n-placeholder="common.empty_placeholder"></label>
+        </div>
+        <label>
+          <span data-i18n="intake.text_label" data-i18n-inline></span>
+          <textarea id="f-text" rows="3" data-i18n-placeholder="intake.text_placeholder"></textarea>
+        </label>
+        <button type="submit" class="btn btn-secondary" data-i18n="intake.single_submit" data-i18n-inline></button>
+      </form>
+    </section>
+
+    <section id="panel-batches" class="panel hidden" role="tabpanel" data-intake-panel="batches">
+      <h2 data-i18n="intake.batches_h2"></h2>
+      <p class="subtitle" style="margin-bottom: 10px;" data-i18n="intake.batches_sub"></p>
+      <div style="overflow-x: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Batch</th>
+              <th data-i18n="intake.col_source" data-i18n-inline></th>
+              <th>Schema</th>
+              <th>Received</th>
+              <th>Accepted</th>
+              <th>Quarantined</th>
+              <th>Retries</th>
+            </tr>
+          </thead>
+          <tbody id="batch-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panel-quarantine" class="panel hidden" role="tabpanel" data-intake-panel="quarantine">
+      <div class="panel-header">
+        <div>
+          <h2 data-i18n="intake.quarantine_h2"></h2>
+          <p class="subtitle" data-i18n="intake.quarantine_sub"></p>
+        </div>
+        <span id="quarantine-count-label" class="badge badge-quarantine">0</span>
+      </div>
+      <div id="quarantine-list" class="items-list"></div>
+    </section>
+  </main>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/common.js"></script>
+  <script>
+    const INTAKE_TABS = new Set(["csv", "single", "batches", "quarantine"]);
+    const tabButtons = document.querySelectorAll("[data-intake-tab]");
+    const tabPanels = document.querySelectorAll("[data-intake-panel]");
+
+    function switchIntakeTab(tabKey) {
+      const next = INTAKE_TABS.has(tabKey) ? tabKey : "csv";
+      tabButtons.forEach((btn) => {
+        const isActive = btn.dataset.intakeTab === next;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      tabPanels.forEach((panel) => {
+        panel.classList.toggle("hidden", panel.dataset.intakePanel !== next);
+      });
+      try {
+        sessionStorage.setItem("voc_intake_active_tab", next);
+      } catch (_) {}
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => switchIntakeTab(btn.dataset.intakeTab));
+    });
+
+    async function refreshIntakePage() {
+      const resetBtn = document.getElementById("btn-reset");
+      if (resetBtn) {
+        const isAdmin = getActiveRole() === "admin";
+        resetBtn.disabled = !isAdmin;
+        resetBtn.title = isAdmin ? tText("intake.reset_title_admin") : tText("intake.reset_title_locked");
+      }
+      try {
+        const [summary, qData] = await Promise.all([
+          api("/api/summary"),
+          api("/api/items?status=quarantined"),
+        ]);
+
+        document.getElementById("kpi-received").textContent = summary.manifest.received;
+        document.getElementById("kpi-batches").innerHTML = tHtml("intake.kpi_batches_sub", { n: summary.manifest.batches });
+        document.getElementById("kpi-accepted").textContent = summary.units.items;
+        document.getElementById("kpi-units").textContent =
+          `Cases: ${summary.units.cases} | Customers: ${summary.units.known_customers}`;
+        document.getElementById("kpi-quarantined").textContent = summary.manifest.quarantined;
+        document.getElementById("kpi-dup").innerHTML = tHtml("intake.kpi_dup_sub", { n: summary.manifest.duplicate_retries });
+        document.getElementById("kpi-priority").textContent = summary.priority_count;
+        document.getElementById("kpi-unknown-date").textContent = summary.manifest.unknown_date;
+        document.getElementById("tab-count-batches").textContent = summary.manifest.batches;
+        document.getElementById("tab-count-quarantine").textContent = qData.count;
+
+        const tbody = document.getElementById("batch-table-body");
+        if (!summary.recent_batches.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${tHtml("intake.batches_empty")}</td></tr>`;
+        } else {
+          tbody.innerHTML = summary.recent_batches.map((b) => `
+            <tr>
+              <td class="mono">${escapeHtml(b.batch_id)}</td>
+              <td>${escapeHtml(b.source_name)}</td>
+              <td class="mono">${escapeHtml(b.schema_name)}</td>
+              <td class="mono">${b.received}</td>
+              <td class="mono">${b.accepted}</td>
+              <td class="mono">${b.quarantined}</td>
+              <td class="mono">${b.duplicate_retries}</td>
+            </tr>
+          `).join("");
+        }
+
+        document.getElementById("quarantine-count-label").textContent = tText("intake.quarantine_count", { n: qData.count });
+        const qList = document.getElementById("quarantine-list");
+        if (!qData.items.length) {
+          qList.innerHTML = `<div class="empty-state">${tHtml("intake.quarantine_empty")}</div>`;
+        } else {
+          qList.innerHTML = qData.items.map((item) => `
+            <article class="item-card is-quarantined">
+              <div class="item-meta">
+                <strong>${escapeHtml(item.record_id || tText("intake.missing_id"))} v${escapeHtml(item.record_version || "?")}</strong>
+                <span>Schema: ${escapeHtml(item.schema_name)}</span>
+                <span>Access: ${escapeHtml(item.access_label || "internal")}</span>
+                <span>Role: ${escapeHtml(item.author_role || "unknown")}</span>
+              </div>
+              <div class="item-text">${escapeHtml(item.text || tText("intake.empty_text"))}</div>
+              <div class="badge-row">
+                <span class="badge badge-quarantine">REASON: ${escapeHtml(item.quarantine_reason)}</span>
+              </div>
+            </article>
+          `).join("");
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    document.getElementById("btn-load-sample").addEventListener("click", async () => {
+      try {
+        const res = await api("/api/sample/load", { method: "POST" });
+        showToast(tText("intake.toast_sample_loaded", { n: res.loaded }));
+        await refreshIntakePage();
+        switchIntakeTab("batches");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", async () => {
+      try {
+        await api("/api/reset", { method: "POST" });
+        showToast(tText("intake.toast_reset_done"));
+        await refreshIntakePage();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("csv-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("csv-file");
+      const file = input.files && input.files[0];
+      if (!file) {
+        showToast(tText("intake.toast_choose_csv"), true);
+        return;
+      }
+      try {
+        const csvText = await file.text();
+        const res = await api("/api/intake/csv", {
+          method: "POST",
+          body: JSON.stringify({
+            schema: document.getElementById("csv-schema").value,
+            filename: file.name,
+            csv_text: csvText,
+          }),
+        });
+        const m = res.manifest;
+        showToast(tText("intake.toast_batch_done", { id: res.batch_id, r: m.received, a: m.accepted, q: m.quarantined }));
+        input.value = "";
+        await refreshIntakePage();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("single-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/intake/single", {
+          method: "POST",
+          body: JSON.stringify({
+            schema: document.getElementById("f-schema").value,
+            customer_key: document.getElementById("f-customer").value,
+            case_key: document.getElementById("f-case").value,
+            access_label: document.getElementById("f-access").value,
+            rating: document.getElementById("f-rating").value,
+            text: document.getElementById("f-text").value,
+          }),
+        });
+        showToast(tText("intake.toast_single_done", { a: res.manifest.accepted, q: res.manifest.quarantined }));
+        document.getElementById("f-text").value = "";
+        document.getElementById("f-rating").value = "";
+        await refreshIntakePage();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    let savedTab = "csv";
+    try {
+      const stored = sessionStorage.getItem("voc_intake_active_tab");
+      if (INTAKE_TABS.has(stored)) savedTab = stored;
+    } catch (_) {}
+    switchIntakeTab(savedTab);
+
+    mountTopbar("intake", refreshIntakePage);
+    refreshIntakePage();
+  </script>
+</body>
+</html>

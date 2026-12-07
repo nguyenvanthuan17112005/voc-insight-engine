@@ -1,12 +1,21 @@
+# Nâng cấp bởi: Minh_Trung
 """Optional Google Colab Pro AI client with SEC 03 PII masking and rule-based fallback."""
+import http.client
 import json
 import os
 from pathlib import Path
 import urllib.error
 import urllib.request
 
-from .pii import mask_pii
-from .rules import DEFAULT_CONFIG_DIR, THEME_KEYWORDS, analyze_text
+from .intake_controls import MAX_PASS_INPUT_TOKENS, estimate_tokens
+from .pii import detect_prompt_injection, frame_untrusted_text_for_ai, mask_pii
+from .rules import (
+    DEFAULT_CONFIG_DIR,
+    THEME_KEYWORDS,
+    analyze_text,
+    load_taxonomy,
+    record_backlog_label,
+)
 
 
 def _config_path(config_dir=None):
@@ -104,12 +113,30 @@ def _call_colab_analyze(masked_text, cfg):
 
 
 def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
-    """Run deterministic rules first, then enrich with Colab Pro AI if enabled."""
+    """Run deterministic rules first, then enrich with Colab Pro AI if enabled.
+
+    DAT 03: If estimated tokens exceed MAX_PASS_INPUT_TOKENS (4,000), hold model
+    analysis while preserving deterministic priority scan and rule baseline.
+    """
     base = analyze_text(text, config_dir=config_dir)
+    inj_detected, inj_patterns = detect_prompt_injection(text)
     base["ai_used"] = False
     base["ai_error"] = ""
+    base["ai_held_reason"] = ""
+    base["token_estimate"] = estimate_tokens(text)
+    base["prompt_injection_detected"] = inj_detected
+    base["injection_patterns"] = inj_patterns
 
     if not use_ai or not (text or "").strip():
+        return base
+
+    if os.environ.get("VOC_DISABLE_AI", "").strip().lower() in {"1", "true", "yes"}:
+        return base
+
+    if base["token_estimate"] > MAX_PASS_INPUT_TOKENS:
+        base["ai_held_reason"] = "token_limit_exceeded"
+        base["needs_review"] = True
+        base["needs_review_reason"] = base.get("needs_review_reason") or "token_limit_exceeded"
         return base
 
     cfg = load_ai_config(config_dir)
@@ -118,10 +145,23 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
 
     try:
         masked = mask_pii(text)
-        ai_res = _call_colab_analyze(masked, cfg)
-        valid_themes = set(THEME_KEYWORDS.keys())
+        framed = frame_untrusted_text_for_ai(masked) if inj_detected else masked
+        ai_res = _call_colab_analyze(framed, cfg)
+        # [RFP: ANL 01 / Pilot Taxonomy]
+        # - Chặn nhãn mới do mô hình tự sinh vào production; đưa nhãn lạ vào label_review_backlog.
+        # - Chủ đề ở chế độ manual_only không được mô hình tự gắn nhãn.
+        taxonomy = load_taxonomy(config_dir)
+        valid_themes = {t["theme_name"] for t in taxonomy} if taxonomy else set(THEME_KEYWORDS.keys())
+        manual_only_themes = {t["theme_name"] for t in taxonomy if t.get("mode") == "manual_only"}
 
-        ai_themes = [t for t in (ai_res.get("themes") or []) if t in valid_themes]
+        raw_ai_themes = [str(t).strip() for t in (ai_res.get("themes") or []) if str(t).strip()]
+        unknown_ai_themes = [t for t in raw_ai_themes if t not in valid_themes]
+        for unk in unknown_ai_themes:
+            record_backlog_label(unk, source_text=masked, source="ai_model", config_dir=config_dir)
+        if unknown_ai_themes:
+            base["unapproved_ai_labels"] = unknown_ai_themes
+
+        ai_themes = [t for t in raw_ai_themes if t in valid_themes and t not in manual_only_themes]
         merged_themes = list(base["themes"])
         for t in ai_themes:
             if t not in merged_themes:
@@ -162,7 +202,7 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
 
         base["evidence"].sort(key=lambda e: (e["start"], e["end"]))
         base["ai_used"] = True
-    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
         base["ai_error"] = str(exc)
 
     return base

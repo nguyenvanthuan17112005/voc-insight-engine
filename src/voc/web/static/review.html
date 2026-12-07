@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi">
+<!-- Nâng cấp bởi: Minh_Trung -->
+<html lang="en" data-i18n-page-title="review.page_title">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,8 +14,8 @@
     <div class="page-header">
       <div>
         <div class="page-tag">[05 // HUMAN_REVIEW_AND_GOVERNANCE]</div>
-        <h1>Hàng đợi Nhân viên Duyệt & Đề xuất Hành động Nội bộ (INS 06)</h1>
-        <p class="subtitle">Hệ thống không tự gửi email hay ghi CRM; mọi quyết định duyệt bản ghi và hành động nội bộ đều do Reviewer/Admin xác nhận.</p>
+        <h1 data-i18n="review.h1"></h1>
+        <p class="subtitle" data-i18n="review.subtitle"></p>
       </div>
     </div>
 
@@ -23,7 +24,7 @@
     <section class="two-col">
       <div class="panel">
         <div class="panel-header">
-          <h2>Hàng đợi duyệt bản ghi</h2>
+          <h2 data-i18n="review.queue_h2"></h2>
           <div class="tabs">
             <button class="tab active" data-rtab="pending">Pending</button>
             <button class="tab" data-rtab="approved">Approved</button>
@@ -35,45 +36,46 @@
 
       <div class="sidebar">
         <div class="panel">
-          <h2>Tạo Đề xuất Hành động Nội bộ (INS 06)</h2>
+          <h2 data-i18n="review.action_h2"></h2>
           <form id="action-form" class="form-stack">
             <label>
-              Nội dung đề xuất hành động
-              <input id="a-title" type="text" placeholder="VD: Rà soát quy trình báo lịch giao trễ tại Site A">
+              <span data-i18n="review.action_title_label" data-i18n-inline></span>
+              <input id="a-title" type="text" data-i18n-placeholder="review.action_title_placeholder">
             </label>
             <div class="form-row">
               <label>
-                Chủ đề liên quan
+                <span data-i18n="review.action_theme_label" data-i18n-inline></span>
                 <select id="a-theme">
-                  <option value="response_time">Thời gian phản hồi</option>
-                  <option value="quotation_clarity">Rõ ràng báo giá</option>
-                  <option value="delivery_communication">Thông tin giao hàng</option>
-                  <option value="product_documentation">Tài liệu sản phẩm</option>
-                  <option value="service_coordination">Phối hợp dịch vụ</option>
-                  <option value="reported_product_concern">Vấn đề sản phẩm</option>
+                  <option value="response_time" data-i18n="themes.response_time"></option>
+                  <option value="quotation_clarity" data-i18n="themes.quotation_clarity"></option>
+                  <option value="delivery_communication" data-i18n="themes.delivery_communication"></option>
+                  <option value="product_documentation" data-i18n="themes.product_documentation"></option>
+                  <option value="service_coordination" data-i18n="themes.service_coordination"></option>
+                  <option value="reported_product_concern" data-i18n="themes.reported_product_concern"></option>
                 </select>
               </label>
               <label>
-                Người phụ trách (Owner)
-                <input id="a-owner" type="text" placeholder="VD: Service Manager">
+                <span data-i18n="review.action_owner_label" data-i18n-inline></span>
+                <input id="a-owner" type="text" placeholder="e.g. Service Manager">
               </label>
             </div>
             <div class="form-row">
-              <label>Ngày rà soát <input id="a-due" type="date"></label>
-              <label>Mã bằng chứng (Record IDs) <input id="a-ref" type="text" placeholder="VD: S003, S004"></label>
+              <label><span data-i18n="review.action_due_label" data-i18n-inline></span> <input id="a-due" type="date"></label>
+              <label><span data-i18n="review.action_ref_label" data-i18n-inline></span> <input id="a-ref" type="text" placeholder="e.g. S003, S004"></label>
             </div>
-            <button type="submit" class="btn btn-primary">Lưu Đề xuất Hành động</button>
+            <button type="submit" class="btn btn-primary" data-i18n="review.action_submit" data-i18n-inline></button>
           </form>
         </div>
 
         <div class="panel">
-          <h2>Danh sách Đề xuất Hành động</h2>
+          <h2 data-i18n="review.actions_list_h2"></h2>
           <div id="actions-list" class="items-list"></div>
         </div>
       </div>
     </section>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/common.js"></script>
   <script src="/static/review.js"></script>
 </body>

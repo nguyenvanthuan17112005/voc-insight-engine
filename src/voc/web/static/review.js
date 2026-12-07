@@ -1,3 +1,4 @@
+// Nâng cấp bởi: Minh_Trung
 const reviewState = {
   tab: "pending",
 };
@@ -10,9 +11,10 @@ async function refreshReviewPage() {
     ]);
 
     const canReview = ["reviewer", "admin"].includes(getActiveRole());
+    const lockAttr = canReview ? "" : `disabled title="${escapeHtml(tText("review.only_reviewer"))}"`;
     const queue = document.getElementById("review-queue");
     if (!itemsData.items.length) {
-      queue.innerHTML = `<div class="empty-state">Không có bản ghi ở trạng thái "${reviewState.tab}".</div>`;
+      queue.innerHTML = `<div class="empty-state">${tHtml("review.queue_empty", { tab: escapeHtml(reviewState.tab) })}</div>`;
     } else {
       queue.innerHTML = itemsData.items.map((item) => `
         <article class="item-card ${item.priority_flags.length ? "has-priority" : ""}">
@@ -27,10 +29,10 @@ async function refreshReviewPage() {
             ${item.themes.map((t) => `<span class="badge badge-theme">${escapeHtml(getThemeLabel(t))}</span>`).join("")}
           </div>
           <div class="review-bar">
-            <input class="review-note-input" type="text" data-rnote="${item.id}" value="${escapeHtml(item.review_note)}" placeholder="Ghi chú duyệt...">
-            <button class="btn btn-ok btn-sm" data-rbtn="approved" data-id="${item.id}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được duyệt"'}>Duyệt</button>
-            <button class="btn btn-danger btn-sm" data-rbtn="rejected" data-id="${item.id}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được từ chối"'}>Từ chối</button>
-            <button class="btn btn-secondary btn-sm" data-rbtn="pending" data-id="${item.id}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được cập nhật"'}>Pending</button>
+            <input class="review-note-input" type="text" data-rnote="${item.id}" value="${escapeHtml(item.review_note)}" placeholder="${escapeHtml(tText("review.note_placeholder"))}">
+            <button class="btn btn-ok btn-sm" data-rbtn="approved" data-id="${item.id}" ${lockAttr}>${escapeHtml(tText("review.btn_approve"))}</button>
+            <button class="btn btn-danger btn-sm" data-rbtn="rejected" data-id="${item.id}" ${lockAttr}>${escapeHtml(tText("review.btn_reject"))}</button>
+            <button class="btn btn-secondary btn-sm" data-rbtn="pending" data-id="${item.id}" ${lockAttr}>Pending</button>
           </div>
         </article>
       `).join("");
@@ -44,7 +46,7 @@ async function refreshReviewPage() {
               method: "POST",
               body: JSON.stringify({ review_status: btn.dataset.rbtn, review_note: note }),
             });
-            showToast(`Đã cập nhật bản ghi #${id} -> ${btn.dataset.rbtn}.`);
+            showToast(tText("review.toast_item_updated", { id, status: btn.dataset.rbtn }));
             await refreshReviewPage();
           } catch (err) {
             showToast(err.message, true);
@@ -55,7 +57,7 @@ async function refreshReviewPage() {
 
     const actionsBox = document.getElementById("actions-list");
     if (!actionsData.actions.length) {
-      actionsBox.innerHTML = '<div class="empty-state">Chưa có đề xuất hành động nội bộ nào.</div>';
+      actionsBox.innerHTML = `<div class="empty-state">${tHtml("review.actions_empty")}</div>`;
     } else {
       actionsBox.innerHTML = actionsData.actions.map((a) => `
         <article class="item-card">
@@ -65,17 +67,17 @@ async function refreshReviewPage() {
           </div>
           <div class="badge-row">
             <span class="badge">Owner: ${escapeHtml(a.owner)}</span>
-            <span class="badge">Due: ${escapeHtml(a.due_date || "chưa đặt")}</span>
+            <span class="badge">Due: ${escapeHtml(a.due_date || tText("review.due_unset"))}</span>
             <span class="badge">Ref: ${escapeHtml(a.evidence_ref || "N/A")}</span>
             <span class="badge ${a.status === "accepted" || a.status === "completed" ? "badge-status-approved" : a.status === "rejected" ? "badge-status-rejected" : "badge-quarantine"}">
               ${escapeHtml(a.status.toUpperCase())}
             </span>
           </div>
-          ${a.outcome_note ? `<div class="override-meta">Bằng chứng kết quả (INS 07): ${escapeHtml(a.outcome_note)}${a.completed_at ? ` (${escapeHtml(a.completed_at)})` : ""}</div>` : ""}
+          ${a.outcome_note ? `<div class="override-meta">${escapeHtml(tText("review.outcome_label", { note: a.outcome_note }))}${a.completed_at ? ` (${escapeHtml(a.completed_at)})` : ""}</div>` : ""}
           <div class="review-bar" style="flex-wrap:wrap;">
-            <input class="review-note-input" type="text" data-outcome-for="${a.id}" value="${escapeHtml(a.outcome_note || "")}" placeholder="Bằng chứng kết quả thực hiện (INS 07)...">
+            <input class="review-note-input" type="text" data-outcome-for="${a.id}" value="${escapeHtml(a.outcome_note || "")}" placeholder="${escapeHtml(tText("review.outcome_placeholder"))}">
             <button class="btn btn-ok btn-sm" data-astatus="accepted" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Accept</button>
-            <button class="btn btn-primary btn-sm" data-astatus="completed" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Hoàn tất</button>
+            <button class="btn btn-primary btn-sm" data-astatus="completed" data-aid="${a.id}" ${canReview ? "" : "disabled"}>${escapeHtml(tText("review.btn_complete"))}</button>
             <button class="btn btn-warn btn-sm" data-astatus="deferred" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Defer</button>
             <button class="btn btn-danger btn-sm" data-astatus="rejected" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Reject</button>
           </div>
@@ -90,7 +92,7 @@ async function refreshReviewPage() {
               method: "POST",
               body: JSON.stringify({ status: btn.dataset.astatus, outcome_note: outcomeNote }),
             });
-            showToast(`Đã cập nhật hành động #${btn.dataset.aid} -> ${btn.dataset.astatus}.`);
+            showToast(tText("review.toast_action_updated", { id: btn.dataset.aid, status: btn.dataset.astatus }));
             await refreshReviewPage();
           } catch (err) {
             showToast(err.message, true);
@@ -125,7 +127,7 @@ document.getElementById("action-form").addEventListener("submit", async (e) => {
         evidence_ref: document.getElementById("a-ref").value,
       }),
     });
-    showToast("Đã tạo đề xuất hành động nội bộ.");
+    showToast(tText("review.toast_action_created"));
     document.getElementById("a-title").value = "";
     document.getElementById("a-owner").value = "";
     document.getElementById("a-ref").value = "";

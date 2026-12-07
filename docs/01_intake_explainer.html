@@ -1,0 +1,806 @@
+﻿<!-- Nâng cấp bởi: Minh_Trung -->
+<!DOCTYPE html>
+<html lang="en" data-lang="bi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>01_INTAKE Explainer / Giải Thích 01_INTAKE // VoC Insight Engine</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121b2e;
+      --surface-2: #18243c;
+      --border: #253453;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --vi-muted: #9fb0c9;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+    .hero-top .tag { margin-bottom: 0; }
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 3px;
+    }
+    .lang-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 0;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .lang-btn:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .lang-btn.active {
+      color: var(--bg);
+      background: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    /* Language mode visibility (EN first, VI second in bilingual mode) */
+    html[data-lang="en"] .t-vi { display: none !important; }
+    html[data-lang="vi"] .t-en { display: none !important; }
+
+    .t-en, .t-vi { display: block; }
+    html[data-lang="bi"] .t-vi {
+      margin-top: 4px;
+      padding-left: 8px;
+      border-left: 2px solid rgba(56, 189, 248, 0.35);
+      color: var(--vi-muted);
+      font-weight: 400;
+    }
+    html[data-lang="bi"] h1 .t-vi {
+      font-size: 19px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    html[data-lang="bi"] h2 .t-vi {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    html[data-lang="bi"] h3 .t-vi {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    html[data-lang="bi"] .flow-num .t-vi,
+    html[data-lang="bi"] .tag .t-vi {
+      font-size: 10.5px;
+      border-left-width: 2px;
+      margin-top: 2px;
+      color: var(--muted);
+    }
+    html[data-lang="bi"] .mini-kpi b .t-vi {
+      font-size: 11px;
+      margin-top: 2px;
+      padding-left: 5px;
+    }
+    html[data-lang="bi"] th .t-vi {
+      font-size: 10px;
+      margin-top: 2px;
+      padding-left: 5px;
+      color: var(--muted);
+    }
+    html[data-lang="bi"] .badge .t-en,
+    html[data-lang="bi"] .badge .t-vi {
+      display: inline;
+      padding-left: 0;
+      border-left: 0;
+      margin-top: 0;
+      color: inherit;
+    }
+    html[data-lang="bi"] .badge .t-vi::before {
+      content: " / ";
+      opacity: 0.7;
+    }
+
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    h2 { margin: 0 0 10px; font-size: 17px; }
+    h3 { margin: 0 0 8px; font-size: 14px; color: var(--cyan); }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      padding: 2px 6px;
+      border-radius: 0;
+    }
+    .flow-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .flow-step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 14px;
+    }
+    .flow-step > strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .flow-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--green);
+      margin-bottom: 4px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 16px;
+    }
+    .hotspot {
+      border: 1px dashed var(--border);
+      background: var(--surface-2);
+      border-radius: 0;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .hotspot:hover, .hotspot.active {
+      border-color: var(--cyan);
+      border-style: solid;
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .hotspot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 0;
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge-ok { color: var(--green); border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.1); }
+    .badge-warn { color: var(--yellow); border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.1); }
+    .badge-bad { color: var(--red); border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.1); }
+    .mini-kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    @media (max-width: 720px) {
+      .mini-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .mini-kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 6px;
+      font-size: 11px;
+    }
+    .mini-kpi b { display: block; font-size: 13px; color: var(--text); margin-top: 2px; }
+    .detail-box {
+      position: sticky;
+      top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--cyan);
+      border-radius: 0;
+      padding: 18px;
+    }
+    .detail-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .detail-list li { margin-bottom: 10px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      background: var(--surface-2);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 520px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="hero-top">
+        <div class="tag">[STANDALONE_SPEC // 01_INTAKE_EXPLAINER]</div>
+        <div class="lang-switch" role="group" aria-label="Language mode">
+          <button type="button" class="lang-btn" data-set-lang="en">1. EN</button>
+          <button type="button" class="lang-btn" data-set-lang="vi">2. VI</button>
+          <button type="button" class="lang-btn active" data-set-lang="bi">3. EN / VI</button>
+        </div>
+      </div>
+      <h1>
+        <span class="t-en">Detailed Explainer: <code>01_INTAKE</code> Screen</span>
+        <span class="t-vi">Giải Thích Chi Tiết Màn Hình <code>01_INTAKE</code></span>
+      </h1>
+      <p>
+        <span class="t-en">
+          This standalone document explains the full purpose, UI sections, reconciliation formula, and data validation rules of the
+          <strong>01_INTAKE</strong> step (web app file: <code>src/voc/web/static/intake.html</code>) without needing to run the server.
+        </span>
+        <span class="t-vi">
+          File độc lập này giúp bạn nắm rõ toàn bộ mục đích, từng khối giao diện, công thức đối soát và quy tắc kiểm tra dữ liệu của bước
+          <strong>01_INTAKE</strong> (tệp web app: <code>src/voc/web/static/intake.html</code>) mà không cần chạy server.
+        </span>
+      </p>
+    </section>
+
+    <section class="flow-bar">
+      <div class="flow-step">
+        <div class="flow-num">
+          <span class="t-en">STEP 1 // INGESTION</span>
+          <span class="t-vi">BƯỚC 1 // NẠP NGUỒN</span>
+        </div>
+        <strong>
+          <span class="t-en">Receive data from CSV or manual entry</span>
+          <span class="t-vi">Nhận dữ liệu từ CSV hoặc nhập tay</span>
+        </strong>
+        <p>
+          <span class="t-en">Reads 1 of 3 CSV schemas (<code>service_case_feedback</code>, <code>survey_response</code>, <code>curated_correspondence</code>) or the quick-entry form.</span>
+          <span class="t-vi">Đọc 1 trong 3 schema CSV (<code>service_case_feedback</code>, <code>survey_response</code>, <code>curated_correspondence</code>) hoặc form nhập nhanh.</span>
+        </p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">
+          <span class="t-en">STEP 2 // VALIDATE &amp; ARCHIVE RAW</span>
+          <span class="t-vi">BƯỚC 2 // KIỂM TRA &amp; LƯU GỐC</span>
+        </div>
+        <strong>
+          <span class="t-en">Immutable storage + Validation checks</span>
+          <span class="t-vi">Lưu bất biến + Kiểm tra hợp lệ</span>
+        </strong>
+        <p>
+          <span class="t-en">Stores originals in <code>raw_records</code> (<code>DAT 01</code>), checks cross-batch duplicates (<code>DAT 02</code>), separates quoted email threads, and detects late-arriving files (<code>DAT 07</code>).</span>
+          <span class="t-vi">Lưu bản gốc vào <code>raw_records</code> (<code>DAT 01</code>), kiểm tra trùng lặp xuyên batch (<code>DAT 02</code>), tách chuỗi trích dẫn email và phát hiện file trễ (<code>DAT 07</code>).</span>
+        </p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">
+          <span class="t-en">STEP 3 // ROUTING</span>
+          <span class="t-vi">BƯỚC 3 // PHÂN LUỒNG</span>
+        </div>
+        <strong>
+          <span class="t-en">Accepted or Quarantine</span>
+          <span class="t-vi">Accepted hoặc Quarantine</span>
+        </strong>
+        <p>
+          <span class="t-en">Valid rows enter the analytics store; invalid rows or texts over 8,000 characters go to the <strong>Quarantine Queue</strong> (<code>DAT 03</code>) and are never silently dropped. Safety flags (<code>ANL 05</code>) still scan quarantined rows.</span>
+          <span class="t-vi">Dòng hợp lệ vào kho phân tích; dòng lỗi/quá 8.000 ký tự đưa vào <strong>Hàng cách ly</strong> (<code>DAT 03</code>), tuyệt đối không xóa âm thầm. Cờ an toàn (<code>ANL 05</code>) vẫn quét cả hàng cách ly.</span>
+        </p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">
+          <span class="t-en">STEP 4 // MANIFEST RECONCILIATION</span>
+          <span class="t-vi">BƯỚC 4 // ĐỐI SOÁT MANIFEST</span>
+        </div>
+        <strong>
+          <span class="t-en">100% row count reconciliation</span>
+          <span class="t-vi">Khớp 100% số lượng dòng</span>
+        </strong>
+        <p>
+          <span class="t-en">Always enforces <code>Received = Accepted + Quarantined + Duplicate Retries</code> before moving to <code>02_CLASSIFY</code> and <code>03_MEASURE</code>.</span>
+          <span class="t-vi">Luôn đảm bảo <code>Received = Accepted + Quarantined + Duplicate Retries</code> trước khi chuyển sang <code>02_CLASSIFY</code> và <code>03_MEASURE</code>.</span>
+        </p>
+      </div>
+    </section>
+
+    <section class="split">
+      <div class="panel">
+        <h2>
+          <span class="t-en">Click each section of <code>01_INTAKE</code> to view its explanation</span>
+          <span class="t-vi">Bấm vào từng khối của <code>01_INTAKE</code> để xem giải thích</span>
+        </h2>
+        <p>
+          <span class="t-en">Mirrors the exact top-to-bottom layout of <code>src/voc/web/static/intake.html</code>.</span>
+          <span class="t-vi">Mô phỏng đúng bố cục từ trên xuống dưới của <code>src/voc/web/static/intake.html</code>.</span>
+        </p>
+
+        <div class="hotspot active" data-part="header">
+          <div class="hotspot-head">
+            <strong>
+              <span class="t-en">Section 1: Header Bar &amp; 2 Quick Actions</span>
+              <span class="t-vi">Khu 1: Thanh tiêu đề &amp; 2 nút thao tác nhanh</span>
+            </strong>
+            <span class="badge">POST /api/sample/load • /api/reset</span>
+          </div>
+          <p style="margin:0;">
+            <span class="t-en"><code>Load 3 Sample CSVs</code> button (instant test run) and <code>Reset Data (Admin)</code> button (enabled for Admin role only).</span>
+            <span class="t-vi">Nút <code>Nạp 3 file CSV mẫu</code> (chạy thử ngay) và nút <code>Xóa dữ liệu (Admin)</code> (chỉ vai trò Admin bấm được).</span>
+          </p>
+        </div>
+
+        <div class="hotspot" data-part="kpi">
+          <div class="hotspot-head">
+            <strong>
+              <span class="t-en">Section 2: 5 Overview KPI Cards</span>
+              <span class="t-vi">Khu 2: Hàng 5 thẻ KPI tổng quan</span>
+            </strong>
+            <span class="badge badge-ok">DAT 02 • DAT 06 • DAT 07</span>
+          </div>
+          <div class="mini-kpis">
+            <div class="mini-kpi">1. Received<b><span class="t-en">Total Received</span><span class="t-vi">Tổng nhận</span></b></div>
+            <div class="mini-kpi">2. Accepted<b><span class="t-en">Valid Rows</span><span class="t-vi">Hợp lệ</span></b></div>
+            <div class="mini-kpi">3. Quarantined<b><span class="t-en">Quarantined</span><span class="t-vi">Cách ly</span></b></div>
+            <div class="mini-kpi">4. Priority<b><span class="t-en">Safety Flags</span><span class="t-vi">Cờ an toàn</span></b></div>
+            <div class="mini-kpi">5. Unknown Date<b><span class="t-en">Unknown Date</span><span class="t-vi">Chưa rõ ngày</span></b></div>
+          </div>
+        </div>
+
+        <div class="hotspot" data-part="csv">
+          <div class="hotspot-head">
+            <strong>
+              <span class="t-en">Section 3 (Top-Left): Upload CSV File (UTF-8)</span>
+              <span class="t-vi">Khu 3 (Cột trái trên): Tải lên file CSV (UTF-8)</span>
+            </strong>
+            <span class="badge">POST /api/intake/csv</span>
+          </div>
+          <p style="margin:0;">
+            <span class="t-en">Select 1 of the 3 schemas and upload a <code>.csv</code> file to validate rows and create a new batch.</span>
+            <span class="t-vi">Chọn đúng 1 trong 3 schema rồi tải file <code>.csv</code> lên để kiểm tra và tạo 1 batch mới.</span>
+          </p>
+        </div>
+
+        <div class="hotspot" data-part="single">
+          <div class="hotspot-head">
+            <strong>
+              <span class="t-en">Section 4 (Bottom-Left): Quick Single Record Entry</span>
+              <span class="t-vi">Khu 4 (Cột trái dưới): Nhập nhanh 1 bản ghi</span>
+            </strong>
+            <span class="badge">POST /api/intake/single</span>
+          </div>
+          <p style="margin:0;">
+            <span class="t-en">Manually enter 1 feedback record with <code>customer_key</code>, <code>case_key</code>, <code>access_label</code>, and <code>rating</code> for quick testing.</span>
+            <span class="t-vi">Nhập tay 1 phản hồi kèm <code>customer_key</code>, <code>case_key</code>, <code>access_label</code>, <code>rating</code> để test nhanh.</span>
+          </p>
+        </div>
+
+        <div class="hotspot" data-part="batches">
+          <div class="hotspot-head">
+            <strong>
+              <span class="t-en">Section 5 (Top-Right): Batch History &amp; Manifest Reconciliation</span>
+              <span class="t-vi">Khu 5 (Cột phải trên): Lịch sử Batch &amp; Đối soát Manifest</span>
+            </strong>
+            <span class="badge badge-ok">DAT 02</span>
+          </div>
+          <p style="margin:0;">
+            <span class="t-en">Per-ingestion summary table: <code>Batch | Source | Schema | Received | Accepted | Quarantined | Retries</code>.</span>
+            <span class="t-vi">Bảng thống kê từng lần nạp: <code>Batch | Nguồn | Schema | Received | Accepted | Quarantined | Retries</code>.</span>
+          </p>
+        </div>
+
+        <div class="hotspot" data-part="quarantine">
+          <div class="hotspot-head">
+            <strong>
+              <span class="t-en">Section 6 (Bottom-Right): Quarantine Queue</span>
+              <span class="t-vi">Khu 6 (Cột phải dưới): Hàng cách ly (Quarantine Queue)</span>
+            </strong>
+            <span class="badge badge-warn">DAT 03 • ANL 05</span>
+          </div>
+          <p style="margin:0;">
+            <span class="t-en">Displays held rows with explicit reasons (<code>REASON: ...</code>) for staff review, ensuring zero data loss.</span>
+            <span class="t-vi">Hiển thị các dòng bị giữ lại kèm lý do cụ thể (<code>REASON: ...</code>) để nhân viên kiểm tra, không mất dữ liệu.</span>
+          </p>
+        </div>
+      </div>
+
+      <aside class="detail-box" id="detail-panel"></aside>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h3>
+          <span class="t-en">3 Input CSV Schemas &amp; 12 Common Columns (<code>schemas.py</code>)</span>
+          <span class="t-vi">3 Schema CSV đầu vào &amp; 12 cột chung (<code>schemas.py</code>)</span>
+        </h3>
+        <p>
+          <span class="t-en">Values are mandatory for <code>record_id</code> and <code>record_version</code>. Any other missing column is kept as <code>unknown</code> and never inferred.</span>
+          <span class="t-vi">Bắt buộc có giá trị ở <code>record_id</code> và <code>record_version</code>. Các cột còn lại nếu thiếu sẽ giữ là <code>unknown</code>, không tự suy đoán.</span>
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th><span class="t-en">Schema</span><span class="t-vi">Schema</span></th>
+              <th><span class="t-en">Purpose</span><span class="t-vi">Ý nghĩa</span></th>
+              <th><span class="t-en">Schema-Specific Columns</span><span class="t-vi">Cột mở rộng riêng</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>service_case_feedback</code></td>
+              <td>
+                <span class="t-en">Feedback from technical support / warranty cases</span>
+                <span class="t-vi">Phản hồi từ ca hỗ trợ / bảo hành kỹ thuật</span>
+              </td>
+              <td><code>product_id</code>, <code>site</code>, <code>case_status</code></td>
+            </tr>
+            <tr>
+              <td><code>curated_correspondence</code></td>
+              <td>
+                <span class="t-en">Customer emails / written correspondence</span>
+                <span class="t-vi">Email / thư từ trao đổi với khách</span>
+              </td>
+              <td><code>thread_id</code>, <code>audience</code>, <code>is_forwarded</code>, <code>quoted_history_flag</code></td>
+            </tr>
+            <tr>
+              <td><code>survey_response</code></td>
+              <td>
+                <span class="t-en">Surveys with NPS / CSAT ratings</span>
+                <span class="t-vi">Khảo sát có điểm NPS / CSAT</span>
+              </td>
+              <td><code>question_id</code>, <code>rating</code>, <code>rating_scale</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h3>
+          <span class="t-en">When Is a Row Routed to the Quarantine Queue?</span>
+          <span class="t-vi">Khi nào 1 dòng bị đưa vào Hàng cách ly (Quarantine)?</span>
+        </h3>
+        <p>
+          <span class="t-en">Per <code>DAT 03</code>, the system <strong>never silently truncates or drops</strong> invalid rows; instead, it preserves them verbatim in Quarantine with a clear reason:</span>
+          <span class="t-vi">Theo <code>DAT 03</code>, hệ thống <strong>không bao giờ tự cắt ngắn hay xóa âm thầm</strong> dòng lỗi; thay vào đó giữ nguyên văn vào Quarantine với lý do rõ ràng:</span>
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th><span class="t-en">Reason Code</span><span class="t-vi">Mã lý do</span></th>
+              <th><span class="t-en">Cause</span><span class="t-vi">Nguyên nhân</span></th>
+              <th><span class="t-en">Follow-Up Handling</span><span class="t-vi">Xử lý kèm theo</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>missing_record_id</code> / <code>missing_record_version</code></td>
+              <td>
+                <span class="t-en">Missing unique identifier or version key</span>
+                <span class="t-vi">Thiếu khóa định danh hoặc phiên bản</span>
+              </td>
+              <td>
+                <span class="t-en">Held in Quarantine for source-side completion</span>
+                <span class="t-vi">Giữ tại Quarantine để bổ sung từ nguồn</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>oversized_text_gt_8000</code></td>
+              <td>
+                <span class="t-en">Content exceeds 8,000 characters</span>
+                <span class="t-vi">Nội dung dài hơn 8.000 ký tự</span>
+              </td>
+              <td>
+                <span class="t-en">Not truncated; still scanned for safety priority flags (<code>ANL 05</code>)</span>
+                <span class="t-vi">Không cắt cụt; vẫn chạy quét cờ ưu tiên an toàn (<code>ANL 05</code>)</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>invalid_author_role</code></td>
+              <td>
+                <span class="t-en">Role is not one of <code>customer / staff / unknown</code></span>
+                <span class="t-vi">Vai trò không thuộc <code>customer / staff / unknown</code></span>
+              </td>
+              <td>
+                <span class="t-en">Never auto-coerced to <code>customer</code> (<code>DAT 01</code>)</span>
+                <span class="t-vi">Không tự gán sang <code>customer</code> (<code>DAT 01</code>)</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>empty_text_and_rating</code></td>
+              <td>
+                <span class="t-en">Both text body and rating score are empty</span>
+                <span class="t-vi">Cả văn bản lẫn điểm số đều trống</span>
+              </td>
+              <td>
+                <span class="t-en">Excluded from content analytics denominator</span>
+                <span class="t-vi">Loại khỏi mẫu số phân tích nội dung</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PAGE_TITLES = {
+      en: "01_INTAKE Detailed Explainer // VoC Insight Engine",
+      vi: "Giải Thích Chi Tiết 01_INTAKE // VoC Insight Engine",
+      bi: "01_INTAKE Explainer / Giải Thích 01_INTAKE // VoC Insight Engine"
+    };
+
+    const DETAILS = {
+      header: {
+        title: {
+          en: "Section 1: Header Bar & 2 Quick Actions",
+          vi: "Khu 1: Thanh tiêu đề & 2 nút thao tác nhanh"
+        },
+        rfp: "DAT 02, SEC 01",
+        points: [
+          {
+            en: "<strong>Load 3 Sample CSVs:</strong> Calls <code>POST /api/sample/load</code> to ingest 3 synthetic files in <code>data/sample/</code> (service cases, correspondence, surveys) for quick end-to-end verification.",
+            vi: "<strong>Nạp 3 file CSV mẫu:</strong> Gọi <code>POST /api/sample/load</code> để nạp sẵn 3 file giả lập trong <code>data/sample/</code> (ca dịch vụ, thư từ, khảo sát). Dùng để kiểm tra nhanh toàn hệ thống."
+          },
+          {
+            en: "<strong>Reset Data (Admin):</strong> Calls <code>POST /api/reset</code>. Automatically disabled when signed in as <code>analyst</code> or <code>reviewer</code> — only <code>admin</code> has permission to reset.",
+            vi: "<strong>Xóa dữ liệu (Admin):</strong> Gọi <code>POST /api/reset</code>. Nút này tự động khóa (disabled) nếu bạn đăng nhập bằng tài khoản <code>analyst</code> hoặc <code>reviewer</code> — chỉ <code>admin</code> mới có quyền xóa."
+          },
+          {
+            en: "<strong>Subtitle reconciliation formula:</strong> <code>received = accepted + quarantined + duplicate_retries</code> is the mandatory reconciliation invariant proving zero rows were lost during ingestion.",
+            vi: "<strong>Công thức hiển thị ở phụ đề:</strong> <code>received = accepted + quarantined + duplicate_retries</code> là nguyên tắc đối soát bắt buộc để chứng minh không thất thoát dòng nào khi nạp."
+          }
+        ]
+      },
+      kpi: {
+        title: {
+          en: "Section 2: 5 Overview KPI Cards",
+          vi: "Khu 2: Hàng 5 thẻ KPI tổng quan"
+        },
+        rfp: "DAT 02, DAT 06, DAT 07, ANL 05",
+        points: [
+          {
+            en: "<strong>1. Total Received:</strong> Cumulative count of all rows read across every batch.",
+            vi: "<strong>1. Tổng dòng nhận (Received):</strong> Tổng số dòng đã đọc qua tất cả các batch."
+          },
+          {
+            en: "<strong>2. Accepted (Visible):</strong> Valid rows visible to the current role (<code>restricted</code> records are hidden from <code>analyst</code>). Displays separate <code>Cases</code> and <code>Customers</code> counts below (<code>DAT 06</code>).",
+            vi: "<strong>2. Hợp lệ được xem (Accepted):</strong> Số dòng đạt chuẩn và tài khoản hiện tại được phép xem (<code>restricted</code> bị ẩn với <code>analyst</code>). Dưới thẻ ghi riêng số <code>Cases</code> và <code>Customers</code> (<code>DAT 06</code>)."
+          },
+          {
+            en: "<strong>3. Quarantined:</strong> Total rows held due to schema errors or exceeding 8,000 characters, alongside automatically skipped <code>Duplicate Retries</code>.",
+            vi: "<strong>3. Hàng cách ly (Quarantined):</strong> Tổng dòng bị giữ do lỗi schema hoặc quá 8.000 ký tự; kèm số <code>Retry trùng lặp</code> đã tự động bỏ qua."
+          },
+          {
+            en: "<strong>4. Priority Flags (Rule-based):</strong> Count of feedback items triggering deterministic safety/downtime keywords (fire, burning smell, electrical short, production halt, etc.).",
+            vi: "<strong>4. Cờ ưu tiên (Rule-based):</strong> Số phản hồi kích hoạt từ khóa an toàn/dừng máy (cháy, mùi khét, chập điện, dừng sản xuất...) bởi bộ luật xác định."
+          },
+          {
+            en: "<strong>5. Unknown Date:</strong> Records missing or having an invalid <code>event_time</code>. Kept explicitly as unknown rather than substituting ingestion date as event date (<code>DAT 07</code>).",
+            vi: "<strong>5. Ngày chưa rõ (Unknown Date):</strong> Số bản ghi thiếu hoặc sai định dạng <code>event_time</code>. Hệ thống giữ nguyên là chưa rõ chứ không lấy ngày nạp làm ngày sự kiện (<code>DAT 07</code>)."
+          }
+        ]
+      },
+      csv: {
+        title: {
+          en: "Section 3: Upload CSV File (UTF-8)",
+          vi: "Khu 3: Tải lên file CSV (UTF-8)"
+        },
+        rfp: "DAT 01, DAT 02, DAT 03, DAT 07",
+        points: [
+          {
+            en: "<strong>Why select a Schema first?</strong> Each of the 3 data sources has distinct required columns (<code>service_case_feedback</code>, <code>survey_response</code>, <code>curated_correspondence</code>).",
+            vi: "<strong>Vì sao phải chọn Schema trước?</strong> Vì 3 loại dữ liệu có bộ cột bắt buộc khác nhau (<code>service_case_feedback</code>, <code>survey_response</code>, <code>curated_correspondence</code>)."
+          },
+          {
+            en: "<strong>Cross-batch deduplication:</strong> Content is hashed into <code>content_hash</code>. Re-uploading an identical row from a previous batch increments <code>duplicate_retries</code> instead of double-counting.",
+            vi: "<strong>Chống trùng xuyên batch:</strong> Hệ thống băm nội dung thành <code>content_hash</code>. Nếu nạp lại đúng dòng đã có ở batch trước, dòng đó được tính vào <code>duplicate_retries</code> chứ không đếm đúp."
+          },
+          {
+            en: "<strong>Out-of-order version guard:</strong> If <code>record_version = 2</code> already exists and a stale file resends <code>record_version = 1</code>, the system blocks it from overwriting the newer version.",
+            vi: "<strong>Bảo vệ phiên bản trễ:</strong> Nếu đã có <code>record_version = 2</code> mà file cũ gửi lại <code>record_version = 1</code>, hệ thống chặn không cho ghi đè bản mới hơn."
+          }
+        ]
+      },
+      single: {
+        title: {
+          en: "Section 4: Quick Single Record Entry",
+          vi: "Khu 4: Nhập nhanh 1 bản ghi"
+        },
+        rfp: "DAT 01, DAT 04, SEC 01",
+        points: [
+          {
+            en: "<strong>Purpose:</strong> Enables instant testing without preparing a CSV file (e.g., entering a sentence with safety keywords or mixed praise/complaint).",
+            vi: "<strong>Mục đích:</strong> Giúp kiểm thử ngay mà không cần soạn file CSV (ví dụ gõ 1 câu có từ khóa sự cố hoặc câu khen/chê lẫn lộn)."
+          },
+          {
+            en: "<strong>Customer Key &amp; Case Key:</strong> If left blank, stored as <code>unknown</code>; the system never guesses or merges customers automatically (<code>DAT 04</code>).",
+            vi: "<strong>Customer Key &amp; Case Key:</strong> Nếu để trống, hệ thống giữ là <code>unknown</code>, tuyệt đối không tự đoán để gộp khách hàng (<code>DAT 04</code>)."
+          },
+          {
+            en: "<strong>Access Label:</strong> Choose <code>restricted</code> to verify access control — <code>analyst</code> accounts will not see this record.",
+            vi: "<strong>Access Label:</strong> Chọn <code>restricted</code> để kiểm chứng quyền: tài khoản <code>analyst</code> sẽ không nhìn thấy bản ghi này."
+          }
+        ]
+      },
+      batches: {
+        title: {
+          en: "Section 5: Batch History & Manifest Reconciliation",
+          vi: "Khu 5: Lịch sử Batch & Đối soát Manifest"
+        },
+        rfp: "DAT 02, DAT 07",
+        points: [
+          {
+            en: "<strong>1 Upload = 1 Batch:</strong> Assigned a unique ID (e.g., <code>B-0001</code>), source filename, and applied schema.",
+            vi: "<strong>Mỗi lần nạp = 1 Batch:</strong> Có mã riêng (VD: <code>B-0001</code>), tên file nguồn và schema áp dụng."
+          },
+          {
+            en: "<strong>On-screen cross-check:</strong> You can always verify <code>Accepted + Quarantined + Retries = Received</code>. Any mismatch is flagged as a reconciliation error.",
+            vi: "<strong>Kiểm tra chéo tại chỗ:</strong> Bạn luôn cộng được <code>Accepted + Quarantined + Retries = Received</code>. Nếu lệch, hệ thống coi là lỗi đối soát."
+          },
+          {
+            en: "<strong>Additional DB metadata:</strong> Beyond displayed columns, the backend tracks staleness (<code>stale &gt; 2 business days</code>) and immutable originals in <code>raw_records</code>.",
+            vi: "<strong>Mở rộng trong DB:</strong> Ngoài các cột hiển thị, backend còn lưu trạng thái bản ghi cũ/mới (<code>stale &gt; 2 ngày làm việc</code>) và bản gốc bất biến trong <code>raw_records</code>."
+          }
+        ]
+      },
+      quarantine: {
+        title: {
+          en: "Section 6: Quarantine Queue",
+          vi: "Khu 6: Hàng cách ly (Quarantine Queue)"
+        },
+        rfp: "DAT 03, ANL 05",
+        points: [
+          {
+            en: "<strong>No silent truncation:</strong> If a customer submits a 12,000-character message (&gt; 8,000), the entire original text is preserved here for human review.",
+            vi: "<strong>Không cắt cụt âm thầm:</strong> Nếu khách gửi phản hồi dài 12.000 ký tự (&gt; 8.000), toàn bộ nội dung vẫn nằm nguyên ở đây để con người kiểm tra."
+          },
+          {
+            en: "<strong>Zero missed critical incidents:</strong> Even when quarantined for length, the deterministic safety flag scanner (<code>ANL 05</code>) still runs to alert on severe hazards.",
+            vi: "<strong>Không bỏ sót ca nguy hiểm:</strong> Kể cả bản ghi đang bị cách ly vì quá dài, bộ quét cờ ưu tiên an toàn (<code>ANL 05</code>) vẫn chạy qua để cảnh báo nếu có sự cố nghiêm trọng."
+          },
+          {
+            en: "<strong><code>REASON</code> badge:</strong> Shows the exact quarantine reason so engineering or admin staff can remediate the upstream source.",
+            vi: "<strong>Badge <code>REASON</code>:</strong> Cho biết chính xác lý do dòng bị cách ly để kỹ thuật hoặc admin xử lý nguồn gốc."
+          }
+        ]
+      }
+    };
+
+    const detailPanel = document.getElementById("detail-panel");
+    const langButtons = document.querySelectorAll("[data-set-lang]");
+    const VALID_LANGS = new Set(["en", "vi", "bi"]);
+
+    function setLang(mode) {
+      const next = VALID_LANGS.has(mode) ? mode : "bi";
+      document.documentElement.setAttribute("data-lang", next);
+      document.documentElement.setAttribute("lang", next === "vi" ? "vi" : "en");
+      document.title = PAGE_TITLES[next];
+      langButtons.forEach((btn) => {
+        const isActive = btn.dataset.setLang === next;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+      });
+      try {
+        localStorage.setItem("voc_intake_explainer_lang", next);
+      } catch (_) {}
+    }
+
+    function renderDetail(key) {
+      const d = DETAILS[key] || DETAILS.header;
+      detailPanel.innerHTML = `
+        <div class="tag">
+          <span class="t-en">SELECTED SECTION DETAILS</span>
+          <span class="t-vi">CHI TIẾT KHU VỰC ĐANG CHỌN</span>
+        </div>
+        <h2>
+          <span class="t-en">${d.title.en}</span>
+          <span class="t-vi">${d.title.vi}</span>
+        </h2>
+        <div style="margin-bottom: 10px;">
+          <span class="badge badge-ok">
+            <span class="t-en">RFP Requirements: ${d.rfp}</span>
+            <span class="t-vi">Yêu cầu RFP: ${d.rfp}</span>
+          </span>
+        </div>
+        <ul class="detail-list">
+          ${d.points.map((p) => `<li><span class="t-en">${p.en}</span><span class="t-vi">${p.vi}</span></li>`).join("")}
+        </ul>
+      `;
+    }
+
+    langButtons.forEach((btn) => {
+      btn.addEventListener("click", () => setLang(btn.dataset.setLang));
+    });
+
+    document.querySelectorAll(".hotspot").forEach((el) => {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".hotspot").forEach((h) => h.classList.remove("active"));
+        el.classList.add("active");
+        renderDetail(el.dataset.part);
+      });
+    });
+
+    let initialLang = "bi";
+    try {
+      const saved = localStorage.getItem("voc_intake_explainer_lang");
+      if (VALID_LANGS.has(saved)) initialLang = saved;
+    } catch (_) {}
+
+    setLang(initialLang);
+    renderDetail("header");
+  </script>
+</body>
+</html>

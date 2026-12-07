@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi">
+<!-- Nâng cấp bởi: Minh_Trung -->
+<html lang="en" data-i18n-page-title="measure.page_title">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,14 +14,11 @@
     <div class="page-header">
       <div>
         <div class="page-tag">[03 // MEASUREMENT_AND_SEC_04]</div>
-        <h1>Đếm xác định (DAT 06 / ANL 07) & 5 lớp Kiểm soát Tiết lộ (SEC 04)</h1>
-        <p class="subtitle">Code tính 100% số liệu; tách riêng item / case / customer; tự động áp dụng ngưỡng k >= 5 và ẩn ô bù trừ.</p>
+        <h1 data-i18n="measure.h1"></h1>
+        <p class="subtitle" data-i18n="measure.subtitle"></p>
       </div>
       <div class="topbar-actions">
-        <label class="check-pill">
-          <input id="toggle-shared-mode" type="checkbox" checked>
-          Bật chế độ Báo cáo chia sẻ (áp dụng SEC 04)
-        </label>
+        <span id="measure-view-badge" class="badge badge-theme mono">...</span>
       </div>
     </div>
 
@@ -29,44 +27,70 @@
 
     <section class="kpi-grid">
       <div class="kpi-card kpi-static">
-        <span class="kpi-label">Items hợp lệ</span>
+        <span class="kpi-label" data-i18n="measure.kpi_items"></span>
         <strong id="m-items" class="kpi-value">0</strong>
-        <span class="kpi-sub">Đơn vị phản hồi</span>
+        <span class="kpi-sub" data-i18n="measure.kpi_items_sub"></span>
       </div>
       <div class="kpi-card kpi-static">
-        <span class="kpi-label">Cases định danh</span>
+        <span class="kpi-label" data-i18n="measure.kpi_cases"></span>
         <strong id="m-cases" class="kpi-value">0</strong>
         <span id="m-unk-cases" class="kpi-sub">Unknown case: 0</span>
       </div>
       <div class="kpi-card kpi-static">
-        <span class="kpi-label">Known Customers</span>
+        <span class="kpi-label" data-i18n="measure.kpi_customers"></span>
         <strong id="m-customers" class="kpi-value">0</strong>
         <span id="m-unk-cust" class="kpi-sub">Unknown customer: 0</span>
       </div>
       <div class="kpi-card kpi-static">
-        <span class="kpi-label">NPS (Rating 0-10 thật)</span>
+        <span class="kpi-label" data-i18n="measure.kpi_nps"></span>
         <strong id="m-nps" class="kpi-value">N/A</strong>
         <span id="m-nps-sub" class="kpi-sub">P: 0 | N: 0 | D: 0</span>
       </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label" data-i18n="measure.kpi_csat"></span>
+        <strong id="m-csat" class="kpi-value">N/A</strong>
+        <span id="m-csat-sub" class="kpi-sub" data-i18n="measure.kpi_csat_empty"></span>
+      </div>
       <div class="kpi-card kpi-warn kpi-static">
-        <span class="kpi-label">Cờ ưu tiên (Rule)</span>
+        <span class="kpi-label" data-i18n="measure.kpi_priority"></span>
         <strong id="m-priority" class="kpi-value">0</strong>
-        <span class="kpi-sub">Không bị tắt bởi confidence</span>
+        <span class="kpi-sub" data-i18n="measure.kpi_priority_sub"></span>
+      </div>
+    </section>
+
+    <section class="two-col" style="margin-bottom:16px;">
+      <div class="panel">
+        <h2 data-i18n="measure.chart_theme_h2"></h2>
+        <div class="chart-legend">
+          <span class="lg-pos" data-i18n="sentiments.positive" data-i18n-inline></span>
+          <span class="lg-neu" data-i18n="sentiments.neutral" data-i18n-inline></span>
+          <span class="lg-mix" data-i18n="sentiments.mixed" data-i18n-inline></span>
+          <span class="lg-neg" data-i18n="sentiments.negative" data-i18n-inline></span>
+          <span class="lg-lock" data-i18n="measure.lg_lock" data-i18n-inline></span>
+        </div>
+        <div id="theme-sentiment-bars"></div>
+      </div>
+
+      <div class="panel">
+        <h2 data-i18n="measure.chart_channel_h2"></h2>
+        <div id="channel-mix-bars"></div>
+        <h2 style="margin-top:20px;">Survey NPS (ANL 07 — Rating 0..10)</h2>
+        <div id="nps-breakdown-bars"></div>
       </div>
     </section>
 
     <section class="two-col">
       <div class="panel">
-        <h2>Phân bổ chủ đề & Kiểm soát ô nhỏ (SEC 04.1 + 04.2)</h2>
+        <h2 data-i18n="measure.table_theme_h2"></h2>
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Chủ đề</th>
-                <th>Số lượng</th>
-                <th>Tỷ lệ (%)</th>
-                <th>Khách định danh</th>
-                <th>Trạng thái SEC 04</th>
+                <th data-i18n="measure.col_theme" data-i18n-inline></th>
+                <th data-i18n="measure.col_count" data-i18n-inline></th>
+                <th data-i18n="measure.col_share" data-i18n-inline></th>
+                <th data-i18n="measure.col_customers" data-i18n-inline></th>
+                <th data-i18n="measure.col_sec04" data-i18n-inline></th>
               </tr>
             </thead>
             <tbody id="theme-table-body"></tbody>
@@ -75,15 +99,15 @@
       </div>
 
       <div class="panel">
-        <h2>Kiểm soát chênh lệch đa kỳ (SEC 04.4 Period Differencing)</h2>
+        <h2 data-i18n="measure.table_period_h2"></h2>
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Kỳ (YYYY-MM)</th>
-                <th>Khách định danh</th>
-                <th>Ngưỡng k >= 5</th>
-                <th>Chênh lệch kỳ trước</th>
+                <th data-i18n="measure.col_period" data-i18n-inline></th>
+                <th data-i18n="measure.col_customers" data-i18n-inline></th>
+                <th data-i18n="measure.col_k5" data-i18n-inline></th>
+                <th data-i18n="measure.col_diff" data-i18n-inline></th>
               </tr>
             </thead>
             <tbody id="period-table-body"></tbody>
@@ -91,8 +115,23 @@
         </div>
       </div>
     </section>
+
+    <section class="two-col" style="margin-top:16px;">
+      <div class="panel">
+        <h2 data-i18n="measure.trends_h2"></h2>
+        <p id="trend-meta-note" class="subtitle" style="margin-bottom:10px;"></p>
+        <div id="trend-chart-box"></div>
+      </div>
+
+      <div class="panel">
+        <h2 data-i18n="measure.groups_h2"></h2>
+        <p class="subtitle" style="margin-bottom:10px;" data-i18n="measure.groups_sub"></p>
+        <div id="groups-container"></div>
+      </div>
+    </section>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/common.js"></script>
   <script src="/static/measurement.js"></script>
 </body>

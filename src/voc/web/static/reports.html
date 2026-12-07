@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi">
+<!-- Nâng cấp bởi: Minh_Trung -->
+<html lang="en" data-i18n-page-title="reports.page_title">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,8 +14,8 @@
     <div class="page-header">
       <div>
         <div class="page-tag">[04 // SOURCE_CITED_REPORTS]</div>
-        <h1>Báo cáo có trích dẫn nguồn (INS 01 / INS 02 / INS 05 / SEC 04)</h1>
-        <p class="subtitle">Báo cáo được tạo từ đúng tập quyền của vai trò hiện tại; tự động kiểm tra đủ 5 lớp SEC 04 và ẩn trích dẫn gốc nếu không có quyền case.</p>
+        <h1 data-i18n="reports.h1"></h1>
+        <p class="subtitle" data-i18n="reports.subtitle"></p>
       </div>
     </div>
 
@@ -24,36 +25,34 @@
     <section class="workspace-grid">
       <aside class="sidebar">
         <div class="panel">
-          <h2>Tạo bản nháp báo cáo mới</h2>
+          <h2 data-i18n="reports.new_h2"></h2>
           <form id="report-form" class="form-stack">
             <label>
-              Tiêu đề báo cáo
-              <input id="r-title" type="text" placeholder="VD: Báo cáo VoC Tuần 48 - SongNhat">
+              <span data-i18n="reports.title_label" data-i18n-inline></span>
+              <input id="r-title" type="text" data-i18n-placeholder="reports.title_placeholder">
             </label>
             <label>
-              Ghi chú / Giả thuyết của Analyst (tách biệt với số liệu quan sát)
-              <textarea id="r-notes" rows="4" placeholder="VD: Cần kiểm tra thêm nguyên nhân trễ lịch giao tại Site A..."></textarea>
+              <span data-i18n="reports.notes_label" data-i18n-inline></span>
+              <textarea id="r-notes" rows="4" data-i18n-placeholder="reports.notes_placeholder"></textarea>
             </label>
-            <button type="submit" class="btn btn-primary">Sinh Báo cáo (Draft)</button>
+            <button type="submit" class="btn btn-primary" data-i18n="reports.submit_btn" data-i18n-inline></button>
           </form>
         </div>
 
         <div class="panel">
-          <h2>Quy tắc duyệt báo cáo (INS 05)</h2>
-          <p class="subtitle">
-            - <strong>Analyst</strong> tạo bản nháp và chuyển sang <code>under_review</code>; trích dẫn gốc bị ẩn theo SEC 04.5.<br>
-            - <strong>Reviewer / Admin</strong> có quyền phê duyệt (<code>approved</code>) hoặc từ chối (<code>rejected</code>).
-          </p>
+          <h2 data-i18n="reports.rules_h2"></h2>
+          <p class="subtitle" data-i18n="reports.rules_body"></p>
         </div>
       </aside>
 
       <section class="panel">
-        <h2>Danh sách Báo cáo & Phụ lục Trích dẫn</h2>
+        <h2 data-i18n="reports.list_h2"></h2>
         <div id="reports-list" class="items-list"></div>
       </section>
     </section>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/common.js"></script>
   <script src="/static/reports.js"></script>
 </body>

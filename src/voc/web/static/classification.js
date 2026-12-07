@@ -1,3 +1,4 @@
+// Nâng cấp bởi: Minh_Trung
 const classifyState = {
   filterMode: "all",
   theme: null,
@@ -22,14 +23,14 @@ function renderEvalPanel(evalData) {
 
   box.innerHTML = `
     <div class="eval-metrics">
-      <div><span>Macro F1 (máy vs chốt):</span> <strong>${evalData.macro_f1.toFixed(3)} (${macroPct}%)</strong></div>
-      <div><span>Chưa gán chủ đề (bỏ sót):</span> <strong>${evalData.abstention_count}</strong></div>
-      <div><span>Chưa chốt (cần trọng tài):</span> <strong>${evalData.unresolved_count}</strong></div>
-      <div><span>Đã chỉnh sửa nhãn:</span> <strong>${evalData.overridden_count}/${evalData.evaluated_items}</strong></div>
+      <div><span>Live Reviewed Macro F1:</span> <strong>${evalData.evaluated_items > 0 ? `${evalData.macro_f1.toFixed(3)} (${macroPct}%)` : escapeHtml(tText("classify.eval_na"))}</strong></div>
+      <div><span>${tHtml("classify.eval_abstention", null, true)}</span> <strong>${evalData.abstention_count}</strong></div>
+      <div><span>${tHtml("classify.eval_unresolved", null, true)}</span> <strong>${evalData.unresolved_count}</strong></div>
+      <div><span>${tHtml("classify.eval_reviewed_ratio", null, true)}</span> <strong>${evalData.evaluated_items}/${evalData.total_accepted_items ?? evalData.evaluated_items}</strong></div>
     </div>
     <div class="eval-theme-list">${rowsHtml}</div>
     <p class="subtitle" style="margin-top:8px; font-size:11px;">
-      Mục tiêu RFP: Macro F1 >= 0.85, mỗi chủ đề >= 0.75, tối thiểu 30 mẫu tích cực &amp; 30 tiêu cực cho mỗi chủ đề bắt buộc.
+      ${tHtml("classify.eval_footnote")}
     </p>
   `;
 }
@@ -44,16 +45,24 @@ async function refreshClassify() {
     if (classifyState.search.trim()) params.set("search", classifyState.search.trim());
 
     const [summary, data, evalData] = await Promise.all([
-      api("/api/summary"),
+      api("/api/summary?mode=internal"),
       api(`/api/items?${params.toString()}`),
       api("/api/evaluation"),
     ]);
 
     renderEvalPanel(evalData);
 
-    document.getElementById("role-access-note").textContent = summary.can_view_restricted
-      ? `Vai trò ${summary.role}: được xem cả bản ghi hạn chế và nội bộ.`
-      : `Vai trò ${summary.role}: bản ghi hạn chế đã bị ẩn hoàn toàn ở phía server (kể cả trong số đếm).`;
+    document.getElementById("role-access-note").innerHTML = summary.can_view_restricted
+      ? tHtml("classify.role_can_view", { role: escapeHtml(summary.role) })
+      : tHtml("classify.role_hidden", { role: escapeHtml(summary.role) });
+
+    const suppressedSet = new Set(
+      (summary.themes || []).filter((t) => t.count === null).map((t) => t.theme_name)
+    );
+    if (classifyState.theme && suppressedSet.has(classifyState.theme)) {
+      classifyState.theme = null;
+      return refreshClassify();
+    }
 
     const clearBtn = document.getElementById("btn-clear-theme");
     clearBtn.classList.toggle("hidden", !classifyState.theme);
@@ -61,13 +70,18 @@ async function refreshClassify() {
     const themeBox = document.getElementById("theme-filter-list");
     themeBox.innerHTML = summary.themes
       .map((t) => {
-        const active = classifyState.theme === t.theme_name ? "active" : "";
-        const pct = t.share_pct === null ? 0 : t.share_pct;
+        const hidden = t.count === null;
+        const active = !hidden && classifyState.theme === t.theme_name ? "active" : "";
+        const pct = hidden || t.share_pct === null ? 0 : t.share_pct;
+        const countLabel = hidden ? "[SUPPRESSED]" : `${t.count} (${pct}%)`;
+        const suppressedAttr = hidden
+          ? 'data-suppressed="true" aria-disabled="true"'
+          : "";
         return `
-        <button class="theme-row ${active}" data-theme="${escapeHtml(t.theme_name)}">
+        <button class="theme-row ${active} ${hidden ? "suppressed" : ""}" data-theme="${escapeHtml(t.theme_name)}" ${suppressedAttr}>
           <div class="theme-row-top">
             <span>${escapeHtml(getThemeLabel(t.theme_name))}</span>
-            <strong>${t.count} (${pct}%)</strong>
+            <strong>${countLabel}</strong>
           </div>
           <div class="theme-bar-bg"><div class="theme-bar-fill" style="width:${Math.min(pct, 100)}%"></div></div>
         </button>
@@ -77,6 +91,13 @@ async function refreshClassify() {
 
     themeBox.querySelectorAll(".theme-row").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (btn.dataset.suppressed === "true") {
+          showToast(
+            "Chủ đề này bị ẩn theo quy tắc bảo mật SEC 04 (< 5 khách hàng định danh hoặc ẩn bù trừ). Vai trò Analyst không được lọc xem chi tiết.",
+            true
+          );
+          return;
+        }
         classifyState.theme = classifyState.theme === btn.dataset.theme ? null : btn.dataset.theme;
         refreshClassify();
       });
@@ -84,7 +105,7 @@ async function refreshClassify() {
 
     const list = document.getElementById("classify-list");
     if (!data.items.length) {
-      list.innerHTML = '<div class="empty-state">Không có bản ghi nào khớp bộ lọc.</div>';
+      list.innerHTML = `<div class="empty-state">${tHtml("classify.empty_list")}</div>`;
       return;
     }
 
@@ -107,8 +128,8 @@ async function refreshClassify() {
           .join("");
 
         const statusBadges = [
-          isAbstention ? '<span class="badge badge-quarantine">Chưa gán chủ đề (Cần rà soát)</span>' : "",
-          isUnresolved ? '<span class="badge badge-priority">Chưa chốt (Cần trọng tài)</span>' : "",
+          isAbstention ? `<span class="badge badge-quarantine">${escapeHtml(tText("classify.badge_abstention"))}</span>` : "",
+          isUnresolved ? `<span class="badge badge-priority">${escapeHtml(tText("classify.badge_unresolved"))}</span>` : "",
         ].join("");
 
         const aspectRows = ALL_THEMES.map((t) => {
@@ -121,10 +142,10 @@ async function refreshClassify() {
                 ${escapeHtml(getThemeLabel(t))}
               </label>
               <select class="aspect-sent-select ${checked ? "" : "hidden"}" data-aspect-sent="${item.id}:${t}">
-                <option value="negative" ${aspSent === "negative" ? "selected" : ""}>Tiêu cực</option>
-                <option value="positive" ${aspSent === "positive" ? "selected" : ""}>Tích cực</option>
-                <option value="mixed" ${aspSent === "mixed" ? "selected" : ""}>Hỗn hợp</option>
-                <option value="neutral" ${aspSent === "neutral" ? "selected" : ""}>Trung lập</option>
+                <option value="negative" ${aspSent === "negative" ? "selected" : ""}>${escapeHtml(getSentimentLabel("negative"))}</option>
+                <option value="positive" ${aspSent === "positive" ? "selected" : ""}>${escapeHtml(getSentimentLabel("positive"))}</option>
+                <option value="mixed" ${aspSent === "mixed" ? "selected" : ""}>${escapeHtml(getSentimentLabel("mixed"))}</option>
+                <option value="neutral" ${aspSent === "neutral" ? "selected" : ""}>${escapeHtml(getSentimentLabel("neutral"))}</option>
               </select>
             </div>
           `;
@@ -134,26 +155,28 @@ async function refreshClassify() {
           ? item.evidence
               .map((ev) => {
                 const isAi = String(ev.label || "").startsWith("ai:");
-                const srcLabel = isAi ? "Colab AI" : "Luật từ khóa";
+                const srcLabel = isAi ? "Colab AI" : escapeHtml(tText("classify.src_rules"));
                 const rawLbl = String(ev.label || "").replace(/^ai:/, "");
                 const dispLbl = ALL_THEMES.includes(rawLbl) ? getThemeLabel(rawLbl) : rawLbl;
                 return `<div class="evidence-row"><span class="mono">[${ev.start}..${ev.end}]</span> <strong>${escapeHtml(dispLbl)}</strong> (${srcLabel}): "${escapeHtml(ev.quote)}"</div>`;
               })
               .join("")
-          : '<div class="subtitle">Không có đoạn trích tự động khớp từ khóa.</div>';
+          : `<div class="subtitle">${tHtml("classify.no_evidence")}</div>`;
 
         const overrideInfo = item.override_at
-          ? `<div class="override-meta">Lần sửa nhãn gần nhất: ${escapeHtml(item.override_by_role || "?")} @ ${escapeHtml(item.override_at)}${item.override_reason ? ` — Lý do: ${escapeHtml(item.override_reason)}` : ""}</div>`
+          ? `<div class="override-meta">${escapeHtml(tText("classify.last_override", { role: item.override_by_role || "?", at: item.override_at }))}${item.override_reason ? escapeHtml(tText("classify.reason_prefix", { reason: item.override_reason })) : ""}</div>`
           : "";
+
+        const scopeVal = item.access_label === "restricted" ? tText("common.restricted") : tText("common.internal");
 
         return `
         <article class="item-card ${hasP ? "has-priority" : ""}">
           <div class="item-meta">
             <strong>${escapeHtml(item.record_id)} (v${escapeHtml(item.record_version)})</strong>
-            <span>Phạm vi: ${item.access_label === "restricted" ? "Hạn chế" : "Nội bộ"}</span>
-            <span>Mã khách: ${escapeHtml(item.customer_key || "Chưa rõ")}</span>
-            <span>Mã vụ việc: ${escapeHtml(item.case_key || "Chưa rõ")}</span>
-            <span>Cảm xúc chung: ${escapeHtml(getSentimentLabel(item.sentiment_hint))}</span>
+            <span>${escapeHtml(tText("classify.meta_scope", { val: scopeVal }))}</span>
+            <span>${escapeHtml(tText("classify.meta_customer", { val: item.customer_key || tText("common.unknown") }))}</span>
+            <span>${escapeHtml(tText("classify.meta_case", { val: item.case_key || tText("common.unknown") }))}</span>
+            <span>${escapeHtml(tText("classify.meta_sentiment", { val: getSentimentLabel(item.sentiment_hint) }))}</span>
           </div>
           <div class="item-text">${highlightText(item.text, item.evidence)}</div>
           <div class="badge-row">
@@ -162,25 +185,25 @@ async function refreshClassify() {
             ${statusBadges}
           </div>
           <details class="evidence-details">
-            <summary>Xem chi tiết phạm vi trích đoạn (${(item.evidence || []).length})</summary>
+            <summary>${escapeHtml(tText("classify.evidence_summary", { n: (item.evidence || []).length }))}</summary>
             <div class="evidence-list">${evidenceListHtml}</div>
           </details>
           ${overrideInfo}
           <div class="review-bar" style="flex-direction: column; align-items: stretch;">
             <div class="aspect-edit-grid">${aspectRows}</div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px;">
-              <select data-sentiment-for="${item.id}" title="Cảm xúc tổng thể">
-                <option value="negative" ${item.sentiment_hint === "negative" ? "selected" : ""}>Chung: Tiêu cực</option>
-                <option value="positive" ${item.sentiment_hint === "positive" ? "selected" : ""}>Chung: Tích cực</option>
-                <option value="mixed" ${item.sentiment_hint === "mixed" ? "selected" : ""}>Chung: Hỗn hợp</option>
-                <option value="neutral" ${item.sentiment_hint === "neutral" ? "selected" : ""}>Chung: Trung lập</option>
+              <select data-sentiment-for="${item.id}" title="${escapeHtml(tText("classify.overall_sentiment_title"))}">
+                <option value="negative" ${item.sentiment_hint === "negative" ? "selected" : ""}>${escapeHtml(tText("classify.overall_prefix", { val: getSentimentLabel("negative") }))}</option>
+                <option value="positive" ${item.sentiment_hint === "positive" ? "selected" : ""}>${escapeHtml(tText("classify.overall_prefix", { val: getSentimentLabel("positive") }))}</option>
+                <option value="mixed" ${item.sentiment_hint === "mixed" ? "selected" : ""}>${escapeHtml(tText("classify.overall_prefix", { val: getSentimentLabel("mixed") }))}</option>
+                <option value="neutral" ${item.sentiment_hint === "neutral" ? "selected" : ""}>${escapeHtml(tText("classify.overall_prefix", { val: getSentimentLabel("neutral") }))}</option>
               </select>
               <label class="check-pill">
                 <input type="checkbox" data-unresolved-for="${item.id}" ${isUnresolved ? "checked" : ""}>
-                Chưa chốt (Cần trọng tài)
+                ${escapeHtml(tText("classify.badge_unresolved"))}
               </label>
-              <input class="review-note-input" type="text" data-reason-for="${item.id}" value="${escapeHtml(item.override_reason || "")}" placeholder="Nhập lý do sửa nhãn (nếu có)...">
-              <button class="btn btn-ok btn-sm" data-save-themes="${item.id}">Lưu chỉnh sửa nhãn</button>
+              <input class="review-note-input" type="text" data-reason-for="${item.id}" value="${escapeHtml(item.override_reason || "")}" placeholder="${escapeHtml(tText("classify.reason_placeholder"))}">
+              <button class="btn btn-ok btn-sm" data-save-themes="${item.id}">${escapeHtml(tText("classify.save_override_btn"))}</button>
             </div>
           </div>
         </article>
@@ -218,7 +241,7 @@ async function refreshClassify() {
               adjudication_status: unresolved ? "unresolved" : "resolved",
             }),
           });
-          showToast(`Đã cập nhật nhãn & cảm xúc khía cạnh cho bản ghi #${id}.`);
+          showToast(tText("classify.toast_saved", { id }));
           await refreshClassify();
         } catch (err) {
           showToast(err.message, true);

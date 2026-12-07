@@ -1,6 +1,7 @@
 """Định nghĩa 3 schema CSV đầu vào (DAT 01-04, RFP mục 2).
 
-Ghi chú: với survey_response, nội dung bình luận nằm ở cột `text` chung.
+Ghi chú: với survey_response, 
+    nội dung bình luận nằm ở cột `text` chung.
 """
 
 COMMON_COLUMNS = [

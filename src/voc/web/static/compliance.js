@@ -1,15 +1,157 @@
+const ROUTE_META = {
+  "/employee/intake": { code: "01_INTAKE", order: 1, title: "Tiếp nhận & Vòng đời dữ liệu" },
+  "/employee/classification": { code: "02_CLASSIFY", order: 2, title: "Phân loại chủ đề & Cảm xúc" },
+  "/employee/measurement": { code: "03_MEASURE", order: 3, title: "Đo lường, Xu hướng & SEC 04" },
+  "/employee/reports": { code: "04_REPORTS", order: 4, title: "Báo cáo 3 khối & Kiểm duyệt" },
+  "/employee/review": { code: "05_REVIEW", order: 5, title: "Hàng đợi & Sổ hành động" },
+  "/employee/lexicon": { code: "06_LEXICON", order: 6, title: "Từ điển, Cờ ưu tiên & AI" },
+  "/employee/compliance": { code: "07_RFP_MAP", order: 7, title: "Đối chiếu RFP & Quản trị" },
+  "/customer": { code: "CUSTOMER_PORTAL", order: 99, title: "Cổng phản hồi Khách hàng" },
+};
+
+function getRouteMeta(route, item) {
+  const base = ROUTE_META[route];
+  if (base) return base;
+  return {
+    code: (item && item.workspace_code) || route || "OTHER",
+    order: (item && item.workspace_order) || 90,
+    title: (item && item.workspace_title) || route || "Khác",
+  };
+}
+
 const complianceState = {
   status: "all",
   group: "all",
+  route: "all",
+  viewMode: "grouped",
   search: "",
   data: null,
 };
 
 function statusBadge(status) {
   if (status === "done") return '<span class="badge badge-status-approved">ĐÃ XONG</span>';
+  if (status === "checked") return '<span class="badge badge-status-checked">ĐÃ CHECK</span>';
   if (status === "partial") return '<span class="badge badge-quarantine">MỘT PHẦN</span>';
   if (status === "out_of_scope") return '<span class="badge">NGOÀI PHẠM VI</span>';
   return '<span class="badge badge-status-rejected">CHƯA LÀM</span>';
+}
+
+function renderStatusControl(item) {
+  const st = item.status || "pending";
+  const meta = item.signoff_meta;
+  const metaHtml =
+    meta && meta.updated_by
+      ? `<div class="subtitle mono" style="margin-top:4px; font-size:10px; color:var(--muted);">Bởi ${escapeHtml(meta.updated_by)}</div>`
+      : "";
+  return `
+    <select class="compliance-status-select status-${escapeHtml(st)}" data-signoff-req="${escapeHtml(item.req_id)}" aria-label="Trạng thái ${escapeHtml(item.req_id)}">
+      <option value="done" ${st === "done" ? "selected" : ""}>ĐÃ XONG</option>
+      <option value="checked" ${st === "checked" ? "selected" : ""}>ĐÃ CHECK</option>
+      <option value="partial" ${st === "partial" ? "selected" : ""}>MỘT PHẦN</option>
+      <option value="pending" ${st === "pending" ? "selected" : ""}>CHƯA LÀM</option>
+      <option value="out_of_scope" ${st === "out_of_scope" ? "selected" : ""}>NGOÀI PHẠM VI</option>
+    </select>
+    ${metaHtml}
+  `;
+}
+
+function setStatusFilter(status) {
+  complianceState.status = status;
+  document.querySelectorAll("[data-cstatus]").forEach((el) => {
+    el.classList.toggle("active", el.dataset.cstatus === status);
+  });
+  renderCompliance();
+}
+
+function setRouteFilter(route) {
+  complianceState.route = route;
+  const select = document.getElementById("c-route-filter");
+  if (select) select.value = route;
+  renderCompliance();
+}
+
+function renderPositionMap(payload) {
+  const grid = document.getElementById("compliance-position-grid");
+  if (!grid) return;
+  const routes = payload.by_route || [];
+  if (!routes.length) {
+    grid.innerHTML = "";
+    return;
+  }
+  grid.innerHTML = routes
+    .map((r) => {
+      const completed = (r.done || 0) + (r.checked || 0);
+      const pct = r.total ? Math.round((completed * 100) / r.total) : 0;
+      const activeClass = complianceState.route === r.route ? " active" : "";
+      const checkedNote = r.checked ? ` • ${r.checked} đã check` : "";
+      const pendingNote = r.pending ? ` • ${r.pending} chờ` : "";
+      const partialNote = r.partial ? ` • ${r.partial} một phần` : "";
+      return `
+        <div class="position-card${activeClass}" data-pos-route="${escapeHtml(r.route)}" role="button" tabindex="0">
+          <div class="position-card-head">
+            <span class="badge badge-theme mono">${escapeHtml(r.code)}</span>
+            <span class="mono position-card-count">${completed}/${r.total}</span>
+          </div>
+          <div class="position-card-title">${escapeHtml(r.title)}</div>
+          <div class="position-progress">
+            <div class="position-progress-bar" style="width:${pct}%;"></div>
+          </div>
+          <div class="position-card-foot">
+            <span class="subtitle">${pct}% xong${checkedNote}${partialNote}${pendingNote}</span>
+            <a class="position-open-link" href="${escapeHtml(r.route)}" onclick="event.stopPropagation();">Mở →</a>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  grid.querySelectorAll("[data-pos-route]").forEach((card) => {
+    const toggle = () => {
+      const target = card.dataset.posRoute;
+      setRouteFilter(complianceState.route === target ? "all" : target);
+    };
+    card.addEventListener("click", toggle);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
+  });
+}
+
+function renderItemRow(item, rfpAvailable) {
+  const route = item.workspace_route || "/employee/intake";
+  const meta = getRouteMeta(route, item);
+  const sectionText = item.workspace_section || meta.title || "—";
+  const filesHtml = (item.evidence_files || []).length
+    ? `<div class="mono" style="font-size:11px; color:var(--cyan); margin-bottom:4px;">${item.evidence_files.map((f) => `<div>${escapeHtml(f)}</div>`).join("")}</div>`
+    : "";
+  const rfpLink = rfpAvailable
+    ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(item.rfp_anchor)}" target="_blank" rel="noopener">Xem RFP</a>`
+    : "";
+  return `
+    <tr>
+      <td class="mono" style="min-width: 96px; white-space: nowrap;"><strong>${escapeHtml(item.req_id)}</strong><br><span class="subtitle">${escapeHtml(item.owner_role)}</span></td>
+      <td>
+        <a href="${escapeHtml(route)}" class="badge badge-theme mono" style="text-decoration:none;">${escapeHtml(meta.code)}</a>
+        <div class="subtitle mono" style="margin-top:4px; font-size:10px;">${escapeHtml(route)}</div>
+      </td>
+      <td>
+        <div class="position-section-hint" style="margin-top:0;"><strong>${escapeHtml(sectionText)}</strong></div>
+        <div class="subtitle" style="margin-top:2px; font-size:11px;">${escapeHtml(meta.title)}</div>
+      </td>
+      <td>${escapeHtml(item.summary)}</td>
+      <td>${renderStatusControl(item)}</td>
+      <td>${filesHtml}<span style="font-size:12px;">${escapeHtml(item.note)}</span></td>
+      <td>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <a class="btn btn-ok btn-sm" href="${escapeHtml(route)}">Mở ${escapeHtml(meta.code)}</a>
+          ${rfpLink}
+        </div>
+      </td>
+    </tr>
+  `;
 }
 
 function renderCompliance() {
@@ -23,16 +165,20 @@ function renderCompliance() {
   document.getElementById("c-pending").textContent = s.pending;
 
   const rfpBtn = document.getElementById("btn-open-rfp");
-  if (!s.rfp_available) {
-    rfpBtn.classList.add("hidden");
+  if (rfpBtn) {
+    rfpBtn.classList.toggle("hidden", !s.rfp_available);
   }
+
+  renderPositionMap(payload);
 
   const q = complianceState.search.trim().toLowerCase();
   const filtered = (payload.items || []).filter((item) => {
     if (complianceState.status !== "all" && item.status !== complianceState.status) return false;
     if (complianceState.group !== "all" && item.group !== complianceState.group) return false;
+    if (complianceState.route !== "all" && item.workspace_route !== complianceState.route) return false;
     if (q) {
-      const hay = `${item.req_id} ${item.summary} ${item.note} ${(item.evidence_files || []).join(" ")}`.toLowerCase();
+      const meta = getRouteMeta(item.workspace_route || "/employee/intake", item);
+      const hay = `${item.req_id} ${meta.code} ${meta.title} ${item.workspace_section || ""} ${item.workspace_route || ""} ${item.summary} ${item.note} ${(item.evidence_files || []).join(" ")}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -40,39 +186,101 @@ function renderCompliance() {
 
   const tbody = document.getElementById("compliance-table-body");
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Không có yêu cầu nào khớp bộ lọc.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Không có yêu cầu nào khớp bộ lọc.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered
-    .map((item) => {
-      const filesHtml = (item.evidence_files || []).length
-        ? `<div class="mono" style="font-size:11px; color:var(--cyan); margin-bottom:4px;">${item.evidence_files.map(escapeHtml).join(", ")}</div>`
-        : "";
-      const rfpLink = s.rfp_available
-        ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(item.rfp_anchor)}" target="_blank" rel="noopener">Xem RFP</a>`
-        : "";
-      return `
-        <tr>
-          <td class="mono"><strong>${escapeHtml(item.req_id)}</strong><br><span class="subtitle">${escapeHtml(item.owner_role)}</span></td>
-          <td>${escapeHtml(item.summary)}</td>
-          <td>${statusBadge(item.status)}</td>
-          <td>${filesHtml}<span style="font-size:12px;">${escapeHtml(item.note)}</span></td>
-          <td>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <a class="btn btn-ok btn-sm" href="${escapeHtml(item.workspace_route)}">Mở màn hình</a>
-              ${rfpLink}
-            </div>
-          </td>
-        </tr>
-      `;
-    })
+  if (complianceState.viewMode === "grouped") {
+    const groups = new Map();
+    for (const item of filtered) {
+      const route = item.workspace_route || "/employee/intake";
+      if (!groups.has(route)) {
+        groups.set(route, { route, meta: getRouteMeta(route, item), items: [] });
+      }
+      groups.get(route).items.push(item);
+    }
+    const sortedGroups = Array.from(groups.values()).sort(
+      (a, b) => a.meta.order - b.meta.order || a.meta.code.localeCompare(b.meta.code)
+    );
+    tbody.innerHTML = sortedGroups
+      .map((g) => {
+        const doneCount = g.items.filter((i) => i.status === "done" || i.status === "checked").length;
+        const headerRow = `
+          <tr class="position-group-row">
+            <td colspan="7">
+              <div class="position-group-bar">
+                <div>
+                  <span class="badge badge-theme mono">${escapeHtml(g.meta.code)}</span>
+                  <strong style="margin-left:8px;">${escapeHtml(g.meta.title)}</strong>
+                  <span class="subtitle mono" style="margin-left:8px;">(${doneCount}/${g.items.length} đã xong)</span>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="${escapeHtml(g.route)}">Đi tới ${escapeHtml(g.meta.code)} →</a>
+              </div>
+            </td>
+          </tr>
+        `;
+        return headerRow + g.items.map((item) => renderItemRow(item, s.rfp_available)).join("");
+      })
+      .join("");
+    bindSignoffSelects();
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((item) => renderItemRow(item, s.rfp_available)).join("");
+  bindSignoffSelects();
+}
+
+function bindSignoffSelects() {
+  document.querySelectorAll("[data-signoff-req]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      const reqId = sel.dataset.signoffReq;
+      const nextStatus = sel.value;
+      const labelMap = {
+        done: "ĐÃ XONG",
+        checked: "ĐÃ CHECK",
+        partial: "MỘT PHẦN",
+        pending: "CHƯA LÀM",
+        out_of_scope: "NGOÀI PHẠM VI",
+      };
+      sel.disabled = true;
+      try {
+        complianceState.data = await api("/api/compliance/status", {
+          method: "POST",
+          body: JSON.stringify({ req_id: reqId, status: nextStatus }),
+        });
+        renderCompliance();
+        showToast(`Đã cập nhật ${reqId} → ${labelMap[nextStatus] || nextStatus}`);
+      } catch (err) {
+        showToast(err.message, true);
+        renderCompliance();
+      }
+    });
+  });
+}
+
+function populateRouteFilter(payload) {
+  const select = document.getElementById("c-route-filter");
+  if (!select) return;
+  const routes = (payload.by_route || []).length
+    ? payload.by_route
+    : Array.from(new Set((payload.items || []).map((i) => i.workspace_route).filter(Boolean)))
+        .map((r) => ({ route: r, ...getRouteMeta(r), total: (payload.items || []).filter((i) => i.workspace_route === r).length }))
+        .sort((a, b) => a.order - b.order);
+
+  select.innerHTML = ['<option value="all">Tất cả vị trí (01_–07_)</option>']
+    .concat(
+      routes.map(
+        (r) => `<option value="${escapeHtml(r.route)}">${escapeHtml(r.code)} — ${escapeHtml(r.title)} (${r.total})</option>`
+      )
+    )
     .join("");
+  select.value = complianceState.route;
 }
 
 async function loadCompliance() {
   try {
     complianceState.data = await api("/api/compliance");
+    populateRouteFilter(complianceState.data);
     renderCompliance();
   } catch (err) {
     showToast(err.message, true);
@@ -80,11 +288,17 @@ async function loadCompliance() {
 }
 
 document.querySelectorAll("[data-cstatus]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-cstatus]").forEach((el) => el.classList.remove("active"));
-    btn.classList.add("active");
-    complianceState.status = btn.dataset.cstatus;
-    renderCompliance();
+  btn.addEventListener("click", () => setStatusFilter(btn.dataset.cstatus));
+});
+
+document.querySelectorAll("[data-kpi-status]").forEach((card) => {
+  const apply = () => setStatusFilter(card.dataset.kpiStatus);
+  card.addEventListener("click", apply);
+  card.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      apply();
+    }
   });
 });
 
@@ -93,10 +307,23 @@ document.getElementById("c-group-filter").addEventListener("change", (e) => {
   renderCompliance();
 });
 
+document.getElementById("c-route-filter").addEventListener("change", (e) => {
+  setRouteFilter(e.target.value);
+});
+
+document.getElementById("btn-reset-route-filter").addEventListener("click", () => {
+  setRouteFilter("all");
+});
+
+document.getElementById("c-view-mode").addEventListener("change", (e) => {
+  complianceState.viewMode = e.target.value;
+  renderCompliance();
+});
+
 document.getElementById("c-search").addEventListener("input", (e) => {
   complianceState.search = e.target.value;
   renderCompliance();
 });
 
-mountTopbar("compliance", renderCompliance);
+mountTopbar("compliance", loadCompliance);
 loadCompliance();

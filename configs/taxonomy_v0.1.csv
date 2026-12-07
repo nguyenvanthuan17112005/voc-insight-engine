@@ -1,7 +1,7 @@
-theme_id,theme_name,mandatory,description,exclusions,example
-T01,response_time,yes,"Khen/phàn nàn tốc độ trả lời của bộ phận","Chất lượng sản phẩm","Gửi yêu cầu 3 ngày chưa ai trả lời"
-T02,quotation_clarity,yes,"Báo giá dễ hiểu, đủ hạng mục hay thiếu","Giá cao hay thấp","Báo giá thiếu phần vận chuyển"
-T03,delivery_communication,yes,"Cập nhật lịch giao, thông báo trễ hạn","Hư hỏng khi vận chuyển","Không ai báo hàng trễ"
-T04,product_documentation,no,"Hướng dẫn, catalogue, chứng nhận","",""
-T05,service_coordination,no,"Lịch kỹ thuật viên, hẹn lịch","",""
-T06,reported_product_concern,no,"Khách nêu sự cố thiết bị (chỉ ghi nhận, không chẩn đoán)","Kết luận nguyên nhân","Motor nóng bất thường"
+theme_id,theme_name,mandatory,mode,version,description,inclusions,exclusions,example
+T01,response_time,yes,auto,v0.1,Khen/phàn nàn tốc độ trả lời của bộ phận bán hàng và dịch vụ,"Thời gian phản hồi email/yêu cầu, chờ đợi lâu, phản hồi nhanh chóng","Chất lượng thiết bị, giá cả sản phẩm",Gửi yêu cầu 3 ngày chưa ai trả lời
+T02,quotation_clarity,yes,auto,v0.1,"Báo giá dễ hiểu, đủ hạng mục hay thiếu thông tin","Thiếu chi tiết hạng mục, thiếu phí vận chuyển, điều khoản báo giá không rõ","Thương lượng chiết khấu, giá cao hay thấp",Báo giá thiếu phần vận chuyển và VAT
+T03,delivery_communication,yes,auto,v0.1,"Cập nhật lịch giao hàng, thông báo trễ hạn","Không báo trước khi trễ lịch, thiếu mã vận đơn, cập nhật tiến độ giao hàng",Hư hỏng vật lý trong quá trình vận chuyển,Không ai báo hàng trễ so với lịch hẹn
+T04,product_documentation,no,auto,v0.1,"Tài liệu hướng dẫn, catalogue, chứng nhận kỹ thuật (CO/CQ)","Thiếu bản vẽ, hướng dẫn lắp đặt, catalogue, chứng chỉ xuất xưởng",Nội dung báo giá thương mại,Thiếu tài liệu hướng dẫn lắp đặt và CO/CQ
+T05,service_coordination,no,auto,v0.1,"Điều phối lịch kỹ thuật viên, hẹn lịch bảo trì và hỗ trợ hiện trường","Đặt lịch kỹ sư, đổi lịch đột xuất, phối hợp giữa các bộ phận dịch vụ",Tốc độ trả lời tin nhắn ban đầu,Kỹ thuật viên đổi lịch bảo trì nhưng không báo trước
+T06,reported_product_concern,no,auto,v0.1,"Khách nêu sự cố thiết bị (chỉ ghi nhận phản ánh, không chẩn đoán)","Khách báo rung, nóng, rò rỉ, dừng máy, lỗi vận hành thiết bị","Kết luận nguyên nhân gốc rễ, xác định lỗi bảo hành",Motor nóng bất thường sau 2 giờ vận hành
