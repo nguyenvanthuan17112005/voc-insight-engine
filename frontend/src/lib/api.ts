@@ -1,22 +1,133 @@
 import type { RoleType, ViewType } from "@/types/voc";
 import { VI_VN } from "@/locales/vi-VN";
+import { CHANNEL_LABEL, label } from "@/lib/labels";
 
 export const THEME_LABELS: Record<string, string> = {
-  product_quality: "Chất lượng & Vận hành thiết bị",
-  technical_support: "Hỗ trợ kỹ thuật & Bảo hành",
-  delivery_leadtime: "Tiến độ giao hàng & Cung ứng",
-  customer_service: "Thái độ & Quy trình CSKH",
-  pricing_quotation: "Báo giá & Thanh toán",
-  safety_incident: "An toàn & Sự cố nghiêm trọng",
+  response_time: "Thời gian phản hồi",
+  quotation_clarity: "Độ rõ ràng báo giá",
+  delivery_communication: "Trao đổi giao hàng & tiến độ",
+  product_documentation: "Tài liệu kỹ thuật sản phẩm",
+  service_coordination: "Điều phối dịch vụ & kỹ thuật",
+  reported_product_concern: "Phản ánh về sản phẩm / thiết bị",
 };
+
+export function displayOrUnknown(val?: string | null): string {
+  const s = String(val || "").trim();
+  if (!s || s.toLowerCase() === "unknown") return "Chưa rõ";
+  return s;
+}
+
+export const CHANNEL_LABELS_VI: Record<string, string> = CHANNEL_LABEL;
+
+export function channelLabelVi(ch?: string | null): string {
+  const s = String(ch || "").trim();
+  if (!s || s.toLowerCase() === "unknown") return "Chưa rõ";
+  return label(CHANNEL_LABEL, s);
+}
+
+export const QUARANTINE_REASON_VI: Record<string, string> = {
+  oversized_text: "Văn bản vượt giới hạn ký tự",
+  empty_text_no_rating: "Thiếu nội dung và điểm đánh giá",
+  missing_required_field: "Thiếu trường dữ liệu bắt buộc",
+  invalid_schema: "Sai cấu trúc cột",
+  duplicate_record: "Bản ghi trùng lặp",
+};
+
+export function quarantineReasonVi(code?: string | null): string {
+  const s = String(code || "").trim();
+  if (!s) return "Không hợp lệ";
+  return QUARANTINE_REASON_VI[s] || s;
+}
+
+export const AUDIT_ACTION_VI: Record<string, string> = {
+  "auth.login": "Đăng nhập thành công",
+  "auth.demo_login": "Đăng nhập nhanh (tài khoản mẫu)",
+  "auth.login_failed": "Đăng nhập thất bại",
+  "auth.demo_login_failed": "Đăng nhập mẫu thất bại",
+  "auth.logout": "Đăng xuất",
+  "auth.revoke_user": "Thu hồi tài khoản",
+  "auth.reactivate_user": "Kích hoạt lại tài khoản",
+  "auth.create_user": "Tạo tài khoản",
+  "copilot.ask": "Hỏi trợ lý AI",
+  "copilot.query": "Truy vấn trợ lý AI",
+  "review.decision": "Kiểm duyệt nhãn",
+  "review.approve": "Phê duyệt nhãn",
+  "review.edit": "Điều chỉnh nhãn",
+  "review.reject": "Từ chối nhãn",
+  "report.generate": "Tạo báo cáo",
+  "report.status": "Cập nhật trạng thái báo cáo",
+  "report.transition": "Chuyển trạng thái báo cáo",
+  "report.export": "Xuất tệp báo cáo",
+  "intake.csv": "Nhập tệp CSV",
+  "intake.ingest": "Nhập dữ liệu",
+  "intake.single": "Nhập phản hồi lẻ",
+  "action.create": "Tạo đề xuất hành động",
+  "action.update": "Cập nhật hành động",
+};
+
+export function auditActionVi(raw?: string | null): string {
+  const s = String(raw || "").trim();
+  if (!s) return "—";
+  const parts = s.split(/\s+/);
+  const code = parts[0];
+  let actionLabel = AUDIT_ACTION_VI[code];
+  if (!actionLabel) {
+    if (code.startsWith("auth.")) actionLabel = "Thao tác tài khoản";
+    else if (code.startsWith("review.")) actionLabel = "Kiểm duyệt nhãn";
+    else if (code.startsWith("report.")) actionLabel = "Thao tác báo cáo";
+    else if (code.startsWith("copilot.")) actionLabel = "Hỏi trợ lý AI";
+    else if (code.startsWith("intake.")) actionLabel = "Nhập dữ liệu";
+    else if (code.startsWith("action.")) actionLabel = "Cập nhật hành động";
+    else actionLabel = s;
+  }
+  if (parts.length > 1) {
+    const rest = parts.slice(1).join(" ");
+    if (rest.includes("'approved'") || rest.includes("approved")) return `${actionLabel} (Đã duyệt)`;
+    if (rest.includes("'under_review'") || rest.includes("under_review")) return `${actionLabel} (Đang kiểm duyệt)`;
+    if (rest.includes("'rejected'") || rest.includes("rejected")) return `${actionLabel} (Đã từ chối)`;
+    return actionLabel;
+  }
+  return actionLabel;
+}
+
+export function formatDateTimeVn(raw?: string | null): string {
+  const s = String(raw || "").trim();
+  if (!s) return "—";
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  const parts = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(dt);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  return `${get("day")}/${get("month")}/${get("year")} · ${get("hour")}:${get("minute")}`;
+}
 
 export const VIEW_TITLES: Record<ViewType, string> = {
   ...VI_VN.nav,
 };
 
-export function formatKw(kw: string[] | string | undefined): string {
-  if (Array.isArray(kw)) return kw.join(", ");
-  return String(kw || "");
+export function formatKw(
+  kw: Array<string | { keyword?: string; rule_id?: string; group?: string }> | string | undefined
+): string {
+  if (Array.isArray(kw)) {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of kw) {
+      const val = typeof item === "string" ? item.trim() : String(item?.keyword || "").trim();
+      if (val && !seen.has(val)) {
+        seen.add(val);
+        out.push(val);
+      }
+    }
+    return out.join(", ");
+  }
+  return String(kw || "").trim();
 }
 
 export function sentVariant(s: string): "positive" | "negative" | "mixed" | "neutral" {
@@ -87,6 +198,32 @@ export async function loginWithCredentials(username: string, password: string): 
   return session;
 }
 
+export async function loginWithDemoAccount(username: string): Promise<VocSession> {
+  const res = await fetch("/api/auth/demo-login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: username.trim() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 404) {
+    throw new Error("Đăng nhập nhanh (Demo) không khả dụng trong môi trường hiện tại.");
+  }
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || "Không thể đăng nhập bằng tài khoản demo.");
+  }
+  if (typeof data.token !== "string" || !data.token || typeof data.role !== "string") {
+    throw new Error("Phản hồi xác thực từ máy chủ không hợp lệ.");
+  }
+  const session: VocSession = {
+    role: data.role as RoleType,
+    username: String(data.username || username.trim()),
+    token: data.token,
+  };
+  tokenCache[session.role] = session.token;
+  setSessionAuth(session);
+  return session;
+}
+
 export async function ensureAuthToken(role: RoleType): Promise<string | null> {
   const sess = getSessionAuth();
   if (sess?.token && sess.role === role) return sess.token;
@@ -102,7 +239,6 @@ export async function apiRequest<T = any>(
   const token = await ensureAuthToken(role);
   const headers: Record<string, string> = {
     ...(opts.headers as Record<string, string> | undefined),
-    "X-Voc-Role": role,
   };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
@@ -117,4 +253,29 @@ export async function apiRequest<T = any>(
     throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
   }
   return data as T;
+}
+
+export async function downloadAuthorizedFile(
+  url: string,
+  role: RoleType,
+  fallbackFilename: string
+): Promise<void> {
+  const token = await ensureAuthToken(role);
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(`Không thể tải xuống (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = fallbackFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
 }

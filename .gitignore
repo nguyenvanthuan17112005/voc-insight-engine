@@ -1,42 +1,36 @@
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .venv/
-.env
 .pytest_cache/
 .ruff_cache/
-*.egg-info/
-.DS_Store
-.idea/
-.vscode/
-# Dữ liệu nhạy cảm: holdout, dữ liệu thật, khóa API
-data/holdout/
-data/private/
-*.key
 
-Mermaid_SKILL
-
-# Jira draft/description notes
-jira_*
-
-
-__local
-target/
-rust_dashboard/target/
-frontend/node_modules/
-frontend/dist/
-node_modules/
-dist/
+# Secrets & local runtime state
+.env
+.env.*
+!.env.example
 *.db
+!data/seed/voc_demo.db
 *.sqlite
+*.sqlite3
+*.key
 *.pem
 *.p12
 *.pfx
-*.log
-.env.*
-!.env.example
+data/runtime/
+data/holdout/
+data/private/
 
-
-# Local rendered videos & build caches
-videos/
+# Node & Vite build artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
 *.tsbuildinfo
-frontend/public/brand/login-hero-art.png
+
+# Logs & media outputs
+*.log
+*.mp4
+*.webm
+videos/
+docs/reference/**/output/
+docs/reference/**/artifacts/

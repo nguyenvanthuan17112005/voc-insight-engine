@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import { WS_EASE } from "@/components/motion/WorkspaceMotion";
 import {
   AlertTriangle,
   BarChart3,
   Bot,
-  Building2,
   Database,
   Eye,
   HelpCircle,
@@ -20,10 +20,13 @@ import {
   Trash2,
   User,
 } from "lucide-react";
+import { HighlightSpan } from "@/components/HighlightSpan";
+import { VoiceWaveLoader } from "@/components/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EChartBox, type ChartSpec } from "@/components/EChartBox";
 import { apiRequest, sentVariant } from "@/lib/api";
+import { ANSWER_KIND_LABEL, CHANNEL_LABEL, humanizeBackendText, label } from "@/lib/labels";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { RoleType } from "@/types/voc";
@@ -80,22 +83,13 @@ interface IntelligenceSummary {
     mixed: number;
     top_theme: string;
   }>;
-  customer_360?: Array<{
-    customer_id: string;
-    items: number;
-    cases: number;
-    priority_flags: number;
-    negative_items: number;
-    channels: string[];
-    latest_time: string;
-  }>;
 }
 
 const PROMPT_GROUPS: Array<{ title: string; prompts: string[] }> = [
   {
     title: "Tổng quan & Chủ đề",
     prompts: [
-      "Tổng hợp nhanh tình hình VoC và các vấn đề nổi bật hiện nay",
+      "Tổng hợp nhanh tình hình phản hồi khách hàng và các vấn đề nổi bật hiện nay",
       "Vẽ biểu đồ phân bố chủ đề phản hồi khách hàng",
     ],
   },
@@ -109,7 +103,7 @@ const PROMPT_GROUPS: Array<{ title: string; prompts: string[] }> = [
   {
     title: "Khách hàng & Hành động",
     prompts: [
-      "Lịch sử tương tác của khách hàng có mức độ rủi ro cao nhất",
+      "Liệt kê các phản ánh gắn cờ ưu tiên và chủ đề nổi bật",
       "Đề xuất các hành động cải thiện nội bộ ưu tiên",
     ],
   },
@@ -124,7 +118,7 @@ const saasBtn =
   "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
 
 const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal";
+  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
 function renderFormattedAnswer(text: string) {
   const parts = String(text || "").split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -158,17 +152,7 @@ function severityLabelVi(sev: string): string {
 }
 
 function intentLabelVi(intent: string): string {
-  const map: Record<string, string> = {
-    summary: "Tổng hợp điều hành",
-    chart_themes: "Biểu đồ phân bố chủ đề",
-    product_intelligence: "Phân tích sản phẩm",
-    customer_360: "Hồ sơ khách hàng 360°",
-    priority_alerts: "Cảnh báo ưu tiên",
-    action_recommendations: "Đề xuất hành động nội bộ",
-    clarification: "Cần làm rõ yêu cầu",
-    out_of_scope: "Ngoài phạm vi cho phép",
-  };
-  return map[intent] || intent;
+  return label(ANSWER_KIND_LABEL, intent);
 }
 
 export function CopilotView({
@@ -182,7 +166,7 @@ export function CopilotView({
   onInspectRecord: (recordId: string) => void | Promise<void>;
   onToast?: (msg: string) => void;
 }) {
-  const [subTab, setSubTab] = useState<"copilot" | "product" | "customer">("copilot");
+  const [subTab, setSubTab] = useState<"copilot" | "product">("copilot");
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -191,6 +175,7 @@ export function CopilotView({
   const [intel, setIntel] = useState<IntelligenceSummary | null>(intelData || null);
   const [loadingIntel, setLoadingIntel] = useState(false);
   const [intelError, setIntelError] = useState("");
+  const reducedMotion = Boolean(useReducedMotion());
   const [showTableMap, setShowTableMap] = useState<Record<string, boolean>>({});
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -261,7 +246,6 @@ export function CopilotView({
   };
 
   const products = intel?.product_intelligence || [];
-  const customers = intel?.customer_360 || [];
   const alerts = intel?.smart_alerts || [];
 
   const productChartSpec: ChartSpec | null =
@@ -274,20 +258,6 @@ export function CopilotView({
             { name: "Tiêu cực", data: products.slice(0, 8).map((p) => p.negative), color: "#EF4444" },
             { name: "Tích cực", data: products.slice(0, 8).map((p) => p.positive), color: "#10B981" },
             { name: "Ưu tiên", data: products.slice(0, 8).map((p) => p.priority_flags), color: "#F59E0B" },
-          ],
-        }
-      : null;
-
-  const customerChartSpec: ChartSpec | null =
-    customers.length > 0
-      ? {
-          type: "bar",
-          title: "Hồ sơ rủi ro khách hàng B2B",
-          labels: customers.slice(0, 8).map((c) => c.customer_id),
-          series: [
-            { name: "Tổng phản hồi", data: customers.slice(0, 8).map((c) => c.items), color: "#0EA5E9" },
-            { name: "Tiêu cực", data: customers.slice(0, 8).map((c) => c.negative_items), color: "#EF4444" },
-            { name: "Cảnh báo ưu tiên", data: customers.slice(0, 8).map((c) => c.priority_flags), color: "#F59E0B" },
           ],
         }
       : null;
@@ -307,7 +277,7 @@ export function CopilotView({
               Trợ lý phân tích dữ liệu &amp; Hỗ trợ ra quyết định
             </h2>
             <Badge variant="positive" className={`${pillBadge} gap-1`}>
-              <ShieldCheck className="h-3 w-3" /> Số liệu xác thực PostgreSQL
+              <ShieldCheck className="h-3.5 w-3.5" /> Số liệu tính trực tiếp từ cơ sở dữ liệu
             </Badge>
           </div>
           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
@@ -338,17 +308,6 @@ export function CopilotView({
           >
             <Package className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabProducts}
           </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("customer")}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              subTab === "customer"
-                ? "bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
-                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-            }`}
-          >
-            <Building2 className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabCustomers}
-          </button>
         </div>
       </div>
 
@@ -363,7 +322,7 @@ export function CopilotView({
                 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200"
               >
                 <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                Đặt câu hỏi phân tích dữ liệu VoC
+                Đặt câu hỏi về phản hồi khách hàng
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -380,7 +339,7 @@ export function CopilotView({
                   disabled={asking || !question.trim()}
                   className={`${saasBtn} border-emerald-600 bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
                 >
-                  {asking ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                  {asking ? <VoiceWaveLoader size="sm" label="Đang tra cứu dữ liệu" /> : <Send className="h-3.5 w-3.5" />}
                   {asking ? VI_WORKSPACE.copilot.askingBtn : VI_WORKSPACE.copilot.askBtn}
                 </Button>
               </div>
@@ -394,7 +353,7 @@ export function CopilotView({
                       type="button"
                       disabled={asking}
                       onClick={() => askCopilot(p)}
-                      className="cursor-pointer rounded-full border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-emerald-500/40 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                      className="cursor-pointer rounded-full border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-500/40 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
                     >
                       {p}
                     </button>
@@ -415,6 +374,29 @@ export function CopilotView({
               </div>
             )}
 
+            {/* Loading Skeleton ("đang lắng nghe") while waiting for Copilot */}
+            {asking && (
+              <section
+                role="status"
+                aria-busy="true"
+                aria-live="polite"
+                className={`${cardShell} space-y-4 p-5`}
+              >
+                <div className="flex flex-col items-center justify-center py-2">
+                  <VoiceWaveLoader size="md" label="Đang tra cứu dữ liệu và trích nguồn…" />
+                </div>
+                <div className="space-y-2">
+                  <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200/70 dark:bg-zinc-800" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200/70 dark:bg-zinc-800" />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/70" />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Empty State with Grouped Business Prompts */}
             {turns.length === 0 && !asking && (
               <section className={`${cardShell} space-y-5 p-6`}>
@@ -427,7 +409,7 @@ export function CopilotView({
                       Chọn câu hỏi nghiệp vụ để bắt đầu phân tích
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
-                      Trợ lý truy vấn trực tiếp dữ liệu thật trên PostgreSQL, trả về số liệu xác thực, biểu đồ và trích dẫn văn bản gốc. Nếu dữ liệu không đủ hoặc ngoài phạm vi, hệ thống sẽ thông báo rõ ràng.
+                      Trợ lý truy vấn trực tiếp dữ liệu từ cơ sở dữ liệu, trả về số liệu đã kiểm chứng, biểu đồ và trích dẫn văn bản gốc. Nếu dữ liệu không đủ hoặc ngoài phạm vi, hệ thống sẽ thông báo rõ ràng.
                     </p>
                   </div>
                 </div>
@@ -438,7 +420,7 @@ export function CopilotView({
                       key={grp.title}
                       className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/50"
                     >
-                      <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         {grp.title}
                       </div>
                       <div className="space-y-1.5">
@@ -499,50 +481,60 @@ export function CopilotView({
                   {r && (
                     <div className="space-y-4 p-5">
                       {/* 1. AI Synthesis Block */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <motion.div
+                        initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                        animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                        transition={{ duration: 0.2, delay: 0, ease: WS_EASE }}
+                        className="space-y-1.5"
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                           <Bot className="h-3.5 w-3.5" />
                           Nhận định tổng hợp từ trợ lý
                         </div>
                         <div className="whitespace-pre-wrap text-[14px] leading-relaxed text-slate-800 dark:text-zinc-200">
-                          {renderFormattedAnswer(r.answer)}
+                          {renderFormattedAnswer(humanizeBackendText(r.answer))}
                         </div>
-                      </div>
+                      </motion.div>
 
                       {/* 2. Grounded Real Metrics Strip */}
                       {gm && typeof gm.item_count === "number" && (
-                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-950/20">
-                          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                        <motion.div
+                          initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                          animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2, delay: 0.08, ease: WS_EASE }}
+                          className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-950/20"
+                        >
+                          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                             <Database className="h-3.5 w-3.5" />
                             Dữ liệu thực tế từ hệ thống
                           </div>
                           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                             <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
-                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Phản hồi hợp lệ</div>
+                              <div className="text-xs text-slate-500 dark:text-zinc-400">Phản hồi hợp lệ</div>
                               <div className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-zinc-50">
                                 {formatNumberVi(gm.item_count)}
                               </div>
                             </div>
                             <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
-                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Vụ việc</div>
+                              <div className="text-xs text-slate-500 dark:text-zinc-400">Vụ việc</div>
                               <div className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-zinc-50">
                                 {formatNumberVi(Number(gm.known_case_count || 0))}
                               </div>
                             </div>
                             <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
-                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Khách hàng</div>
+                              <div className="text-xs text-slate-500 dark:text-zinc-400">Khách hàng</div>
                               <div className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-zinc-50">
                                 {formatNumberVi(Number(gm.known_customer_count || 0))}
                               </div>
                             </div>
                             <div className="rounded-lg bg-white/90 px-3 py-2 dark:bg-zinc-900/80">
-                              <div className="text-[11px] text-slate-500 dark:text-zinc-400">Cảnh báo ưu tiên</div>
+                              <div className="text-xs text-slate-500 dark:text-zinc-400">Cảnh báo ưu tiên</div>
                               <div className="font-display text-base font-bold tabular-nums text-rose-700 dark:text-rose-400">
-                                {formatNumberVi(Number(gm.priority_flagged_items || 0))}
+                                {formatNumberVi(Number(gm.priority_flagged_items ?? gm.priority_items ?? 0))}
                               </div>
                             </div>
                           </div>
-                        </div>
+                        </motion.div>
                       )}
 
                       {/* 3. Clarification or Insufficient Data Notice */}
@@ -557,7 +549,7 @@ export function CopilotView({
                                 key={sug}
                                 type="button"
                                 onClick={() => askCopilot(sug)}
-                                className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-zinc-200"
+                                className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-zinc-200"
                               >
                                 {sug}
                               </button>
@@ -575,7 +567,12 @@ export function CopilotView({
 
                       {/* 4. Chart & Statistical Table */}
                       {r.chart_spec && (
-                        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
+                        <motion.div
+                          initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                          animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2, delay: 0.16, ease: WS_EASE }}
+                          className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 dark:border-zinc-800 dark:bg-zinc-900/40"
+                        >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
                               {r.chart_spec.title || "Biểu đồ thống kê"}
@@ -597,7 +594,7 @@ export function CopilotView({
                             <div className="overflow-x-auto rounded-lg border border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-[#0E1117]">
                               <table className="w-full border-collapse text-xs">
                                 <thead>
-                                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
                                     <th className="px-3 py-2">Danh mục</th>
                                     {chartSeries.map((s) => (
                                       <th key={s.name} className="px-3 py-2 text-right">
@@ -621,12 +618,17 @@ export function CopilotView({
                               </table>
                             </div>
                           )}
-                        </div>
+                        </motion.div>
                       )}
 
                       {/* 5. Source Citations */}
                       {citations.length > 0 && (
-                        <div className="space-y-2">
+                        <motion.div
+                          initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                          animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2, delay: 0.24, ease: WS_EASE }}
+                          className="space-y-2"
+                        >
                           <div className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
                             Bằng chứng nguồn trích dẫn ({citations.length})
                           </div>
@@ -645,13 +647,18 @@ export function CopilotView({
                                       {sentimentLabelVi(c.sentiment)}
                                     </Badge>
                                   </div>
-                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-300">
                                     {c.theme_label && <span>{c.theme_label} ·</span>}
-                                    {c.channel && <span>{c.channel}</span>}
+                                    {c.channel && <span>{label(CHANNEL_LABEL, c.channel)}</span>}
                                     {c.product_id && <span>· {c.product_id}</span>}
                                   </div>
-                                  <p className="line-clamp-2 text-[11.5px] leading-relaxed text-slate-600 dark:text-zinc-300">
-                                    &ldquo;{c.evidence_span || c.excerpt}&rdquo;
+                                  <p className="line-clamp-2 text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
+                                    &ldquo;
+                                    <HighlightSpan
+                                      text={humanizeBackendText(c.evidence_span || c.excerpt)}
+                                      span={humanizeBackendText(c.evidence_span)}
+                                    />
+                                    &rdquo;
                                   </p>
                                 </div>
                                 <Button
@@ -664,7 +671,7 @@ export function CopilotView({
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </motion.div>
                       )}
                     </div>
                   )}
@@ -722,7 +729,7 @@ export function CopilotView({
                           {idx + 1}. {t.question}
                         </div>
                         {t.reply && (
-                          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                          <div className="mt-0.5 text-xs text-slate-600 dark:text-zinc-300">
                             {intentLabelVi(t.reply.intent)} · {t.reply.citations?.length || 0} trích dẫn
                           </div>
                         )}
@@ -740,8 +747,8 @@ export function CopilotView({
                   <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
                     <AlertTriangle className="h-4 w-4 text-amber-500" /> Cảnh báo thông minh
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                    Từ {formatNumberVi(products.length)} sản phẩm · {formatNumberVi(customers.length)} khách hàng
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-300">
+                    Tính trên {formatNumberVi(products.length)} sản phẩm bạn có quyền xem
                   </p>
                 </div>
                 <Button
@@ -787,8 +794,12 @@ export function CopilotView({
                           {severityLabelVi(a.severity)}
                         </Badge>
                       </div>
-                      <div className="mt-1 font-medium text-slate-900 dark:text-zinc-100">{a.title}</div>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-zinc-400">{a.detail}</p>
+                      <div className="mt-1 font-medium text-slate-900 dark:text-zinc-100">
+                        {humanizeBackendText(a.title)}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+                        {humanizeBackendText(a.detail)}
+                      </p>
                     </div>
                   ))
                 )}
@@ -818,7 +829,7 @@ export function CopilotView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                     <th className="px-4 py-3">Mã sản phẩm</th>
                     <th className="px-4 py-3 text-right">Tổng phản hồi</th>
                     <th className="px-4 py-3 text-right">Vụ việc</th>
@@ -846,66 +857,6 @@ export function CopilotView({
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{p.top_theme}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {subTab === "customer" && (
-        <div className="space-y-5">
-          {customerChartSpec && (
-            <div className={`${cardShell} p-4`}>
-              <EChartBox spec={customerChartSpec} height={260} />
-            </div>
-          )}
-          <section className={cardShell}>
-            <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
-              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
-                <Building2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                Hồ sơ khách hàng 360° (Sức khỏe tài khoản B2B)
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                Hồ sơ tổng hợp theo từng khách hàng doanh nghiệp: kênh tiếp nhận, vụ việc và cảnh báo ưu tiên.
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-                    <th className="px-4 py-3">Mã khách hàng</th>
-                    <th className="px-4 py-3 text-right">Phản hồi</th>
-                    <th className="px-4 py-3 text-right">Vụ việc</th>
-                    <th className="px-4 py-3 text-right">Tiêu cực</th>
-                    <th className="px-4 py-3 text-right">Cảnh báo</th>
-                    <th className="px-4 py-3">Kênh tiếp nhận</th>
-                    <th className="px-4 py-3">Cập nhật gần nhất</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
-                  {customers.map((c) => (
-                    <tr key={c.customer_id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
-                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{c.customer_id}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(c.items)}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(c.cases)}</td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums text-rose-600 dark:text-rose-400">
-                        {formatNumberVi(c.negative_items)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Badge
-                          variant={c.priority_flags >= 3 ? "negative" : c.priority_flags > 0 ? "mixed" : "positive"}
-                          className={pillBadge}
-                        >
-                          {c.priority_flags}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">
-                        {(c.channels || []).join(", ")}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-slate-500 dark:text-zinc-400">{c.latest_time}</td>
                     </tr>
                   ))}
                 </tbody>

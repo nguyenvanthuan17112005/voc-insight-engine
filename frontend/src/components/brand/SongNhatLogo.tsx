@@ -127,13 +127,13 @@ export function SongNhatLogo({
             Song Nhật
           </span>
           {showBadge && (
-            <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-300">
+            <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-300">
               VoC
             </span>
           )}
         </div>
         {subtitle && (
-          <div className={`truncate text-[11px] font-medium ${subColor}`}>
+          <div className={`truncate text-xs font-medium ${subColor}`}>
             {subtitle}
           </div>
         )}

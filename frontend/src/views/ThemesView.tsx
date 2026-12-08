@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { WS_EASE } from "@/components/motion/WorkspaceMotion";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ export function ThemesView({
   const [sandboxProvider, setSandboxProvider] = useState("hybrid_vietnamese");
   const [sandboxRes, setSandboxRes] = useState<any>(null);
   const [running, setRunning] = useState(false);
+  const reducedMotion = Boolean(useReducedMotion());
 
   const runSandbox = async () => {
     setRunning(true);
@@ -59,8 +62,8 @@ export function ThemesView({
             <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
               {VI_WORKSPACE.themes.breakdownTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Phân bổ khía cạnh và cảm xúc trên từng chủ đề nghiệp vụ
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-300">
+              Phân bổ khía cạnh và cảm xúc trên từng chủ đề nghiệp vụ (một phản hồi có thể gắn nhiều chủ đề).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-zinc-300">
@@ -81,7 +84,7 @@ export function ThemesView({
 
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-[#1E222B] dark:text-zinc-400">
+            <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-[#1E222B] dark:text-zinc-400">
               <tr>
                 <th className="px-4 py-3">{VI_WORKSPACE.themes.colTheme}</th>
                 <th className="px-4 py-3">{VI_WORKSPACE.themes.colItems}</th>
@@ -91,7 +94,7 @@ export function ThemesView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
-              {overview.theme_metrics.map((t) => {
+              {overview.theme_metrics.map((t, idx) => {
                 const pos = t.sentiment_breakdown.positive || 0;
                 const neu = t.sentiment_breakdown.neutral || 0;
                 const mix = t.sentiment_breakdown.mixed || 0;
@@ -110,17 +113,22 @@ export function ThemesView({
                       {formatNumberVi(t.case_count)}
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                      <motion.div
+                        initial={reducedMotion ? undefined : { scaleX: 0 }}
+                        animate={reducedMotion ? undefined : { scaleX: 1 }}
+                        transition={{ duration: 0.4, delay: idx * 0.04, ease: WS_EASE }}
+                        className="flex h-2.5 w-full origin-left overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
+                      >
                         <div className="bg-emerald-500" style={{ width: `${(pos / sum) * 100}%` }} title={`Tích cực: ${pos}`} />
                         <div className="bg-slate-400" style={{ width: `${(neu / sum) * 100}%` }} title={`Trung tính: ${neu}`} />
                         <div className="bg-amber-500" style={{ width: `${(mix / sum) * 100}%` }} title={`Hỗn hợp: ${mix}`} />
                         <div className="bg-rose-500" style={{ width: `${(neg / sum) * 100}%` }} title={`Tiêu cực: ${neg}`} />
-                      </div>
-                      <div className="mt-1.5 flex gap-3 text-[11px] tabular-nums text-slate-500 dark:text-zinc-400">
-                        <span>+{pos}</span>
-                        <span>={neu}</span>
-                        <span>~{mix}</span>
-                        <span className="text-rose-600 dark:text-rose-400">-{neg}</span>
+                      </motion.div>
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
+                        <span className="text-emerald-700 dark:text-emerald-400">{pos} tích cực</span>
+                        <span>· {neu} trung tính</span>
+                        <span>· {mix} hỗn hợp</span>
+                        <span className="text-rose-600 dark:text-rose-400">· {neg} tiêu cực</span>
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-right">
@@ -200,7 +208,7 @@ export function ThemesView({
                 {(sandboxRes.aspects || []).map((a: any, i: number) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-slate-800 dark:text-zinc-200">{a.theme_label}</span>
-                    <Badge variant={sentVariant(a.sentiment)} className="rounded-full px-2 py-0.5 text-[11px]">
+                    <Badge variant={sentVariant(a.sentiment)} className="rounded-full px-2 py-0.5 text-xs">
                       {sentimentLabelVi(a.sentiment)}
                     </Badge>
                     <span className="text-slate-500 dark:text-zinc-400">

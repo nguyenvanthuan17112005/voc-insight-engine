@@ -1,14 +1,12 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import {
   AlertTriangle,
-  BarChart3,
   CheckCircle2,
   ClipboardList,
   Download,
   Eye,
   FileCheck2,
-  FileText,
   Layers,
   Loader2,
   MessageSquareText,
@@ -18,11 +16,13 @@ import {
   ShieldAlert,
   TrendingUp,
 } from "lucide-react";
+import { EmptyWaveState, VoiceWaveLoader } from "@/components/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EChartBox, type ChartSpec } from "@/components/EChartBox";
-import { apiRequest, sentVariant, THEME_LABELS } from "@/lib/api";
-import { formatNumberVi, sentimentLabelVi, stageLabelVi } from "@/locales/vi-VN";
+import { apiRequest, downloadAuthorizedFile, formatDateTimeVn, sentVariant, THEME_LABELS } from "@/lib/api";
+import { STATUS_LABEL, humanizeBackendText, label } from "@/lib/labels";
+import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { RoleType } from "@/types/voc";
 
@@ -44,20 +44,19 @@ const saasBtn =
   "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
 
 const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal";
+  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
-function formatDateTimeVi(raw: string): string {
-  const s = String(raw || "");
-  const d = s.slice(0, 10).split("-");
-  if (d.length === 3) {
-    const t = s.slice(11, 16);
-    return t ? `${d[2]}/${d[1]}/${d[0]} · ${t}` : `${d[2]}/${d[1]}/${d[0]}`;
-  }
-  return s || "—";
+function formatReportCode(r: any): string {
+  const raw = r?.report_id || r?.id;
+  if (!raw) return "BC-0000";
+  const s = String(raw);
+  if (s.startsWith("BC-")) return s;
+  return /^\d+$/.test(s) ? `BC-${s.padStart(4, "0")}` : s;
 }
 
 function actionStatusVi(status: string): { label: string; variant: "positive" | "mixed" | "neutral" } {
-  if (status === "implemented") return { label: "Đã hoàn thành", variant: "positive" };
+  if (status === "outcome_reviewed") return { label: "Đã đánh giá kết quả", variant: "positive" };
+  if (status === "implemented") return { label: "Đã triển khai", variant: "positive" };
   if (status === "accepted") return { label: "Đã tiếp nhận", variant: "mixed" };
   if (status === "proposed") return { label: "Đề xuất mới", variant: "neutral" };
   return { label: status, variant: "neutral" };
@@ -73,42 +72,88 @@ export function ReportsView({
   onReload,
   onToast,
 }: ReportsViewProps) {
-  const [statusFilter, setStatusFilter] = useState<"all" | "approved" | "draft" | "superseded">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "under_review" | "approved" | "rejected" | "superseded">("all");
   const [reportQuery, setReportQuery] = useState("");
   const [claimQuery, setClaimQuery] = useState("");
-  const [actionFilter, setActionFilter] = useState<"all" | "proposed" | "accepted" | "implemented">("all");
+  const [actionFilter, setActionFilter] = useState<"all" | "proposed" | "accepted" | "implemented" | "outcome_reviewed">("all");
 
   const [generating, setGenerating] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [addingAction, setAddingAction] = useState(false);
   const [updatingActionId, setUpdatingActionId] = useState<string | null>(null);
 
-  const [actTheme, setActTheme] = useState("product_quality");
+  const [actTheme, setActTheme] = useState("response_time");
   const [actProposal, setActProposal] = useState("");
-  const [actOwner, setActOwner] = useState("Service_Lead");
-  const [actEvId, setActEvId] = useState("REC_CORR_00005");
+  const [actOwner, setActOwner] = useState("");
+  const [actEvId, setActEvId] = useState("");
 
-  const isReadOnly = role === "viewer";
-
-  const bundle = reportsData?.latest_bundle || null;
-  const bundleUnits = bundle?.units || {};
-  const bundleNps = bundle?.survey_nps || {};
-  const bundleClaims: any[] = bundle?.claims || [];
+  const isReadOnly = false;
   const allReports: any[] = reportsData?.reports || [];
+  const bundle = reportsData?.latest_bundle || null;
+
+  const [selectedReportKey, setSelectedReportKey] = useState<string>(() =>
+    allReports[0] ? String(allReports[0].id ?? allReports[0].report_id ?? "") : ""
+  );
+
+  useEffect(() => {
+    if (!selectedReportKey && allReports.length > 0) {
+      setSelectedReportKey(String(allReports[0].id ?? allReports[0].report_id ?? ""));
+    }
+  }, [allReports, selectedReportKey]);
+
+  const selectedReport = useMemo(() => {
+    if (!allReports.length) return null;
+    return (
+      allReports.find((r) => String(r.id ?? r.report_id ?? "") === selectedReportKey) ||
+      allReports[0]
+    );
+  }, [allReports, selectedReportKey]);
+
+  const activeUnits = useMemo(() => {
+    const s = selectedReport?.summary?.units;
+    if (s && (s.items !== undefined || s.item_count !== undefined)) {
+      return {
+        item_count: s.item_count ?? s.items ?? 0,
+        known_case_count: s.known_case_count ?? s.cases ?? 0,
+        known_customer_count: s.known_customer_count ?? s.known_customers ?? 0,
+        priority_flagged_items: s.priority_flagged_items ?? selectedReport?.summary?.priority_count ?? 0,
+        needs_review_items: s.needs_review_items ?? selectedReport?.summary?.review_counts?.pending ?? 0,
+        reviewed_coverage_pct: bundle?.units?.reviewed_coverage_pct ?? 0,
+      };
+    }
+    return bundle?.units || {};
+  }, [selectedReport, bundle]);
+
+  const activeClaims: any[] = useMemo(() => {
+    const raw = selectedReport?.structured?.claims;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw.map((cl: any, idx: number) => ({
+        claim_id: cl.claim_id || `ND-${String(idx + 1).padStart(2, "0")}`,
+        statement: cl.text || cl.statement || "",
+        evidence_ref: cl.evidence_ref || "",
+        evidence_links: cl.evidence_links || (cl.evidence_ref ? [{ record_id: cl.evidence_ref, evidence_span: cl.text || cl.statement || "" }] : []),
+      }));
+    }
+    return bundle?.claims || [];
+  }, [selectedReport, bundle]);
+
+  const bundleNps = bundle?.survey_nps || {};
 
   const approvedCount = allReports.filter((r) => r.status === "approved").length;
   const draftCount = allReports.filter((r) => r.status === "draft").length;
-  const supersededCount = allReports.filter((r) => r.status === "superseded").length;
+  const underReviewCount = allReports.filter((r) => r.status === "under_review").length;
+  const implementedActionsCount = actionsList.filter((a) => a.status === "implemented" || a.status === "outcome_reviewed").length;
+  const openActionsCount = actionsList.filter((a) => a.status !== "implemented" && a.status !== "outcome_reviewed").length;
 
   const filteredClaims = useMemo(() => {
     const q = claimQuery.trim().toLowerCase();
-    if (!q) return bundleClaims;
-    return bundleClaims.filter(
+    if (!q) return activeClaims;
+    return activeClaims.filter(
       (c) =>
         String(c.statement || "").toLowerCase().includes(q) ||
         String(c.claim_id || "").toLowerCase().includes(q)
     );
-  }, [bundleClaims, claimQuery]);
+  }, [activeClaims, claimQuery]);
 
   const filteredReports = useMemo(() => {
     const q = reportQuery.trim().toLowerCase();
@@ -116,9 +161,9 @@ export function ReportsView({
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (!q) return true;
       return (
-        String(r.report_id || "").toLowerCase().includes(q) ||
-        String(r.named_owner || "").toLowerCase().includes(q) ||
-        String(r.snapshot_id || "").toLowerCase().includes(q)
+        formatReportCode(r).toLowerCase().includes(q) ||
+        String(r.title || "").toLowerCase().includes(q) ||
+        String(r.named_owner || "").toLowerCase().includes(q)
       );
     });
   }, [allReports, statusFilter, reportQuery]);
@@ -136,42 +181,11 @@ export function ReportsView({
         series: [
           {
             name: "Lượt đánh giá",
-            data: [
-              Number(bundleNps.promoters || 0),
-              Number(bundleNps.passives || 0),
-              Number(bundleNps.detractors || 0),
-            ],
+            data: [bundleNps.promoters || 0, bundleNps.passives || 0, bundleNps.detractors || 0],
           },
         ],
       }
     : null;
-
-  const governanceChartSpec: ChartSpec = {
-    type: "bar",
-    title: "Tổng hợp báo cáo & hành động",
-    labels: ["Báo cáo duyệt", "Báo cáo nháp", "Báo cáo thay thế", "Hành động xong", "Hành động mở"],
-    series: [
-      {
-        name: "Số lượng",
-        color: "#10B981",
-        data: [
-          approvedCount,
-          draftCount,
-          supersededCount,
-          actionsList.filter((a) => a.status === "implemented").length,
-          actionsList.filter((a) => a.status !== "implemented").length,
-        ],
-      },
-    ],
-  };
-
-  const npsScoreColor = !bundleNps?.available
-    ? "text-slate-900 dark:text-zinc-50"
-    : Number(bundleNps.nps_score) >= 30
-    ? "text-emerald-700 dark:text-emerald-400"
-    : Number(bundleNps.nps_score) >= 0
-    ? "text-amber-700 dark:text-amber-300"
-    : "text-rose-700 dark:text-rose-400";
 
   const ctrlCls =
     "rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400";
@@ -179,11 +193,7 @@ export function ReportsView({
   if (loading && !reportsData) {
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-200/70 dark:bg-zinc-800" />
-          ))}
-        </div>
+        <div className="h-24 animate-pulse rounded-xl bg-slate-200/70 dark:bg-zinc-800" />
         <div className="h-64 animate-pulse rounded-xl bg-slate-200/70 dark:bg-zinc-800" />
       </div>
     );
@@ -201,7 +211,7 @@ export function ReportsView({
   }
 
   const handleGenerateReport = async () => {
-    if (isReadOnly) return;
+    if (isReadOnly || role === "analyst") return;
     setGenerating(true);
     try {
       await apiRequest("/api/reports/generate", role, { method: "POST" });
@@ -214,16 +224,19 @@ export function ReportsView({
     }
   };
 
-  const handleApproveReport = async (reportId: string) => {
-    if (isReadOnly) return;
+  const handleTransitionReport = async (reportId: string, targetStatus: "under_review" | "approved" | "rejected") => {
     setApprovingId(reportId);
     try {
       await apiRequest(`/api/reports/${reportId}/transition`, role, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "approved", named_owner: "VoC_Lead_SongNhat", reason: "Approved" }),
+        body: JSON.stringify({
+          status: targetStatus,
+          named_owner: "Quản lý Song Nhật",
+          reason: `Chuyển trạng thái sang ${label(STATUS_LABEL, targetStatus)}`,
+        }),
       });
-      onToast(VI_WORKSPACE.app.approvedReport(reportId));
+      onToast(targetStatus === "approved" ? VI_WORKSPACE.app.approvedReport(reportId) : `Đã chuyển báo cáo sang ${label(STATUS_LABEL, targetStatus)}.`);
       onReload();
     } catch (e: any) {
       onToast(`Lỗi: ${e.message}`);
@@ -235,7 +248,7 @@ export function ReportsView({
   const handleAddAction = async () => {
     if (isReadOnly) return;
     if (!actProposal.trim()) {
-      onToast("Vui lòng nhập nội dung đề xuất hành động.");
+      onToast("Vui lòng nhập mô tả đề xuất hành động.");
       return;
     }
     setAddingAction(true);
@@ -244,13 +257,16 @@ export function ReportsView({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          theme_id: actTheme,
+          theme_name: actTheme,
+          title: actProposal.trim(),
           proposal: actProposal.trim(),
-          owner: actOwner.trim() || "Service_Lead",
-          evidence_record_id: actEvId.trim(),
+          owner: actOwner.trim() || "Chưa gán",
+          evidence_ref: actEvId.trim(),
         }),
       });
       setActProposal("");
+      setActOwner("");
+      setActEvId("");
       onToast(VI_WORKSPACE.app.addedAction);
       onReload();
     } catch (e: any) {
@@ -260,14 +276,22 @@ export function ReportsView({
     }
   };
 
-  const handleUpdateAction = async (actionId: string, decision: "accepted" | "implemented") => {
+  const handleUpdateAction = async (actionId: string, decision: "accepted" | "implemented" | "outcome_reviewed") => {
     if (isReadOnly) return;
+    let outcomeNote = "";
+    if (decision === "outcome_reviewed") {
+      outcomeNote = window.prompt("Nhập ghi chú đánh giá kết quả sau triển khai:", "Đã đánh giá tác động bước đầu") || "";
+      if (!outcomeNote.trim()) {
+        onToast("Cần nhập ghi chú đánh giá kết quả.");
+        return;
+      }
+    }
     setUpdatingActionId(actionId);
     try {
       await apiRequest(`/api/actions/${actionId}`, role, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({ decision, outcome_note: outcomeNote }),
       });
       onToast(VI_WORKSPACE.app.updatedAction);
       onReload();
@@ -278,6 +302,8 @@ export function ReportsView({
     }
   };
 
+  const selectedRawId = selectedReport ? String(selectedReport.id ?? selectedReport.report_id) : "";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -285,262 +311,37 @@ export function ReportsView({
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-5"
     >
-      {/* Executive Header & Export Bar */}
-      <div className={`${cardShell} flex flex-col justify-between gap-4 bg-gradient-to-r from-emerald-50/75 via-white to-white p-5 lg:flex-row lg:items-center dark:from-emerald-950/30 dark:via-[#0E1117] dark:to-[#0E1117]`}>
+      {/* 1. Thanh tiêu đề trang */}
+      <div className={`${cardShell} flex flex-wrap items-center justify-between gap-4 p-5`}>
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-base font-bold text-slate-900 dark:text-zinc-50">
-              Tóm tắt điều hành &amp; Xuất báo cáo
-            </h2>
-            {bundle?.report_id && (
-              <Badge
-                variant={bundle.status === "approved" ? "positive" : "mixed"}
-                className={pillBadge}
-              >
-                {bundle.report_id} · {stageLabelVi(bundle.status)}
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">
-            Mỗi nhận định trong báo cáo đều gắn liên kết đến văn bản gốc đã che thông tin cá nhân.
-            {bundle?.snapshot_id ? ` Phiên bản dữ liệu: ${bundle.snapshot_id}.` : ""}
+          <h2 className="font-display text-base font-bold text-slate-900 dark:text-zinc-50">
+            Báo cáo
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+            Tổng hợp số liệu xác định, nhận định kèm câu trích gốc và sổ theo dõi hành động nội bộ.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            href="/api/reports/export?format=md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Download className="h-3.5 w-3.5" /> Markdown
-          </a>
-          <a
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            href="/api/reports/export?format=csv"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Download className="h-3.5 w-3.5" /> CSV
-          </a>
-          <a
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            href="/api/reports/export?format=json"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Download className="h-3.5 w-3.5" /> JSON
-          </a>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={isReadOnly || generating}
-            onClick={handleGenerateReport}
-            className={`${saasBtn} border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
-          >
-            {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            {generating ? "Đang tổng hợp..." : "Tạo báo cáo mới"}
-          </Button>
-        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={role === "analyst" || generating}
+          onClick={handleGenerateReport}
+          className={`${saasBtn} border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+        >
+          {generating ? <VoiceWaveLoader size="sm" label="Đang tạo báo cáo mới" /> : <Plus className="h-3.5 w-3.5" />}
+          Tạo báo cáo mới
+        </Button>
       </div>
 
-      {isReadOnly && (
+      {role === "analyst" && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
           <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>Vai trò người xem chỉ được phép xem và xuất báo cáo, không thể tạo mới, phê duyệt hoặc thêm hành động.</span>
+          <span>Vai trò Phân tích viên chỉ được xem, xuất báo cáo và đề xuất hành động; không thể tạo mới hoặc phê duyệt báo cáo.</span>
         </div>
       )}
 
-      {/* 4 Executive KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className={`${cardShell} p-4`}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300">Phản hồi trong báo cáo</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-              <MessageSquareText className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-zinc-50">
-            {formatNumberVi(Number(bundleUnits.item_count || 0))}
-          </div>
-          <div className="mt-1 text-[11.5px] font-medium text-emerald-700 dark:text-emerald-400">
-            Đã kiểm duyệt: {Number(bundleUnits.reviewed_coverage_pct || 0)}%
-          </div>
-        </div>
-
-        <div className={`${cardShell} p-4`}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300">Vụ việc &amp; Khách hàng</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
-              <Layers className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-zinc-50">
-            {formatNumberVi(Number(bundleUnits.known_case_count || 0))}
-          </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-zinc-400">
-            {formatNumberVi(Number(bundleUnits.known_customer_count || 0))} khách hàng định danh
-          </div>
-        </div>
-
-        <div className={`${cardShell} border-rose-200/80 p-4 dark:border-rose-500/30`}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300">Phản ánh ưu tiên</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
-              <AlertTriangle className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold tabular-nums text-rose-700 dark:text-rose-400">
-            {formatNumberVi(Number(bundleUnits.priority_flagged_items || 0))}
-          </div>
-          <div className="mt-1 text-[11.5px] text-rose-700 dark:text-rose-400">
-            Chờ kiểm duyệt: {formatNumberVi(Number(bundleUnits.needs_review_items || 0))}
-          </div>
-        </div>
-
-        <div className={`${cardShell} p-4`}>
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300">Chỉ số NPS khảo sát</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-              <TrendingUp className="h-4 w-4" />
-            </span>
-          </div>
-          <div className={`mt-2 font-display text-2xl font-bold tabular-nums ${npsScoreColor}`}>
-            {bundleNps?.available ? bundleNps.nps_score : "Chưa có"}
-          </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-zinc-400">
-            {formatNumberVi(Number(bundleNps?.valid_responses || 0))} lượt đánh giá khảo sát
-          </div>
-        </div>
-      </div>
-
-      {/* 2 ECharts Panels */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <section className={`${cardShell} lg:col-span-5`}>
-          <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
-            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
-              <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Phân bổ điểm NPS khảo sát
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Tính trực tiếp từ trường điểm đánh giá gốc của khách hàng.
-            </p>
-          </div>
-          <div className="p-4">
-            {npsChartSpec ? (
-              <EChartBox spec={npsChartSpec} height={220} />
-            ) : (
-              <div className="py-16 text-center text-xs text-slate-400">
-                Chưa có dữ liệu khảo sát NPS trong lô báo cáo này.
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className={`${cardShell} lg:col-span-7`}>
-          <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
-            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
-              <BarChart3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Tình trạng sổ báo cáo &amp; Hành động cải tiến
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Tổng hợp trực tiếp từ {formatNumberVi(allReports.length)} báo cáo và {formatNumberVi(actionsList.length)} hành động nội bộ.
-            </p>
-          </div>
-          <div className="p-4">
-            <EChartBox spec={governanceChartSpec} height={220} />
-          </div>
-        </section>
-      </div>
-
-      {/* Claims & Source-Cited Evidence */}
-      <section className={cardShell}>
-        <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center dark:border-zinc-800/80">
-          <div>
-            <h3 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
-              Nhận định tổng hợp &amp; Bằng chứng nguồn ({formatNumberVi(filteredClaims.length)})
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Mỗi nhận định đi kèm các trích đoạn thực tế; nhấp &ldquo;Xem gốc&rdquo; để mở chi tiết văn bản.
-            </p>
-          </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              aria-label="Tìm nhận định trong báo cáo"
-              value={claimQuery}
-              onChange={(e) => setClaimQuery(e.target.value)}
-              placeholder="Lọc theo chủ đề hoặc mã nhận định..."
-              className={`${ctrlCls} w-full pl-8 sm:w-64`}
-            />
-          </div>
-        </div>
-
-        {filteredClaims.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-400">
-            Không có nhận định nào phù hợp với từ khóa tìm kiếm.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">
-            {filteredClaims.map((c: any) => (
-              <div key={c.claim_id} className="space-y-3 p-5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <span className="inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                      {c.claim_id}
-                    </span>
-                    <p className="text-xs font-medium leading-relaxed text-slate-800 dark:text-zinc-100">
-                      {c.statement}
-                    </p>
-                  </div>
-                </div>
-
-                {(c.evidence_links || []).length > 0 && (
-                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-                    {(c.evidence_links || []).slice(0, 6).map((ev: any, idx: number) => (
-                      <div
-                        key={`${ev.record_id}-${idx}`}
-                        className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/50"
-                      >
-                        <div>
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                              {ev.record_id}
-                            </span>
-                            {ev.sentiment && (
-                              <Badge variant={sentVariant(ev.sentiment)} className={pillBadge}>
-                                {sentimentLabelVi(ev.sentiment)}
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                            {ev.channel || "—"} {ev.case_id ? `· ${ev.case_id}` : ""}
-                          </div>
-                          <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-slate-600 dark:text-zinc-300">
-                            &ldquo;{ev.evidence_span}&rdquo;
-                          </p>
-                        </div>
-                        {onInspectRecord && ev.record_id && (
-                          <Button
-                            size="sm"
-                            onClick={() => onInspectRecord(ev.record_id)}
-                            className={`w-fit ${saasBtn}`}
-                          >
-                            <Eye className="h-3 w-3" /> Xem gốc
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Report Registry */}
+      {/* 2. Sổ đăng ký báo cáo (chọn dòng để xem chi tiết) */}
       <section className={cardShell}>
         <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 lg:flex-row lg:items-center dark:border-zinc-800/80">
           <div>
@@ -548,7 +349,7 @@ export function ReportsView({
               {VI_WORKSPACE.reports.registryTitle}
             </h3>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Phê duyệt yêu cầu người phụ trách định danh; bản báo cáo cũ tự động chuyển trạng thái thay thế khi nhãn thay đổi.
+              Bấm vào một dòng để xem chi tiết và xuất báo cáo. Quy trình trạng thái: Bản nháp → Đang rà soát → Phê duyệt.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -556,7 +357,7 @@ export function ReportsView({
               aria-label="Tìm mã báo cáo"
               value={reportQuery}
               onChange={(e) => setReportQuery(e.target.value)}
-              placeholder="Tìm mã báo cáo, người duyệt..."
+              placeholder="Tìm mã hoặc phạm vi..."
               className={`${ctrlCls} w-44`}
             />
             <select
@@ -565,107 +366,265 @@ export function ReportsView({
               onChange={(e) => setStatusFilter(e.target.value as any)}
               className={ctrlCls}
             >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="approved">Đã phê duyệt</option>
+              <option value="all">Tất cả trạng thái (5)</option>
               <option value="draft">Bản nháp</option>
+              <option value="under_review">Đang rà soát</option>
+              <option value="approved">Đã phê duyệt</option>
+              <option value="rejected">Từ chối</option>
               <option value="superseded">Bản thay thế</option>
             </select>
           </div>
         </div>
 
         {filteredReports.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-400">{VI_WORKSPACE.reports.emptyReports}</div>
+          <EmptyWaveState title={VI_WORKSPACE.reports.emptyReports} />
         ) : (
-          <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-                    <th className="px-4 py-3">{VI_WORKSPACE.reports.colReportId}</th>
-                    <th className="px-4 py-3">{VI_WORKSPACE.reports.colSnapshot}</th>
-                    <th className="px-4 py-3">{VI_WORKSPACE.reports.colStatus}</th>
-                    <th className="px-4 py-3">{VI_WORKSPACE.reports.colOwner}</th>
-                    <th className="px-4 py-3">Cập nhật</th>
-                    <th className="px-4 py-3 text-right">{VI_WORKSPACE.reports.colAction}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
-                  {filteredReports.map((r: any) => {
-                    const isApproved = r.status === "approved";
-                    return (
-                      <tr key={r.report_id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
-                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{r.report_id}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-zinc-300">{r.snapshot_id}</td>
-                        <td className="px-4 py-3">
-                          <Badge
-                            variant={isApproved ? "positive" : r.status === "superseded" ? "neutral" : "mixed"}
-                            className={pillBadge}
-                          >
-                            {stageLabelVi(r.status)}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{r.named_owner || "—"}</td>
-                        <td className="px-4 py-3 tabular-nums text-slate-500 dark:text-zinc-400">
-                          {formatDateTimeVi(r.updated_at)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  <th className="px-4 py-3">{VI_WORKSPACE.reports.colReportId}</th>
+                  <th className="px-4 py-3">{VI_WORKSPACE.reports.colSnapshot}</th>
+                  <th className="px-4 py-3">{VI_WORKSPACE.reports.colStatus}</th>
+                  <th className="px-4 py-3">{VI_WORKSPACE.reports.colOwner}</th>
+                  <th className="px-4 py-3">Cập nhật</th>
+                  <th className="px-4 py-3 text-right">{VI_WORKSPACE.reports.colAction}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
+                {filteredReports.map((r: any) => {
+                  const rowId = String(r.id ?? r.report_id ?? "");
+                  const isSelected = selectedReport && String(selectedReport.id ?? selectedReport.report_id ?? "") === rowId;
+                  const isApproved = r.status === "approved";
+                  const isUnderReview = r.status === "under_review";
+                  const isDraft = r.status === "draft";
+                  return (
+                    <tr
+                      key={rowId}
+                      onClick={() => setSelectedReportKey(rowId)}
+                      className={`cursor-pointer transition ${
+                        isSelected
+                          ? "bg-emerald-50/70 dark:bg-emerald-950/25"
+                          : "hover:bg-slate-50/60 dark:hover:bg-zinc-900/40"
+                      }`}
+                    >
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">
+                        {formatReportCode(r)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">
+                        {humanizeBackendText(r.title || r.scope || "Toàn bộ dữ liệu hợp lệ")}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          variant={isApproved ? "positive" : r.status === "superseded" || r.status === "rejected" ? "neutral" : "mixed"}
+                          className={pillBadge}
+                        >
+                          {label(STATUS_LABEL, r.status)}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{r.named_owner || "Chưa gán"}</td>
+                      <td className="px-4 py-3 tabular-nums text-slate-500 dark:text-zinc-400">
+                        {formatDateTimeVn(r.updated_at || r.created_at)}
+                      </td>
+                      <td
+                        className="space-x-1.5 px-4 py-3 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isDraft && (
                           <Button
-                            variant="ok"
                             size="sm"
-                            disabled={isReadOnly || isApproved || approvingId === r.report_id}
-                            onClick={() => handleApproveReport(r.report_id)}
+                            disabled={role === "analyst" || approvingId === rowId}
+                            onClick={() => handleTransitionReport(rowId, "under_review")}
                             className={saasBtn}
                           >
-                            {approvingId === r.report_id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <FileCheck2 className="h-3.5 w-3.5" />
-                            )}
-                            {isApproved ? "Đã duyệt" : VI_WORKSPACE.reports.approveBtn}
+                            Gửi duyệt
                           </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="divide-y divide-slate-100 md:hidden dark:divide-zinc-800/80">
-              {filteredReports.map((r: any) => {
-                const isApproved = r.status === "approved";
-                return (
-                  <div key={r.report_id} className="space-y-2 p-4 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-zinc-100">{r.report_id}</span>
-                      <Badge
-                        variant={isApproved ? "positive" : r.status === "superseded" ? "neutral" : "mixed"}
-                        className={pillBadge}
-                      >
-                        {stageLabelVi(r.status)}
-                      </Badge>
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                      {r.snapshot_id} · {r.named_owner || "Chưa gán"} · {formatDateTimeVi(r.updated_at)}
-                    </div>
-                    <Button
-                      variant="ok"
-                      size="sm"
-                      disabled={isReadOnly || isApproved || approvingId === r.report_id}
-                      onClick={() => handleApproveReport(r.report_id)}
-                      className={`w-full ${saasBtn}`}
-                    >
-                      {isApproved ? "Đã duyệt" : VI_WORKSPACE.reports.approveBtn}
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          </>
+                        )}
+                        {isUnderReview && (
+                          <>
+                            <Button
+                              variant="ok"
+                              size="sm"
+                              disabled={role === "analyst" || approvingId === rowId}
+                              onClick={() => handleTransitionReport(rowId, "approved")}
+                              className={saasBtn}
+                            >
+                              {approvingId === rowId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileCheck2 className="h-3.5 w-3.5" />}
+                              {VI_WORKSPACE.reports.approveBtn}
+                            </Button>
+                            <Button
+                              size="sm"
+                              disabled={role === "analyst" || approvingId === rowId}
+                              onClick={() => handleTransitionReport(rowId, "rejected")}
+                              className={`${saasBtn} border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300`}
+                            >
+                              Từ chối
+                            </Button>
+                          </>
+                        )}
+                        {isApproved && (
+                          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Đã duyệt</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
-      {/* Internal Action Register */}
+      {/* 3. Khung chi tiết báo cáo đang chọn (kèm nút xuất PDF/CSV/Markdown/JSON) */}
+      <section className={cardShell}>
+        {!selectedReport ? (
+          <div className="space-y-3 p-6 text-center">
+            <p className="text-xs text-slate-600 dark:text-zinc-300">
+              Chưa có báo cáo nào được chọn hoặc tạo mới. Hãy bấm <strong>“+ Tạo báo cáo mới”</strong> để tạo bản nháp tổng hợp số liệu.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {["PDF", "CSV", "Markdown", "JSON"].map((fmt) => (
+                <Button key={fmt} size="sm" disabled className={saasBtn}>
+                  <Download className="h-3.5 w-3.5" /> {fmt}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-5 p-5">
+            <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-center dark:border-zinc-800/80">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                    Chi tiết báo cáo {formatReportCode(selectedReport)}
+                  </h3>
+                  <Badge
+                    variant={selectedReport.status === "approved" ? "positive" : "mixed"}
+                    className={pillBadge}
+                  >
+                    {label(STATUS_LABEL, selectedReport.status)}
+                  </Badge>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-zinc-400">
+                  Phạm vi: <strong>{humanizeBackendText(selectedReport.title || "Toàn bộ dữ liệu hợp lệ")}</strong> · Phụ trách:{" "}
+                  <strong>{selectedReport.named_owner || "Chưa gán"}</strong> · Cập nhật:{" "}
+                  {formatDateTimeVn(selectedReport.updated_at || selectedReport.created_at)}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { fmt: "pdf", label: "PDF", ext: "pdf" },
+                    { fmt: "csv", label: "CSV", ext: "csv" },
+                    { fmt: "markdown", label: "Markdown", ext: "md" },
+                    { fmt: "json", label: "JSON", ext: "json" },
+                  ] as const
+                ).map((ex) => (
+                  <Button
+                    key={ex.fmt}
+                    size="sm"
+                    disabled={!selectedReport}
+                    onClick={() =>
+                      downloadAuthorizedFile(
+                        `/api/reports/export?format=${ex.fmt}&report_id=${encodeURIComponent(selectedRawId)}`,
+                        role,
+                        `songnhat_${formatReportCode(selectedReport)}.${ex.ext}`
+                      ).catch((e) => onToast(e.message))
+                    }
+                    className={saasBtn}
+                  >
+                    <Download className="h-3.5 w-3.5" /> {ex.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {/* Số liệu chính trong báo cáo */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                  <span>Phản hồi trong báo cáo</span>
+                  <MessageSquareText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <div className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                  {formatNumberVi(Number(activeUnits.item_count || 0))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                  <span>Vụ việc &amp; Khách hàng</span>
+                  <Layers className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                </div>
+                <div className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                  {formatNumberVi(Number(activeUnits.known_case_count || 0))}
+                  <span className="ml-2 text-xs font-normal text-slate-500">
+                    ({formatNumberVi(Number(activeUnits.known_customer_count || 0))} khách hàng)
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4 dark:border-rose-900/50 dark:bg-rose-950/20">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                  <span>Phản ánh ưu tiên</span>
+                  <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                </div>
+                <div className="mt-2 font-display text-2xl font-bold tabular-nums text-rose-700 dark:text-rose-400">
+                  {formatNumberVi(Number(activeUnits.priority_flagged_items || 0))}
+                </div>
+              </div>
+            </div>
+
+            {/* Nhận định & trích dẫn */}
+            <div className="space-y-3">
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <h4 className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                  Nhận định kèm trích dẫn gốc ({formatNumberVi(filteredClaims.length)})
+                </h4>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    aria-label="Tìm nhận định trong báo cáo"
+                    value={claimQuery}
+                    onChange={(e) => setClaimQuery(e.target.value)}
+                    placeholder="Lọc nhận định..."
+                    className={`${ctrlCls} w-full pl-8 sm:w-56`}
+                  />
+                </div>
+              </div>
+
+              {filteredClaims.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-600 dark:border-zinc-800 dark:text-zinc-300">
+                  Chưa có nhận định nào cho bộ lọc này. Thử chọn kỳ dữ liệu khác hoặc bỏ bớt bộ lọc.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 dark:divide-zinc-800/80 dark:border-zinc-800">
+                  {filteredClaims.map((c: any) => (
+                    <div key={c.claim_id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <span className="inline-block rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          {c.claim_id}
+                        </span>
+                        <p className="text-slate-800 dark:text-zinc-200">{humanizeBackendText(c.statement)}</p>
+                      </div>
+                      {onInspectRecord && c.evidence_ref && c.evidence_ref !== "aggregate" && (
+                        <Button
+                          size="sm"
+                          onClick={() => onInspectRecord(c.evidence_ref)}
+                          className={saasBtn}
+                        >
+                          <Eye className="h-3 w-3" /> Xem gốc
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 4. Sổ theo dõi hành động nội bộ */}
       <section className={cardShell}>
         <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center dark:border-zinc-800/80">
           <div>
@@ -686,60 +645,86 @@ export function ReportsView({
             <option value="all">Tất cả hành động</option>
             <option value="proposed">Đề xuất mới</option>
             <option value="accepted">Đã tiếp nhận</option>
-            <option value="implemented">Đã hoàn thành</option>
+            <option value="implemented">Đã triển khai</option>
+            <option value="outcome_reviewed">Đã đánh giá kết quả</option>
           </select>
         </div>
 
         <div className="space-y-4 p-5">
-          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
-            <select
-              aria-label="Chủ đề hành động"
-              value={actTheme}
-              onChange={(e) => setActTheme(e.target.value)}
-              className={`${ctrlCls} lg:col-span-3`}
-            >
-              {Object.entries(THEME_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            <input
-              value={actProposal}
-              onChange={(e) => setActProposal(e.target.value)}
-              placeholder="Mô tả đề xuất hành động nội bộ..."
-              className={`${ctrlCls} lg:col-span-4`}
-            />
-            <input
-              value={actOwner}
-              onChange={(e) => setActOwner(e.target.value)}
-              placeholder="Bộ phận phụ trách"
-              className={`${ctrlCls} lg:col-span-2`}
-            />
-            <input
-              value={actEvId}
-              onChange={(e) => setActEvId(e.target.value)}
-              placeholder="Mã bằng chứng"
-              className={`${ctrlCls} lg:col-span-2`}
-            />
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={isReadOnly || addingAction}
-              onClick={handleAddAction}
-              className={`${saasBtn} border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 lg:col-span-1 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
-            >
-              {addingAction ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Thêm"}
-            </Button>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-3">
+              <label htmlFor="act-theme" className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-300">
+                Chủ đề
+              </label>
+              <select
+                id="act-theme"
+                value={actTheme}
+                onChange={(e) => setActTheme(e.target.value)}
+                className={`${ctrlCls} w-full`}
+              >
+                {Object.entries(THEME_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="lg:col-span-4">
+              <label htmlFor="act-proposal" className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-300">
+                Mô tả
+              </label>
+              <input
+                id="act-proposal"
+                value={actProposal}
+                onChange={(e) => setActProposal(e.target.value)}
+                placeholder="Ví dụ: Rà soát quy trình phản hồi trong 24 giờ"
+                className={`${ctrlCls} w-full`}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <label htmlFor="act-owner" className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-300">
+                Người phụ trách
+              </label>
+              <input
+                id="act-owner"
+                value={actOwner}
+                onChange={(e) => setActOwner(e.target.value)}
+                placeholder="Ví dụ: Tổ trưởng CSKH"
+                className={`${ctrlCls} w-full`}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <label htmlFor="act-ev" className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-300">
+                Mã bản ghi bằng chứng
+              </label>
+              <input
+                id="act-ev"
+                value={actEvId}
+                onChange={(e) => setActEvId(e.target.value)}
+                placeholder="Ví dụ: REC_SC_00003"
+                className={`${ctrlCls} w-full`}
+              />
+            </div>
+            <div className="lg:col-span-1">
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={isReadOnly || addingAction}
+                onClick={handleAddAction}
+                className={`${saasBtn} w-full border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+              >
+                {addingAction ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Thêm"}
+              </Button>
+            </div>
           </div>
 
           {filteredActions.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">{VI_WORKSPACE.reports.emptyActions}</div>
+            <div className="py-6 text-center text-xs text-slate-400">{VI_WORKSPACE.reports.emptyActions}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                     <th className="px-4 py-3">Mã</th>
                     <th className="px-4 py-3">Đề xuất hành động</th>
                     <th className="px-4 py-3">Phụ trách</th>
@@ -749,11 +734,12 @@ export function ReportsView({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
                   {filteredActions.map((a) => {
+                    const aid = String(a.action_id ?? a.id);
                     const st = actionStatusVi(a.status);
-                    const busy = updatingActionId === a.action_id;
+                    const busy = updatingActionId === aid;
                     return (
-                      <tr key={a.action_id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
-                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{a.action_id}</td>
+                      <tr key={aid} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
+                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{aid}</td>
                         <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{a.title || a.proposal}</td>
                         <td className="px-4 py-3 text-slate-600 dark:text-zinc-300">{a.owner}</td>
                         <td className="px-4 py-3">
@@ -764,8 +750,8 @@ export function ReportsView({
                         <td className="space-x-1.5 px-4 py-3 text-right whitespace-nowrap">
                           <Button
                             size="sm"
-                            disabled={isReadOnly || busy || a.status === "accepted" || a.status === "implemented"}
-                            onClick={() => handleUpdateAction(a.action_id, "accepted")}
+                            disabled={isReadOnly || busy || a.status !== "proposed"}
+                            onClick={() => handleUpdateAction(aid, "accepted")}
                             className={saasBtn}
                           >
                             Tiếp nhận
@@ -773,12 +759,20 @@ export function ReportsView({
                           <Button
                             variant="ok"
                             size="sm"
-                            disabled={isReadOnly || busy || a.status === "implemented"}
-                            onClick={() => handleUpdateAction(a.action_id, "implemented")}
+                            disabled={isReadOnly || busy || a.status === "implemented" || a.status === "outcome_reviewed"}
+                            onClick={() => handleUpdateAction(aid, "implemented")}
                             className={saasBtn}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Hoàn thành
+                            Đã triển khai
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={isReadOnly || busy || a.status !== "implemented"}
+                            onClick={() => handleUpdateAction(aid, "outcome_reviewed")}
+                            className={saasBtn}
+                          >
+                            Đánh giá KQ
                           </Button>
                         </td>
                       </tr>
@@ -790,6 +784,66 @@ export function ReportsView({
           )}
         </div>
       </section>
+
+      {/* 5. 5 ô đếm nguyên: Tình trạng báo cáo & hành động */}
+      <section className={`${cardShell} p-5`}>
+        <h3 className="mb-3 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+          Tình trạng sổ báo cáo &amp; Hành động cải tiến
+        </h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[
+            { label: "Báo cáo đã duyệt", val: approvedCount, cls: "text-emerald-700 dark:text-emerald-400" },
+            { label: "Báo cáo nháp", val: draftCount, cls: "text-slate-900 dark:text-zinc-100" },
+            { label: "Đang rà soát", val: underReviewCount, cls: "text-amber-700 dark:text-amber-300" },
+            { label: "Hành động đã xong", val: implementedActionsCount, cls: "text-emerald-700 dark:text-emerald-400" },
+            { label: "Hành động đang mở", val: openActionsCount, cls: "text-sky-700 dark:text-sky-400" },
+          ].map((tile) => (
+            <div
+              key={tile.label}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/50"
+            >
+              <div className="text-xs text-slate-600 dark:text-zinc-300">{tile.label}</div>
+              <div className={`mt-1 font-display text-2xl font-bold tabular-nums ${tile.cls}`}>
+                {formatNumberVi(tile.val)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. NPS: gọn một dòng khi chưa có dữ liệu */}
+      {npsChartSpec ? (
+        <section className={`${cardShell} p-5`}>
+          <h3 className="mb-2 flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+            <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span>
+              Phân bổ điểm{" "}
+              <abbr
+                title="NPS – mức độ sẵn lòng giới thiệu"
+                className="cursor-help underline decoration-dotted underline-offset-2"
+              >
+                NPS
+              </abbr>{" "}
+              khảo sát
+            </span>
+          </h3>
+          <EChartBox spec={npsChartSpec} height={220} />
+        </section>
+      ) : (
+        <div className={`${cardShell} flex items-center gap-2 px-5 py-3 text-xs text-slate-600 dark:text-zinc-300`}>
+          <TrendingUp className="h-4 w-4 shrink-0 text-slate-400" />
+          <span>
+            Chỉ số{" "}
+            <abbr
+              title="NPS – mức độ sẵn lòng giới thiệu"
+              className="cursor-help underline decoration-dotted underline-offset-2"
+            >
+              NPS
+            </abbr>{" "}
+            khảo sát: Chưa có dữ liệu điểm khảo sát trong lô báo cáo này.
+          </span>
+        </div>
+      )}
     </motion.div>
   );
 }

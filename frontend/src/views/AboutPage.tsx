@@ -4,12 +4,12 @@ import { ArrowRight, CheckCircle2, Shield } from "lucide-react";
 import { PublicFooter, PublicHeader, type PublicRoute } from "@/components/landing/PublicNav";
 
 const BOUNDARIES = [
-  ["EX-01", "Không xử lý audio/cuộc gọi trực tiếp ngoài các tệp CSV đã kiểm định."],
-  ["EX-02", "Không tự động gửi tin nhắn hoặc phản hồi ra bên ngoài tới khách hàng."],
-  ["EX-03", "Không tự động ghi ngược vào CRM; chỉ quản lý Action Register nội bộ."],
-  ["EX-04", "Chỉ ghi nhận chủ đề và cáo buộc được nêu, không tự kết luận nguyên nhân gốc."],
-  ["EX-05", "Không đưa ra tư vấn kỹ thuật thiết bị tự động thay kỹ sư."],
-  ["EX-06", "Không dùng cảm xúc phản hồi để chấm điểm KPI cá nhân nhân viên."],
+  ["Giới hạn 1", "Không xử lý âm thanh/cuộc gọi trực tiếp ngoài các tệp CSV đã kiểm định."],
+  ["Giới hạn 2", "Không tự động gửi tin nhắn hoặc phản hồi ra bên ngoài tới khách hàng."],
+  ["Giới hạn 3", "Không tự động ghi ngược vào hệ thống bán hàng; chỉ quản lý Sổ theo dõi hành động khắc phục nội bộ."],
+  ["Giới hạn 4", "Chỉ ghi nhận chủ đề và phản ánh được nêu, không tự kết luận nguyên nhân gốc."],
+  ["Giới hạn 5", "Không đưa ra tư vấn kỹ thuật thiết bị tự động thay kỹ sư."],
+  ["Giới hạn 6", "Không dùng cảm xúc phản hồi để chấm điểm KPI cá nhân nhân viên."],
 ];
 
 export function AboutPage({
@@ -39,12 +39,10 @@ export function AboutPage({
         <div className="grid grid-cols-1 gap-10 border-b border-white/10 pb-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <div className="font-mono text-xs uppercase tracking-widest text-emerald-400">
-              About SongNhat · AI-12
+              Giới thiệu · Song Nhật Việt Nam
             </div>
-            <h1 className="mt-3 font-display text-3xl font-bold leading-tight text-white sm:text-5xl">
-              Trí tuệ Khách hàng minh bạch
-              <br />
-              cho doanh nghiệp B2B Việt Nam
+            <h1 className="mt-3 text-balance font-display text-3xl font-bold leading-tight text-white sm:text-5xl">
+              Trí tuệ Khách hàng minh bạch cho doanh nghiệp B2B Việt Nam
             </h1>
           </div>
           <div className="space-y-4 text-sm leading-relaxed text-zinc-300 lg:col-span-6">
@@ -63,12 +61,12 @@ export function AboutPage({
         {/* RFP Boundaries */}
         <section className="py-12">
           <div className="mb-6 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-emerald-400">
-            <Shield className="h-4 w-4" /> Nguyên tắc Tuân thủ &amp; Giới hạn Phạm vi (RFP EX-01..EX-06)
+            <Shield className="h-4 w-4" /> Nguyên tắc Tuân thủ &amp; Giới hạn Phạm vi
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {BOUNDARIES.map(([code, text]) => (
-              <div key={code} className="flex items-start gap-3 border border-white/15 bg-[#07070A] p-5">
+              <div key={code} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-[#070B09] p-5">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                 <div>
                   <div className="font-mono text-xs font-bold text-emerald-400">{code}</div>
@@ -79,27 +77,27 @@ export function AboutPage({
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border border-white/15 bg-[#07070A] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#070B09] p-6 sm:p-8">
           <div>
-            <h2 className="font-display text-xl font-bold text-white">Bắt đầu làm việc trên SongNhat Console</h2>
-            <p className="mt-1 text-xs text-zinc-300 sm:text-sm">
-              Đăng nhập để xem Dashboard, kiểm duyệt hàng đợi Staff Review hoặc thử nghiệm AI Copilot Pro.
+            <h2 className="font-display text-xl font-bold text-white">Bắt đầu làm việc trên Hệ thống Song Nhật</h2>
+            <p className="mt-1 text-sm text-zinc-300">
+              Đăng nhập để xem Tổng quan, kiểm duyệt hàng đợi nhân sự hoặc thử nghiệm Trợ lý AI.
             </p>
           </div>
           <div className="flex gap-3">
             <button
               type="button"
               onClick={onOpenLogin}
-              className="cursor-pointer border border-white/25 px-4 py-2.5 font-mono text-xs text-zinc-200 transition hover:border-white hover:text-white"
+              className="cursor-pointer rounded-xl border border-white/20 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/40 hover:bg-white/5 hover:text-white"
             >
-              Sign in
+              Đăng nhập
             </button>
             <button
               type="button"
               onClick={onEnterWorkspace}
-              className="inline-flex cursor-pointer items-center gap-2 border border-white bg-white px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-black transition hover:border-emerald-400 hover:bg-emerald-400"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
             >
-              Launch Console <ArrowRight className="h-4 w-4" />
+              Vào hệ thống <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>

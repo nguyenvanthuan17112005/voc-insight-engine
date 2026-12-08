@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, CheckCircle2, Copy, Sparkles, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HighlightSpan } from "@/components/HighlightSpan";
-import { formatKw, sentVariant } from "@/lib/api";
+import { displayOrUnknown, formatKw, sentVariant } from "@/lib/api";
+import { CHANNEL_LABEL, SOURCE_KIND_LABEL, formatCustomerLabel, humanizeBackendText, label } from "@/lib/labels";
 import { sentimentLabelVi, stageLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { FeedbackItem } from "@/types/voc";
@@ -16,7 +17,7 @@ interface EvidenceDrawerProps {
 }
 
 const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal";
+  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
 function formatDateTimeVi(raw: string): string {
   const s = String(raw || "");
@@ -42,6 +43,8 @@ function attributionLabelVi(val: string): string {
 
 export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps) {
   const [activeAspectIdx, setActiveAspectIdx] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setActiveAspectIdx(0);
@@ -49,11 +52,41 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
 
   useEffect(() => {
     if (!item) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      const closeBtn = dialogRef.current?.querySelector<HTMLElement>("button");
+      closeBtn?.focus();
+    }, 30);
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKey);
+      prevFocusRef.current?.focus?.();
+    };
   }, [item, onClose]);
 
   const activeAspect = item?.aspects?.[activeAspectIdx] || item?.aspects?.[0];
@@ -89,28 +122,27 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
         <motion.div
           key="evidence-backdrop"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          animate={{ opacity: 1, transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] } }}
+          exit={{ opacity: 0, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
           className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-[2px]"
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
             key={item.record_id}
             role="dialog"
             aria-modal="true"
             aria-label={VI_WORKSPACE.evidence.ariaLabel}
-            initial={{ x: 32, opacity: 0.85 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 32, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ x: 40, opacity: 0.8 }}
+            animate={{ x: 0, opacity: 1, transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] } }}
+            exit={{ x: 40, opacity: 0, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
             className="h-full w-full max-w-xl overflow-y-auto border-l border-slate-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-[#0E1117]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="mb-5 flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-zinc-800">
               <div>
-                <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {VI_WORKSPACE.evidence.eyebrow}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -139,36 +171,77 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
             </div>
 
             {/* Metadata Grid */}
-            <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/75 p-4 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
-              <div>
-                <span className="text-slate-500 dark:text-zinc-400">{VI_WORKSPACE.evidence.caseId}</span>{" "}
-                <strong className="text-slate-900 dark:text-zinc-100">{item.case_id}</strong>
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-zinc-400">{VI_WORKSPACE.evidence.customer}</span>{" "}
-                <strong className="text-slate-900 dark:text-zinc-100">{item.customer_id}</strong>
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-zinc-400">{VI_WORKSPACE.evidence.channel}</span>{" "}
-                <strong className="text-slate-900 dark:text-zinc-100">{item.channel}</strong>
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-zinc-400">{VI_WORKSPACE.evidence.product}</span>{" "}
-                <strong className="text-slate-900 dark:text-zinc-100">{item.product_id}</strong>
-              </div>
-              <div className="col-span-2">
-                <span className="text-slate-500 dark:text-zinc-400">{VI_WORKSPACE.evidence.attribution}</span>{" "}
-                <strong className="text-slate-900 dark:text-zinc-100">
-                  {attributionLabelVi(item.attribution_type)}
-                </strong>
-              </div>
-              <div className="col-span-2">
-                <span className="text-slate-500 dark:text-zinc-400">{VI_WORKSPACE.evidence.eventTime}</span>{" "}
-                <strong className="tabular-nums text-slate-900 dark:text-zinc-100">
-                  {formatDateTimeVi(item.event_time)}
-                </strong>
-              </div>
-            </div>
+            {(() => {
+              const caseVal = displayOrUnknown(item.case_id);
+              const custRaw = String(item.customer_id || "").trim();
+              const custLabel = formatCustomerLabel(custRaw);
+              const prodVal = displayOrUnknown(item.product_id);
+              const hasCase = caseVal !== "Chưa rõ";
+              const hasCust = Boolean(custLabel);
+              const hasProd = prodVal !== "Chưa rõ";
+              return (
+                <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/75 p-4 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+                  {!hasCase && !hasCust && !hasProd ? (
+                    <div className="col-span-2 text-slate-600 dark:text-zinc-300">
+                      Chưa liên kết vụ việc / sản phẩm
+                    </div>
+                  ) : (
+                    <>
+                      {hasCase && (
+                        <div>
+                          <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.caseId}</span>{" "}
+                          <strong className="text-slate-900 dark:text-zinc-100">{caseVal}</strong>
+                        </div>
+                      )}
+                      {hasCust && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.customer}</span>{" "}
+                          <strong
+                            title={custRaw}
+                            className="cursor-help text-slate-900 underline decoration-dotted underline-offset-2 dark:text-zinc-100"
+                          >
+                            {custLabel}
+                          </strong>
+                          <button
+                            type="button"
+                            onClick={() => onCopyId(custRaw)}
+                            title={`Sao chép mã khách hàng (${custRaw})`}
+                            aria-label={`Sao chép mã khách hàng ${custRaw}`}
+                            className="cursor-pointer rounded p-0.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                      {hasProd && (
+                        <div>
+                          <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.product}</span>{" "}
+                          <strong className="text-slate-900 dark:text-zinc-100">{prodVal}</strong>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <div>
+                    <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.channel}</span>{" "}
+                    <strong className="text-slate-900 dark:text-zinc-100">
+                      {label(CHANNEL_LABEL, item.channel)}
+                    </strong>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.attribution}</span>{" "}
+                    <strong className="text-slate-900 dark:text-zinc-100">
+                      {label(SOURCE_KIND_LABEL, item.attribution_type)}
+                    </strong>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.eventTime}</span>{" "}
+                    <strong className="tabular-nums text-slate-900 dark:text-zinc-100">
+                      {formatDateTimeVi(item.event_time)}
+                    </strong>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Priority Alert */}
             {item.priority_flag && (
@@ -184,8 +257,8 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
             <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
               {VI_WORKSPACE.evidence.rawTextHeading}
             </div>
-            <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-xs leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
-              <HighlightSpan text={item.full_text} span={activeAspect?.evidence_span} />
+            <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
+              <HighlightSpan text={humanizeBackendText(item.full_text)} span={activeAspect?.evidence_span} />
             </div>
 
             {/* Aspects & Evidence List */}
@@ -194,7 +267,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                 {VI_WORKSPACE.evidence.aspectsHeading(item.aspects?.length || 0)}
               </span>
               {(item.aspects?.length || 0) > 1 && (
-                <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                <span className="text-xs text-slate-500 dark:text-zinc-400">
                   Nhấp từng khía cạnh để tô sáng đoạn trích
                 </span>
               )}
@@ -202,12 +275,13 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
             <div className="space-y-2.5">
               {(item.aspects || []).map((a, idx) => {
                 const isSelected = idx === activeAspectIdx;
+                const snippet = humanizeBackendText(a.evidence_span).trim();
                 return (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setActiveAspectIdx(idx)}
-                    className={`block w-full cursor-pointer rounded-xl border p-3.5 text-left text-xs transition ${
+                    className={`block w-full cursor-pointer rounded-xl border p-3.5 text-left text-sm transition ${
                       isSelected
                         ? "border-emerald-500/60 bg-emerald-50/40 dark:border-emerald-500/50 dark:bg-emerald-500/10"
                         : "border-slate-200 hover:border-slate-300 dark:border-zinc-800 dark:hover:border-zinc-700"
@@ -220,12 +294,13 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                           {sentimentLabelVi(a.sentiment)}
                         </Badge>
                       </div>
-                      <span className="text-[11px] tabular-nums text-slate-400 dark:text-zinc-500">
-                        {VI_WORKSPACE.evidence.confidencePrefix} {(a.confidence * 100).toFixed(0)}% · [{a.span_start}:
-                        {a.span_end}]
+                      <span className="text-xs tabular-nums text-slate-600 dark:text-zinc-300">
+                        {VI_WORKSPACE.evidence.confidencePrefix} {(a.confidence * 100).toFixed(0)}%
                       </span>
                     </div>
-                    <div className="mt-1.5 text-slate-600 dark:text-zinc-300">&ldquo;{a.evidence_span}&rdquo;</div>
+                    <div className="mt-1.5 text-sm text-slate-700 dark:text-zinc-300">
+                      {snippet ? `“${snippet}”` : "Áp dụng cho toàn bộ phản hồi"}
+                    </div>
                   </button>
                 );
               })}

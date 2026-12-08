@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { channelLabelVi, displayOrUnknown } from "@/lib/api";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { OverviewData } from "@/types/voc";
 
@@ -51,7 +52,7 @@ export function FilterBar({ filters, overview, onChange, onRefresh, onReset }: F
           </span>
 
           {activeCount > 0 && (
-            <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               Đang lọc ({activeCount})
             </span>
           )}
@@ -74,7 +75,7 @@ export function FilterBar({ filters, overview, onChange, onRefresh, onReset }: F
             <option value="all">{VI_WORKSPACE.filters.allSites}</option>
             {(overview?.filter_options.sites || []).map((s) => (
               <option key={s} value={s}>
-                {s}
+                {displayOrUnknown(s)}
               </option>
             ))}
           </select>
@@ -87,7 +88,7 @@ export function FilterBar({ filters, overview, onChange, onRefresh, onReset }: F
             <option value="all">{VI_WORKSPACE.filters.allChannels}</option>
             {(overview?.filter_options.channels || []).map((c) => (
               <option key={c} value={c}>
-                {c}
+                {channelLabelVi(c)}
               </option>
             ))}
           </select>

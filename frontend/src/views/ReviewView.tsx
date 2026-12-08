@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { WS_EASE } from "@/components/motion/WorkspaceMotion";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,17 +12,19 @@ import {
   UserCheck,
   XCircle,
 } from "lucide-react";
+import { EmptyWaveState, VoiceWaveLoader } from "@/components/loading";
 import { HighlightSpan } from "@/components/HighlightSpan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { apiRequest, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
+import { apiRequest, channelLabelVi, displayOrUnknown, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
+import { humanizeBackendText, label, ROLE_LABEL } from "@/lib/labels";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { FeedbackItem, RoleType } from "@/types/voc";
 
 interface ReviewViewProps {
   role: RoleType;
-  queue: { total_matching: number; items: FeedbackItem[] };
+  queue: { total_matching: number; priority_total?: number; items: FeedbackItem[] };
   onReload: () => void;
   onToast: (msg: string) => void;
 }
@@ -33,17 +36,22 @@ const saasBtn =
   "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
 
 const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal";
+  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
 export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) {
-  const [reviewerName, setReviewerName] = useState("VoC_Reviewer_SongNhat");
+  const defaultReviewerLabel = `${label(ROLE_LABEL, role)} (bạn)`;
+  const [reviewerName, setReviewerName] = useState(defaultReviewerLabel);
   const [priorityFilter, setPriorityFilter] = useState<"all" | "priority">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
   const [submitting, setSubmitting] = useState<"approve" | "edit" | "reject" | null>(null);
+  const [stampedId, setStampedId] = useState<string>("");
   const [edits, setEdits] = useState<Record<string, { theme: string; sent: string; reason: string }>>({});
+  const reducedMotion = Boolean(useReducedMotion());
+  const listRef = React.useRef<HTMLElement | null>(null);
+  const detailRef = React.useRef<HTMLElement | null>(null);
 
-  const isReadOnly = role === "viewer";
+  const isReadOnly = role === "analyst";
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -70,14 +78,15 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
 
   const activeItem = filteredItems.find((it) => it.record_id === selectedId) || filteredItems[0] || null;
   const priorityCount = (queue.items || []).filter((it) => it.priority_flag).length;
+  const totalPriority = queue.priority_total ?? priorityCount;
 
   const submitDecision = async (it: FeedbackItem, decision: "approve" | "edit" | "reject") => {
     if (isReadOnly) {
-      onToast("Vai trò người xem không có quyền phê duyệt hoặc chỉnh sửa.");
+      onToast("Vai trò Phân tích viên không có quyền phê duyệt hoặc chỉnh sửa.");
       return;
     }
     const ed = edits[it.record_id] || {
-      theme: it.aspects?.[0]?.theme_id || "product_quality",
+      theme: it.aspects?.[0]?.theme_id || "response_time",
       sent: it.aspects?.[0]?.sentiment || "neutral",
       reason: "",
     };
@@ -87,19 +96,32 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
     }
     setSubmitting(decision);
     try {
+      const payload: Record<string, any> = {
+        item_id: (it as any).id ?? it.record_id,
+        record_id: it.record_id,
+        decision: decision === "reject" ? "rejected" : "approved",
+        reviewer:
+          reviewerName.trim() && reviewerName.trim() !== defaultReviewerLabel
+            ? reviewerName.trim()
+            : "VoC_Reviewer_SongNhat",
+        reason: ed.reason,
+      };
+      if (decision === "edit") {
+        payload.themes = [ed.theme];
+        payload.sentiment_hint = ed.sent;
+        payload.aspect_sentiments = { [ed.theme]: ed.sent };
+      }
       await apiRequest("/api/review/decision", role, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          record_id: it.record_id,
-          decision,
-          reviewer: reviewerName.trim() || "VoC_Reviewer_SongNhat",
-          new_theme_id: ed.theme,
-          new_sentiment: ed.sent,
-          reason: ed.reason,
-        }),
+        body: JSON.stringify(payload),
       });
       const actionLabel = decision === "approve" ? "phê duyệt" : decision === "edit" ? "chỉnh sửa" : "từ chối";
+      if (decision === "approve" && !reducedMotion) {
+        setStampedId(it.record_id);
+        await new Promise((r) => window.setTimeout(r, 180));
+        setStampedId("");
+      }
       onToast(`Đã ${actionLabel} bản ghi ${it.record_id}`);
       onReload();
     } catch (e: any) {
@@ -113,8 +135,8 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
     "rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400";
 
   const activeAspect = activeItem?.aspects?.[0] || {
-    theme_id: "product_quality",
-    theme_label: THEME_LABELS.product_quality,
+    theme_id: "response_time",
+    theme_label: THEME_LABELS.response_time,
     sentiment: "neutral",
     evidence_span: "",
     confidence: 0,
@@ -144,9 +166,9 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
             <Badge variant="mixed" className={pillBadge}>
               {formatNumberVi(queue.total_matching)} chờ duyệt
             </Badge>
-            {priorityCount > 0 && (
+            {totalPriority > 0 && (
               <Badge variant="negative" className={pillBadge}>
-                {formatNumberVi(priorityCount)} ưu tiên
+                {formatNumberVi(totalPriority)} ưu tiên
               </Badge>
             )}
           </div>
@@ -194,12 +216,19 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
 
           <div className="flex items-center gap-1.5">
             <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <label
+              htmlFor="review-reviewer-input"
+              className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-zinc-300"
+            >
+              Người kiểm duyệt
+            </label>
             <input
+              id="review-reviewer-input"
               aria-label="Tên người kiểm duyệt"
               value={reviewerName}
               onChange={(e) => setReviewerName(e.target.value)}
-              className={`${ctrlCls} w-44`}
-              placeholder="Tên người kiểm duyệt"
+              className={`${ctrlCls} w-48`}
+              placeholder="Nhập tên người kiểm duyệt..."
             />
           </div>
         </div>
@@ -208,44 +237,101 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
       {isReadOnly && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
           <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>Vai trò người xem chỉ được phép xem hàng đợi, không thể gửi quyết định kiểm duyệt.</span>
+          <span>Vai trò Phân tích viên chỉ được phép xem hàng đợi, không thể gửi quyết định kiểm duyệt.</span>
         </div>
       )}
 
       {/* Empty State */}
       {filteredItems.length === 0 ? (
-        <div className={`${cardShell} py-14 text-center text-xs text-slate-500 dark:text-zinc-400`}>
-          {queue.items.length === 0
-            ? VI_WORKSPACE.review.emptyReview
-            : "Không có bản ghi nào khớp với bộ lọc hiện tại."}
+        <div className={cardShell}>
+          <EmptyWaveState
+            title={
+              queue.items.length === 0
+                ? VI_WORKSPACE.review.emptyReview
+                : "Không có bản ghi nào khớp với bộ lọc hiện tại."
+            }
+          />
         </div>
       ) : (
         /* Master-Detail Layout */
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           {/* Left: Queue List */}
           <section
+            ref={listRef}
             aria-label="Danh sách chờ kiểm duyệt"
             className={`${cardShell} max-h-[680px] overflow-y-auto xl:col-span-5`}
           >
             <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">
+              <AnimatePresence initial={false}>
               {filteredItems.slice(0, 20).map((it) => {
                 const asp = it.aspects?.[0];
                 const isSelected = activeItem?.record_id === it.record_id;
                 return (
-                  <button
+                  <motion.button
+                    layout={!reducedMotion}
+                    initial={reducedMotion ? undefined : { opacity: 0 }}
+                    animate={reducedMotion ? undefined : { opacity: 1 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.22, ease: WS_EASE }}
                     key={it.record_id}
                     type="button"
-                    onClick={() => setSelectedId(it.record_id)}
-                    className={`block w-full cursor-pointer p-4 text-left transition ${
+                    onClick={() => {
+                      setSelectedId(it.record_id);
+                      if (window.innerWidth < 1280) {
+                        requestAnimationFrame(() => {
+                          detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        });
+                      }
+                    }}
+                    className={`relative block w-full cursor-pointer p-4 text-left transition ${
                       isSelected
                         ? "bg-emerald-50/75 dark:bg-emerald-500/12"
                         : "hover:bg-slate-50/80 dark:hover:bg-zinc-900/50"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-semibold text-xs text-slate-900 dark:text-zinc-100">
-                        {it.record_id}
-                      </span>
+                    {stampedId === it.record_id && (
+                      <motion.div
+                        initial={{ scale: 1.2, opacity: 0.7 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.18, ease: WS_EASE }}
+                        className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-emerald-500/15 backdrop-blur-[1px]"
+                      >
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md">
+                          <CheckCircle2 className="h-6 w-6" />
+                        </span>
+                      </motion.div>
+                    )}
+                    <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
+                      {humanizeBackendText(asp?.evidence_span || it.full_text)}
+                    </p>
+
+                    {asp && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="font-medium text-slate-700 dark:text-zinc-200">
+                          {asp.theme_label}
+                        </span>
+                        <Badge variant={sentVariant(asp.sentiment)} className={pillBadge}>
+                          {sentimentLabelVi(asp.sentiment)}
+                        </Badge>
+                        {asp.confidence !== undefined && (
+                          <span className="tabular-nums text-slate-600 dark:text-zinc-300">
+                            {(asp.confidence * 100).toFixed(0)}% tin cậy
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs text-slate-500 dark:text-zinc-400">
+                        {[
+                          it.record_id,
+                          channelLabelVi(it.channel),
+                          displayOrUnknown(it.site) !== "Chưa rõ" ? displayOrUnknown(it.site) : "",
+                          displayOrUnknown(it.product_id) !== "Chưa rõ" ? displayOrUnknown(it.product_id) : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
                       <div className="flex items-center gap-1.5">
                         {it.priority_flag && (
                           <Badge variant="negative" className={pillBadge}>
@@ -257,42 +343,27 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                         </Badge>
                       </div>
                     </div>
-
-                    <div className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
-                      {it.channel} · {it.site} · {it.product_id}
-                    </div>
-
-                    {asp && (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="font-medium text-slate-700 dark:text-zinc-200">
-                          {asp.theme_label}
-                        </span>
-                        <Badge variant={sentVariant(asp.sentiment)} className={pillBadge}>
-                          {sentimentLabelVi(asp.sentiment)}
-                        </Badge>
-                        {asp.confidence !== undefined && (
-                          <span className="tabular-nums text-slate-400 dark:text-zinc-500">
-                            {(asp.confidence * 100).toFixed(0)}% tin cậy
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    <p className="mt-1.5 line-clamp-2 text-xs text-slate-600 dark:text-zinc-300">
-                      {asp?.evidence_span || it.full_text}
-                    </p>
-                  </button>
+                  </motion.button>
                 );
               })}
+              </AnimatePresence>
             </div>
           </section>
 
           {/* Right: Detail & Decision Panel */}
           {activeItem && activeEdit && (
             <section
+              ref={detailRef}
               aria-label="Chi tiết kiểm duyệt"
               className={`${cardShell} space-y-4 p-5 xl:col-span-7`}
             >
+              <button
+                type="button"
+                onClick={() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 xl:hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              >
+                ← Quay lại danh sách
+              </button>
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-zinc-800/80">
                 <div>
                   <div className="flex items-center gap-2">
@@ -304,10 +375,19 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                       Kết quả AI · Chờ xác nhận
                     </Badge>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                    Vụ việc: <strong>{activeItem.case_id}</strong> · Kênh: {activeItem.channel} · Sản phẩm:{" "}
-                    {activeItem.product_id}
-                  </div>
+                  {(() => {
+                    const parts: string[] = [];
+                    const caseVal = displayOrUnknown(activeItem.case_id);
+                    const prodVal = displayOrUnknown(activeItem.product_id);
+                    if (caseVal !== "Chưa rõ") parts.push(`Vụ việc: ${caseVal}`);
+                    parts.push(`Kênh: ${channelLabelVi(activeItem.channel)}`);
+                    if (prodVal !== "Chưa rõ") parts.push(`Sản phẩm: ${prodVal}`);
+                    return (
+                      <div className="mt-1 text-xs text-slate-600 dark:text-zinc-300">
+                        {parts.join(" · ")}
+                      </div>
+                    );
+                  })()}
                 </div>
                 {activeItem.uncertainty_reason && (
                   <Badge variant="neutral" className={pillBadge}>
@@ -330,8 +410,8 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                 <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
                   Văn bản gốc (tô sáng bằng chứng nguồn):
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
-                  <HighlightSpan text={activeItem.full_text} span={activeAspect.evidence_span} />
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
+                  <HighlightSpan text={humanizeBackendText(activeItem.full_text)} span={activeAspect.evidence_span} />
                 </div>
               </div>
 
@@ -352,7 +432,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                           {sentimentLabelVi(a.sentiment)}
                         </Badge>
                       </div>
-                      <div className="mt-1 text-[11px] tabular-nums text-slate-500 dark:text-zinc-400">
+                      <div className="mt-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
                         Độ tin cậy: {(a.confidence * 100).toFixed(0)}%
                       </div>
                     </div>
@@ -367,7 +447,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-zinc-400">
                       Chủ đề xác nhận
                     </label>
                     <select
@@ -389,7 +469,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-zinc-400">
                       Cảm xúc xác nhận
                     </label>
                     <select
@@ -413,7 +493,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-zinc-400">
                     Lý do điều chỉnh / từ chối (bắt buộc tối thiểu 5 ký tự khi Sửa hoặc Từ chối)
                   </label>
                   <input
@@ -431,42 +511,39 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Button
-                    variant="ok"
                     size="sm"
                     disabled={isReadOnly || submitting !== null}
                     onClick={() => submitDecision(activeItem, "approve")}
-                    className={saasBtn}
+                    className={`${saasBtn} border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500`}
                   >
                     {submitting === "approve" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <VoiceWaveLoader size="sm" label="Đang phê duyệt" />
                     ) : (
                       <CheckCircle2 className="h-3.5 w-3.5" />
                     )}
                     Phê duyệt
                   </Button>
                   <Button
-                    variant="warn"
                     size="sm"
                     disabled={isReadOnly || submitting !== null}
                     onClick={() => submitDecision(activeItem, "edit")}
-                    className={saasBtn}
+                    className={`${saasBtn} border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800`}
                   >
                     {submitting === "edit" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <VoiceWaveLoader size="sm" label="Đang lưu chỉnh sửa" />
                     ) : (
                       <Edit3 className="h-3.5 w-3.5" />
                     )}
                     Lưu chỉnh sửa
                   </Button>
                   <Button
-                    variant="danger"
                     size="sm"
                     disabled={isReadOnly || submitting !== null}
                     onClick={() => submitDecision(activeItem, "reject")}
-                    className={saasBtn}
+                    className={`${saasBtn} border-rose-300 bg-white text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-zinc-900 dark:text-rose-400 dark:hover:bg-rose-950/40`}
                   >
                     {submitting === "reject" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <VoiceWaveLoader size="sm" label="Đang từ chối" />
                     ) : (
                       <XCircle className="h-3.5 w-3.5" />
                     )}

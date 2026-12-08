@@ -16,20 +16,22 @@ import {
 } from "lucide-react";
 import { SongNhatMark } from "@/components/brand/SongNhatLogo";
 import { LoginHumanVoiceCanvas } from "@/components/landing/LoginHumanVoiceCanvas";
-import { loginWithCredentials } from "@/lib/api";
+import { HERO_FEEDBACKS } from "@/data/landingSample";
+import { loginWithCredentials, loginWithDemoAccount } from "@/lib/api";
 import type { RoleType } from "@/types/voc";
 
 interface LoginPageProps {
   sessionNotice?: string;
   onSuccess: (role: RoleType, username: string) => void;
   onBackToSite: () => void;
+  onPrefetch?: () => void;
 }
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const QUICK_ROLES = [
   {
-    account: "admin",
+    account: "administrator",
     label: "Quản trị viên",
     hint: "Toàn quyền",
     icon: ShieldCheck,
@@ -37,24 +39,139 @@ const QUICK_ROLES = [
   {
     account: "reviewer",
     label: "Kiểm duyệt viên",
-    hint: "Duyệt nhãn",
+    hint: "Duyệt nhãn & báo cáo",
     icon: UserCheck,
   },
   {
-    account: "viewer",
-    label: "Người xem",
-    hint: "Theo dõi",
+    account: "analyst",
+    label: "Phân tích viên",
+    hint: "Phân tích & đề xuất",
     icon: Users,
   },
 ] as const;
 
-export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageProps) {
+const STORY_EASE = [0.22, 1, 0.36, 1] as const;
+
+function LoginStoryCard({
+  reducedMotion,
+  success,
+}: {
+  reducedMotion: boolean;
+  success: boolean;
+}) {
+  const [sampleIdx, setSampleIdx] = useState(0);
+  const [stage, setStage] = useState<0 | 1 | 2>(reducedMotion ? 2 : 0);
+
+  useEffect(() => {
+    if (reducedMotion || success) {
+      setStage(2);
+      return;
+    }
+    setStage(0);
+    const t1 = window.setTimeout(() => setStage(1), 1500);
+    const t2 = window.setTimeout(() => setStage(2), 2900);
+    const tNext = window.setTimeout(() => {
+      setSampleIdx((i) => (i + 1) % HERO_FEEDBACKS.length);
+    }, 5000);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(tNext);
+    };
+  }, [sampleIdx, reducedMotion, success]);
+
+  const item = HERO_FEEDBACKS[sampleIdx];
+  const masked = reducedMotion || stage >= 1;
+  const tagged = reducedMotion || stage >= 2;
+
+  return (
+    <div className="relative z-10 my-auto flex items-center justify-center py-4">
+      <AnimatePresence mode="wait">
+        {success ? (
+          <motion.div
+            key="login-sn-emblem"
+            initial={reducedMotion ? undefined : { opacity: 0, scale: 0.85 }}
+            animate={reducedMotion ? undefined : { opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25, ease: STORY_EASE }}
+            className="flex flex-col items-center gap-3 rounded-2xl border border-emerald-400/35 bg-[#07110D]/90 px-8 py-6 shadow-2xl"
+          >
+            <SongNhatMark size={52} variant="emerald" />
+            <span className="text-sm font-medium text-emerald-200">
+              Đang mở không gian làm việc…
+            </span>
+          </motion.div>
+        ) : (
+          <motion.div
+            key={item.id}
+            initial={reducedMotion ? undefined : { opacity: 0, y: 8 }}
+            animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.3, ease: STORY_EASE }}
+            className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#060C0A]/88 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-md"
+          >
+            <div className="flex items-center justify-between text-xs text-zinc-400">
+              <span>{item.channel}</span>
+              <span className="font-mono text-emerald-300">{item.deviceCode}</span>
+            </div>
+
+            <p className="mt-3 text-lg leading-relaxed font-normal text-zinc-100">
+              <span>{item.rawPrefix}</span>
+              <span
+                className={
+                  masked
+                    ? "rounded bg-zinc-700 px-1.5 py-0.5 font-mono text-base text-zinc-200"
+                    : "rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-200"
+                }
+              >
+                {masked ? "███████████" : item.piiName}
+              </span>
+              <span> · </span>
+              <span
+                className={
+                  masked
+                    ? "rounded bg-zinc-700 px-1.5 py-0.5 font-mono text-base text-zinc-200"
+                    : "rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-base text-rose-200"
+                }
+              >
+                {masked ? "████████████" : item.piiPhone}
+              </span>
+              <span>{item.rawSuffix}</span>
+            </p>
+
+            <div className="mt-4 flex min-h-[30px] flex-wrap items-center gap-2">
+              {tagged ? (
+                <>
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200">
+                    {item.theme}
+                  </span>
+                  <span className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-medium text-zinc-200">
+                    {item.sentiment}
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-zinc-400">
+                  {masked
+                    ? "Đã che thông tin cá nhân trước khi phân tích…"
+                    : "Tiếp nhận phản hồi nguyên văn…"}
+                </span>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function LoginPage({ sessionNotice, onSuccess, onBackToSite, onPrefetch }: LoginPageProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const [dark, setDark] = useState<boolean>(() => localStorage.getItem("voc-theme") === "dark");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);
+  const [keyPulse, setKeyPulse] = useState(0);
+  const [errorCount, setErrorCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [quickLoading, setQuickLoading] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -81,13 +198,16 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
     setError("");
 
     try {
-      const session = await loginWithCredentials(account.trim(), secret);
+      const session = isQuick
+        ? await loginWithDemoAccount(account.trim())
+        : await loginWithCredentials(account.trim(), secret);
       setSuccess(true);
       window.setTimeout(
         () => onSuccess(session.role, session.username),
-        reducedMotion ? 0 : 260
+        reducedMotion ? 0 : 480
       );
     } catch (err: any) {
+      setErrorCount((c) => c + 1);
       setError(err?.message || "Tên đăng nhập hoặc mật khẩu không chính xác.");
     } finally {
       setLoading(false);
@@ -109,12 +229,22 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#FAF9F6] text-slate-900 transition-colors lg:grid-cols-12 dark:bg-[#080A0D] dark:text-zinc-100">
+    <motion.div
+      animate={reducedMotion ? undefined : { opacity: success ? 0 : 1 }}
+      transition={{ duration: 0.2, ease: EASE }}
+      className="grid min-h-screen grid-cols-1 bg-[#FAF9F6] text-slate-900 transition-colors lg:grid-cols-12 dark:bg-[#080A0D] dark:text-zinc-100"
+    >
       {/* LEFT PANEL (50% Desktop): Electronic Harmonic Wave Canvas */}
       <aside className="hidden p-4 lg:col-span-6 lg:flex">
         <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#030706] p-10 text-zinc-100 xl:p-12">
           <div className="absolute inset-0">
-            <LoginHumanVoiceCanvas activeBoost={inputFocused} successPulse={success} />
+            <LoginHumanVoiceCanvas
+              activeBoost={inputFocused}
+              successPulse={success}
+              loadingPulse={loading || Boolean(quickLoading)}
+              errorShake={errorCount}
+              keyPulse={keyPulse}
+            />
           </div>
 
           {/* Refined Top & Bottom Scrims for Crisp Editorial Legibility */}
@@ -140,6 +270,9 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
               </div>
             </div>
           </motion.div>
+
+          {/* Center Storytelling Card (C1) */}
+          <LoginStoryCard reducedMotion={Boolean(reducedMotion)} success={success} />
 
           {/* Bottom Editorial Headline */}
           <motion.div
@@ -201,7 +334,7 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
         >
           {/* Mobile Brand Mark */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <SongNhatMark size={36} variant="obsidian" />
+            <SongNhatMark size={36} variant="emerald" />
             <div>
               <div className="font-display text-base font-medium text-slate-900 dark:text-zinc-100">
                 Song Nhật
@@ -263,9 +396,15 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
                 autoComplete="username"
                 autoFocus
                 value={username}
-                onFocus={() => setInputFocused(true)}
+                onFocus={() => {
+                  setInputFocused(true);
+                  onPrefetch?.();
+                }}
                 onBlur={() => setInputFocused(false)}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  setKeyPulse((n) => n + 1);
+                }}
                 placeholder="Nhập tài khoản nội bộ"
                 className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[15px] text-slate-900 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-[#059669] focus:ring-4 focus:ring-[#059669]/10 dark:border-zinc-800 dark:bg-[#12151B] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/15"
               />
@@ -285,9 +424,15 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
-                  onFocus={() => setInputFocused(true)}
+                  onFocus={() => {
+                  setInputFocused(true);
+                  onPrefetch?.();
+                }}
                   onBlur={() => setInputFocused(false)}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setKeyPulse((n) => n + 1);
+                  }}
                   placeholder="Nhập mật khẩu"
                   className="h-12 w-full rounded-xl border border-slate-200 bg-white pr-12 pl-4 text-[15px] text-slate-900 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-[#059669] focus:ring-4 focus:ring-[#059669]/10 dark:border-zinc-800 dark:bg-[#12151B] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/15"
                 />
@@ -347,6 +492,7 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
                       key={item.account}
                       type="button"
                       disabled={loading || Boolean(quickLoading) || success}
+                      onMouseEnter={() => onPrefetch?.()}
                       onClick={() => completeLogin(item.account, "", true)}
                       className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-3 text-center transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-[#12151B] dark:hover:border-zinc-700 dark:hover:bg-zinc-800/70"
                     >
@@ -358,7 +504,7 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
                       <span className="text-xs font-medium text-slate-800 dark:text-zinc-200">
                         {item.label}
                       </span>
-                      <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                      <span className="text-xs text-slate-400 dark:text-zinc-500">
                         {item.hint}
                       </span>
                     </button>
@@ -374,6 +520,6 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
           Song Nhật · Voice of Customer Intelligence
         </div>
       </main>
-    </div>
+    </motion.div>
   );
 }

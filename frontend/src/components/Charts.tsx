@@ -278,7 +278,7 @@ export function TopThemesGrid({
           >
             <span className="mb-1 text-xs font-semibold leading-snug">{t.theme_label}</span>
             <span className="text-sm font-bold tabular-nums">
-              {t.item_count} <span className="text-[11px] font-normal">({t.item_share_pct}%)</span>
+              {t.item_count} <span className="text-xs font-normal">({t.item_share_pct}%)</span>
             </span>
           </button>
         );

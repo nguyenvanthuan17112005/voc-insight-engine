@@ -11,6 +11,24 @@
     />
     <link rel="icon" type="image/svg+xml" href="/songnhat-logo.svg" />
     <title>Song Nhật — Voice of Customer Intelligence</title>
+    <style>
+      html, body { margin: 0; }
+    </style>
+    <script>
+      try {
+        var h = window.location.hash || "";
+        var isPublic = h === "" || h === "#" || h === "#platform" || h === "#features" || h === "#technology" || h === "#about";
+        var isDark = localStorage.getItem("voc-theme") === "dark";
+        if (isDark) {
+          document.documentElement.classList.add("dark");
+        }
+        if (isPublic) {
+          document.documentElement.style.backgroundColor = "#040605";
+        } else {
+          document.documentElement.style.backgroundColor = isDark ? "#0A0A0C" : "#F4F3EE";
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-[#F4F3EE] text-[#09090B] antialiased dark:bg-[#0A0A0C] dark:text-[#F4F4F5]">
     <div id="root"></div>

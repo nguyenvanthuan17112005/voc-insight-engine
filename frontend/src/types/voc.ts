@@ -1,4 +1,4 @@
-export type RoleType = "admin" | "reviewer" | "viewer";
+export type RoleType = "analyst" | "reviewer" | "administrator";
 
 export type ViewType =
   | "overview"

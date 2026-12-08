@@ -10,7 +10,7 @@ export const VI_VN = {
     overview: "Tổng quan",
     explorer: "Phản hồi khách hàng",
     themes: "Chủ đề và cảm xúc",
-    review: "Kiểm duyệt kết quả AI",
+    review: "Kiểm duyệt AI",
     priority: "Phản ánh cần ưu tiên",
     intake: "Nhập liệu và xử lý lỗi",
     reports: "Báo cáo và xuất dữ liệu",
@@ -18,10 +18,10 @@ export const VI_VN = {
     copilot: "Trợ lý phân tích AI",
   } satisfies Record<ViewType, string>,
   roles: {
-    label: "Vai trò truy cập (RBAC)",
-    admin: "Quản trị / Trưởng nhóm VoC",
-    reviewer: "Chuyên viên kiểm duyệt",
-    viewer: "Người xem giới hạn",
+    label: "Vai trò truy cập",
+    administrator: "Quản trị viên",
+    reviewer: "Kiểm duyệt viên",
+    analyst: "Phân tích viên",
   },
   topbar: {
     liveBadge: "TRỰC TIẾP",
@@ -77,11 +77,18 @@ export const VI_VN = {
   },
 } as const;
 
+export function formatCount(n: number | string | null | undefined): string {
+  if (n === null || n === undefined || n === "") return "—";
+  const num = typeof n === "number" ? n : Number(n);
+  if (!Number.isFinite(num)) return String(n);
+  return Math.round(num).toLocaleString("vi-VN");
+}
+
 export function formatNumberVi(n: number | string | null | undefined): string {
   if (n === null || n === undefined || n === "") return "—";
   const num = typeof n === "number" ? n : Number(n);
   if (Number.isNaN(num)) return String(n);
-  return num.toLocaleString("vi-VN");
+  return Number.isInteger(num) ? Math.round(num).toLocaleString("vi-VN") : num.toLocaleString("vi-VN");
 }
 
 export function sentimentLabelVi(s: string): string {

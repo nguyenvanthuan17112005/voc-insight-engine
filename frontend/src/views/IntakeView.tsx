@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, quarantineReasonVi } from "@/lib/api";
+import { formatSourceLabel, SOURCE_NAME_LABEL, label as mapLabel } from "@/lib/labels";
 import { formatNumberVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { RoleType } from "@/types/voc";
@@ -30,19 +31,19 @@ const saasBtn =
   "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
 
 const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-[11px] font-medium normal-case tracking-normal";
+  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
 const SCHEMA_GUIDES: Record<string, { label: string; columns: string }> = {
   service_case_feedback: {
-    label: "Phản hồi vụ việc dịch vụ (service_case_feedback)",
+    label: mapLabel(SOURCE_NAME_LABEL, "service_case_feedback"),
     columns: "record_id, case_id, customer_id, channel, site, product_id, event_time, text",
   },
   curated_correspondence: {
-    label: "Trao đổi B2B chọn lọc (curated_correspondence)",
+    label: mapLabel(SOURCE_NAME_LABEL, "curated_correspondence"),
     columns: "record_id, case_id, customer_id, channel, site, product_id, event_time, text",
   },
   survey_response: {
-    label: "Phản hồi khảo sát khách hàng (survey_response)",
+    label: mapLabel(SOURCE_NAME_LABEL, "survey_response"),
     columns: "record_id, customer_id, channel, site, product_id, event_time, nps_score, text",
   },
 };
@@ -56,7 +57,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
   const [lastError, setLastError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const isReadOnly = role === "viewer";
+  const isReadOnly = false;
   const reconciliation: any[] = data?.coverage?.reconciliation || [];
   const quarantineRows: any[] = data?.quarantine_rows || [];
   const quarantineCount = Number(data?.quarantine_count ?? quarantineRows.length ?? 0);
@@ -66,7 +67,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
 
   const runAction = async (mode: "validate" | "ingest", endpoint: string, okMsg: string) => {
     if (isReadOnly) {
-      onToast("Vai trò người xem không có quyền kiểm định hoặc nạp dữ liệu.");
+      onToast("Vai trò hiện tại không có quyền kiểm định hoặc nạp dữ liệu.");
       return;
     }
     if (!file) {
@@ -123,7 +124,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
           <div className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-zinc-50">
             {formatNumberVi(totalExpected)}
           </div>
-          <div className="mt-1 text-[11.5px] text-slate-500 dark:text-zinc-400">
+          <div className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
             Lô hiện tại: {data?.coverage?.batch_id || "Dữ liệu trực tuyến"}
           </div>
         </div>
@@ -140,7 +141,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
           <div className="mt-2 font-display text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatNumberVi(totalAccepted)}
           </div>
-          <div className="mt-1 text-[11.5px] text-emerald-700 dark:text-emerald-400">
+          <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
             {totalExpected > 0
               ? `Đạt ${((totalAccepted / totalExpected) * 100).toFixed(1)}% tổng dòng`
               : "Sẵn sàng tiếp nhận"}
@@ -159,7 +160,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
           <div className="mt-2 font-display text-2xl font-bold tabular-nums text-rose-700 dark:text-rose-400">
             {formatNumberVi(quarantineCount)}
           </div>
-          <div className="mt-1 text-[11.5px] text-rose-700 dark:text-rose-400">
+          <div className="mt-1 text-xs text-rose-700 dark:text-rose-400">
             Giữ nguyên văn bản lỗi để kiểm tra
           </div>
         </div>
@@ -182,7 +183,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
             {isReadOnly && (
               <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
                 <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>Vai trò người xem hiện ở chế độ chỉ đọc. Chuyển sang Quản trị viên hoặc Chuyên viên để nhập liệu.</span>
+                <span>Vai trò hiện tại ở chế độ chỉ đọc. Chuyển sang Quản trị viên hoặc Chuyên viên kiểm duyệt để nhập liệu.</span>
               </div>
             )}
 
@@ -213,9 +214,9 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                 <Info className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 Hướng dẫn định dạng CSV
               </div>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11.5px] text-slate-600 dark:text-zinc-400">
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-slate-600 dark:text-zinc-400">
                 <li>Mã hóa UTF-8, dòng đầu tiên chứa tiêu đề cột chuẩn:</li>
-                <li className="font-mono text-[11px] text-slate-700 dark:text-zinc-300">
+                <li className="font-mono text-xs text-slate-700 dark:text-zinc-300">
                   {SCHEMA_GUIDES[schema]?.columns}
                 </li>
                 <li>Các dòng thiếu mã hoặc vượt ngưỡng độ dài sẽ được chuyển vào hàng đợi cách ly, không tự động cắt cụt.</li>
@@ -256,7 +257,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                   <span className="text-slate-500 dark:text-zinc-400">
                     ({(file.size / 1024).toFixed(1)} KB)
                   </span>
-                  <div className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <div className="mt-0.5 text-xs text-emerald-700 dark:text-emerald-400">
                     Nhấp để đổi tệp CSV khác
                   </div>
                 </div>
@@ -306,38 +307,38 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                   <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                     Kết quả kiểm định &amp; xử lý
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    {lastResult.report?.schema || lastResult.schema || schema}
+                  <span className="text-xs text-slate-500 dark:text-zinc-400">
+                    {formatSourceLabel(lastResult.report?.schema || lastResult.schema || schema)}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-lg bg-white p-2.5 dark:bg-[#181B22]">
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">Đã nhận</div>
+                    <div className="text-xs text-slate-500 dark:text-zinc-400">Đã nhận</div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums text-slate-900 dark:text-zinc-100">
                       {formatNumberVi(lastResult.report?.received ?? 0)}
                     </div>
                   </div>
                   <div className="rounded-lg bg-white p-2.5 dark:bg-[#181B22]">
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">Hợp lệ</div>
+                    <div className="text-xs text-slate-500 dark:text-zinc-400">Hợp lệ</div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                       {formatNumberVi(lastResult.report?.accepted ?? 0)}
                     </div>
                   </div>
                   <div className="rounded-lg bg-white p-2.5 dark:bg-[#181B22]">
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">Trùng lặp</div>
+                    <div className="text-xs text-slate-500 dark:text-zinc-400">Trùng lặp</div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums text-amber-700 dark:text-amber-300">
                       {formatNumberVi(lastResult.report?.duplicate_retries ?? 0)}
                     </div>
                   </div>
                   <div className="rounded-lg bg-white p-2.5 dark:bg-[#181B22]">
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">Cách ly lỗi</div>
+                    <div className="text-xs text-slate-500 dark:text-zinc-400">Cách ly lỗi</div>
                     <div className="mt-0.5 text-base font-semibold tabular-nums text-rose-700 dark:text-rose-400">
                       {formatNumberVi(lastResult.report?.quarantined ?? 0)}
                     </div>
                   </div>
                 </div>
                 {lastResult.report?.reasons && Object.keys(lastResult.report.reasons).length > 0 && (
-                  <div className="rounded-lg bg-white/90 p-2.5 text-[11px] text-slate-600 dark:bg-[#181B22] dark:text-zinc-300">
+                  <div className="rounded-lg bg-white/90 p-2.5 text-xs text-slate-600 dark:bg-[#181B22] dark:text-zinc-300">
                     <span className="font-semibold">Lý do cách ly: </span>
                     {Object.entries(lastResult.report.reasons)
                       .map(([k, v]) => `${k} (${v})`)
@@ -367,7 +368,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
             ) : (
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                     <th className="p-2.5">{VI_WORKSPACE.intake.colSource}</th>
                     <th className="p-2.5 text-right">{VI_WORKSPACE.intake.colExpected}</th>
                     <th className="p-2.5 text-right">{VI_WORKSPACE.intake.colAccepted}</th>
@@ -377,7 +378,9 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
                   {reconciliation.map((r: any) => (
                     <tr key={r.source_file}>
-                      <td className="p-2.5 font-medium text-slate-800 dark:text-zinc-200">{r.source_file}</td>
+                      <td className="p-2.5 font-medium text-slate-800 dark:text-zinc-200">
+                        {formatSourceLabel(r.source_file)}
+                      </td>
                       <td className="p-2.5 text-right tabular-nums text-slate-600 dark:text-zinc-300">
                         {formatNumberVi(Number(r.rows_expected || 0))}
                       </td>
@@ -418,7 +421,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-[11px] font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
                     <th className="px-4 py-3">{VI_WORKSPACE.intake.colSource}</th>
                     <th className="px-4 py-3">{VI_WORKSPACE.intake.colRecordId}</th>
                     <th className="px-4 py-3">{VI_WORKSPACE.intake.colReason}</th>
@@ -428,13 +431,19 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
                   {quarantineRows.map((q: any, idx: number) => (
                     <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
-                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{q._source_file || "—"}</td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">
+                        {formatSourceLabel(q._source_file) || "—"}
+                      </td>
                       <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">
                         {q.record_id || "Thiếu mã"}
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant="negative" className={pillBadge}>
-                          {q.quarantine_reason || q.reason || "Không hợp lệ"}
+                        <Badge
+                          variant="negative"
+                          className={pillBadge}
+                          title={q.quarantine_reason || q.reason || ""}
+                        >
+                          {quarantineReasonVi(q.quarantine_reason || q.reason)}
                         </Badge>
                       </td>
                       <td className="max-w-md px-4 py-3 text-slate-600 dark:text-zinc-300">
@@ -453,11 +462,17 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                     <span className="font-semibold text-slate-900 dark:text-zinc-100">
                       {q.record_id || "Thiếu mã"}
                     </span>
-                    <Badge variant="negative" className={pillBadge}>
-                      {q.quarantine_reason || q.reason || "Không hợp lệ"}
+                    <Badge
+                      variant="negative"
+                      className={pillBadge}
+                      title={q.quarantine_reason || q.reason || ""}
+                    >
+                      {quarantineReasonVi(q.quarantine_reason || q.reason)}
                     </Badge>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">{q._source_file || "—"}</div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-400">
+                    {formatSourceLabel(q._source_file) || "—"}
+                  </div>
                   <p className="text-slate-600 dark:text-zinc-300">{String(q.text || "").slice(0, 140)}</p>
                 </div>
               ))}

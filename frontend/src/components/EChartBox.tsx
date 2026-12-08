@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
+import { useReducedMotion } from "motion/react";
+import { echarts, type EChartsOption } from "@/lib/echarts";
 
 export interface ChartSpec {
   type: "bar" | "pie" | "line";
@@ -21,21 +22,27 @@ export function EChartBox({
   height?: number;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = Boolean(useReducedMotion());
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const chart = echarts.init(el);
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el);
     const isDark = document.documentElement.classList.contains("dark");
     const textColor = isDark ? "#cbd5e1" : "#334155";
     const splitColor = isDark ? "rgba(148,163,184,0.16)" : "rgba(15,23,42,0.08)";
     const palette = ["#4f46e5", "#ef4444", "#10b981", "#f59e0b", "#0ea5e9", "#8b5cf6"];
     const cats = spec.labels || spec.categories || [];
 
-    let option: echarts.EChartsOption;
+    let option: EChartsOption;
     if (spec.type === "pie") {
       const firstSeries = spec.series[0] || { name: "Count", data: [] };
       option = {
+        animation: !reducedMotion,
+        animationDuration: 700,
+        animationEasing: "cubicOut",
+        animationDurationUpdate: 300,
+        animationEasingUpdate: "cubicOut",
         backgroundColor: "transparent",
         tooltip: { trigger: "item" },
         legend: { bottom: 0, textStyle: { color: textColor, fontSize: 11 } },
@@ -55,6 +62,11 @@ export function EChartBox({
       };
     } else {
       option = {
+        animation: !reducedMotion,
+        animationDuration: 700,
+        animationEasing: "cubicOut",
+        animationDurationUpdate: 300,
+        animationEasingUpdate: "cubicOut",
         backgroundColor: "transparent",
         tooltip: { trigger: "axis" },
         legend:
