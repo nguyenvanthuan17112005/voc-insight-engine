@@ -528,6 +528,35 @@ def make_handler(store):
                     )
                     return
 
+                if path == "/api/auth/demo-login":
+                    env = os.environ.get("VOC_ENV", "development").strip().lower()
+                    if env == "production" or not demo_accounts_enabled():
+                        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Demo login bị tắt trong môi trường hiện tại."})
+                        return
+                    body = self._read_json()
+                    uname = (body.get("username") or "").strip().lower()
+                    allowed = {c["username"].strip().lower() for c in default_demo_credentials()}
+                    if not uname or uname not in allowed:
+                        self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Tài khoản demo không hợp lệ."})
+                        return
+                    sess = store.demo_login(uname)
+                    if not sess:
+                        self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Tài khoản demo chưa sẵn sàng hoặc đã bị thu hồi."})
+                        return
+                    cookie = f"{SESSION_COOKIE_NAME}={sess['token']}; HttpOnly; SameSite=Lax; Path=/"
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "token": sess["token"],
+                            "username": sess["username"],
+                            "display_name": sess["display_name"],
+                            "role": sess["role"],
+                            "expires_at": sess["expires_at"],
+                        },
+                        extra_headers=[("Set-Cookie", cookie)],
+                    )
+                    return
+
                 if path == "/api/auth/logout":
                     token = self._extract_token()
                     if token:
@@ -700,8 +729,8 @@ def make_handler(store):
                     return
 
                 if path == "/api/reports/generate":
-                    if normalize_role(role) not in {"analyst", "reviewer", "admin"}:
-                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "SEC 01: Không có quyền tạo báo cáo."})
+                    if normalize_role(role) not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "SEC 01: Chỉ Reviewer hoặc Administrator được tạo báo cáo."})
                         return
                     body = self._read_json()
                     report = store.create_report(

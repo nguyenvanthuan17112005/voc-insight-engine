@@ -170,18 +170,7 @@ def create_user(conn, username, password, role, display_name=""):
     return {"username": uname, "display_name": (display_name or uname).strip(), "role": r, "is_active": True}
 
 
-def authenticate_user(conn, username, password):
-    uname = (username or "").strip().lower()
-    if not uname or not password:
-        return None
-    row = conn.execute("SELECT * FROM users WHERE username = ?", (uname,)).fetchone()
-    if not row:
-        return None
-    if not row["is_active"] or row["revoked_at"]:
-        return None
-    if not verify_password(password, row["password_hash"], row["salt"]):
-        return None
-
+def _create_session_for_row(conn, row):
     ttl_hours = int(os.environ.get("VOC_SESSION_TTL_HOURS", str(DEFAULT_SESSION_TTL_HOURS)))
     now_dt = datetime.now(timezone.utc)
     now_iso = now_dt.isoformat(timespec="seconds")
@@ -204,6 +193,35 @@ def authenticate_user(conn, username, password):
         "role": row["role"],
         "expires_at": expires_iso,
     }
+
+
+def authenticate_user(conn, username, password):
+    uname = (username or "").strip().lower()
+    if not uname or not password:
+        return None
+    row = conn.execute("SELECT * FROM users WHERE username = ?", (uname,)).fetchone()
+    if not row:
+        return None
+    if not row["is_active"] or row["revoked_at"]:
+        return None
+    if not verify_password(password, row["password_hash"], row["salt"]):
+        return None
+    return _create_session_for_row(conn, row)
+
+
+def authenticate_demo_user(conn, username):
+    """Issue a session for an enabled demo account without password when not in production."""
+    env = os.environ.get("VOC_ENV", "development").strip().lower()
+    if env == "production" or not demo_accounts_enabled():
+        return None
+    uname = (username or "").strip().lower()
+    allowed = {c["username"].strip().lower() for c in default_demo_credentials()}
+    if not uname or uname not in allowed:
+        return None
+    row = conn.execute("SELECT * FROM users WHERE username = ?", (uname,)).fetchone()
+    if not row or not row["is_active"] or row["revoked_at"]:
+        return None
+    return _create_session_for_row(conn, row)
 
 
 def resolve_session(conn, raw_token):

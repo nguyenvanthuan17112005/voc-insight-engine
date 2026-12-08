@@ -52,13 +52,13 @@ export function PublicHeader({
         >
           <SongNhatMark
             size={28}
-            variant="minimal"
-            className="text-white transition-transform duration-300 group-hover:scale-105"
+            variant="emerald"
+            className="transition-transform duration-300 group-hover:scale-105"
           />
           <span className="font-display text-sm font-semibold tracking-tight text-white transition-colors group-hover:text-emerald-300">
             Song Nhật
           </span>
-          <span className="hidden rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-300 sm:inline-block">
+          <span className="hidden rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-300 sm:inline-block">
             VoC
           </span>
         </button>
@@ -103,9 +103,9 @@ export function PublicHeader({
           </button>
           <MagneticButton
             onClick={onEnterWorkspace}
-            className="rounded-lg px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider"
+            className="rounded-lg px-4 py-1.5 font-sans text-xs font-semibold normal-case tracking-normal"
           >
-            Mở Console →
+            Vào hệ thống →
           </MagneticButton>
           <button
             type="button"
@@ -179,12 +179,12 @@ export function PublicFooter({
         <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-6">
           <div>
             <div className="flex items-center gap-2.5">
-              <SongNhatMark size={24} variant="minimal" className="text-white" />
+              <SongNhatMark size={24} variant="emerald" />
               <span className="font-display text-sm font-semibold tracking-tight text-white">
                 Song Nhật
               </span>
             </div>
-            <p className="mt-1.5 font-mono text-[11px] text-zinc-400">
+            <p className="mt-1.5 font-mono text-xs text-zinc-400">
               Voice of Customer Intelligence · Dữ liệu nội bộ · Tuân thủ kiểm toán
             </p>
           </div>
@@ -211,15 +211,15 @@ export function PublicFooter({
             <button
               type="button"
               onClick={onEnterWorkspace}
-              className="cursor-pointer rounded-lg border border-emerald-400 bg-emerald-500 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 transition hover:bg-emerald-400"
+              className="cursor-pointer rounded-lg border border-emerald-400 bg-emerald-500 px-4 py-2 font-sans text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
             >
-              Mở Console →
+              Vào hệ thống →
             </button>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] uppercase tracking-widest text-zinc-500">
-          <span>RUST AXUM · POSTGRESQL 16 · PYTHON AI CORE</span>
-          <span>ASCII-MAGIC-ART · MOTION · LENIS</span>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+          <span>Dữ liệu nội bộ · Phân tích có kiểm chứng</span>
+          <span>Xử lý nội bộ · Kiểm soát con người</span>
         </div>
       </div>
     </footer>

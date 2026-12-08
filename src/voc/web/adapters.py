@@ -134,15 +134,73 @@ def build_overview_payload(store, role, params=None):
     item_count = int(raw_units.get("items") or len(accepted) or 0)
     known_case_count = int(raw_units.get("cases") or 0)
     known_customer_count = int(raw_units.get("known_customers") or 0)
-    needs_review_items = int(review_counts.get("needs_review") or 0)
+    needs_review_items = int(
+        review_counts.get("pending")
+        if "pending" in review_counts
+        else (review_counts.get("needs_review") or sum(1 for i in accepted if i.get("review_status") == "pending"))
+    )
     priority_flagged_items = int(summary.get("priority_count") or 0)
     reviewed_coverage_pct = round((reviewed_items / item_count) * 100, 1) if item_count > 0 else 0.0
 
     sentiment_overview = {"positive": 0, "neutral": 0, "mixed": 0, "negative": 0}
+    channel_counts = {}
+    site_buckets = {}
+    period_sent = {}
     for it in accepted:
         s = (it.get("sentiment_hint") or "neutral").lower()
         if s in sentiment_overview:
             sentiment_overview[s] += 1
+        ch = (it.get("channel") or "Chưa rõ").strip() or "Chưa rõ"
+        channel_counts[ch] = channel_counts.get(ch, 0) + 1
+        site_name = (it.get("site") or "Chưa rõ").strip() or "Chưa rõ"
+        sb = site_buckets.setdefault(site_name, {"site": site_name, "total": 0, "positive": 0, "neutral": 0, "mixed": 0, "negative": 0, "custs": set()})
+        sb["total"] += 1
+        if s in sb:
+            sb[s] += 1
+        if (it.get("customer_key") or "").strip():
+            sb["custs"].add(it["customer_key"].strip())
+        ev = (it.get("event_time") or "").strip()
+        if len(ev) >= 7:
+            per = ev[:7]
+            ps = period_sent.setdefault(per, {"positive": 0, "negative": 0})
+            if s == "positive":
+                ps["positive"] += 1
+            elif s == "negative":
+                ps["negative"] += 1
+
+    regional_sentiment = [
+        {
+            "site": v["site"],
+            "total": v["total"],
+            "positive": v["positive"],
+            "neutral": v["neutral"],
+            "mixed": v["mixed"],
+            "negative": v["negative"],
+        }
+        for v in sorted(site_buckets.values(), key=lambda x: -x["total"])
+        if len(v["custs"]) >= 5 or v["site"] == "Chưa rõ"
+    ]
+    trends_raw = summary.get("trends") or {}
+    raw_series = trends_raw.get("series") if isinstance(trends_raw, dict) else (trends_raw if isinstance(trends_raw, list) else [])
+    trend_series = []
+    for entry in raw_series or []:
+        per = str(entry.get("period") or entry.get("date") or "")
+        if not per:
+            continue
+        ps = period_sent.get(per, {})
+        trend_series.append({
+            "date": per,
+            "period": per,
+            "items": 0 if entry.get("suppressed") else int(entry.get("items") or entry.get("count") or 0),
+            "positive": int(entry.get("positive") if entry.get("positive") is not None else ps.get("positive", 0)),
+            "negative": int(entry.get("negative") if entry.get("negative") is not None else ps.get("negative", 0)),
+            "suppressed": bool(entry.get("suppressed")),
+        })
+    unknown_event_time_items = int(
+        (trends_raw.get("unknown_date_excluded") if isinstance(trends_raw, dict) else 0)
+        or raw_units.get("unknown_event_dates")
+        or 0
+    )
 
     # Detect missing schemas -> "unavailable"
     present_schemas = {i.get("schema_name") for i in accepted}
@@ -164,8 +222,13 @@ def build_overview_payload(store, role, params=None):
             "display": "[SUPPRESSED <5 KH]" if suppressed else str(t.get("count") or 0),
         })
 
-    nps_info = summary.get("nps") or {}
+    nps_info = summary.get("nps")
     csat_info = summary.get("csat") or {}
+    nps_is_dict = isinstance(nps_info, dict)
+    nps_available = bool(nps_info.get("available")) if nps_is_dict else (nps_info is not None)
+    nps_score = nps_info.get("score") if nps_is_dict else nps_info
+    nps_valid_resp = int((nps_info.get("valid_responses") if nps_is_dict else 0) or summary.get("rating_count") or 0)
+    nps_out = nps_info if nps_is_dict else {"available": nps_available, "score": nps_score, "valid_responses": nps_valid_resp}
     return {
         "role": canonical_role(role),
         "synthetic_notice": True,
@@ -197,22 +260,27 @@ def build_overview_payload(store, role, params=None):
             "known_customers": known_customer_count,
             "needs_review_items": needs_review_items,
             "priority_flagged_items": priority_flagged_items,
+            "unknown_event_time_items": unknown_event_time_items,
             "total_aspect_labels": sum(len(i.get("themes") or []) for i in accepted),
         },
         "sentiment_overview": sentiment_overview,
+        "channel_counts": channel_counts,
+        "regional_sentiment": regional_sentiment,
         "themes": themes_out,
         "theme_metrics": themes_out,
-        "nps": nps_info,
+        "nps": nps_out,
         "survey_nps": {
-            "available": bool(nps_info.get("available")),
-            "nps_score": nps_info.get("score"),
-            "valid_responses": int(nps_info.get("valid_responses") or summary.get("rating_count") or 0),
+            "available": nps_available,
+            "nps_score": nps_score,
+            "valid_responses": nps_valid_resp,
             "promoters": int((summary.get("nps_breakdown") or {}).get("promoters") or 0),
             "passives": int((summary.get("nps_breakdown") or {}).get("passives") or 0),
             "detractors": int((summary.get("nps_breakdown") or {}).get("detractors") or 0),
         },
         "csat": csat_info,
-        "trends": summary.get("trends") or [],
+        "trends": trends_raw,
+        "trend_series": trend_series,
+        "trend_unit": (trends_raw.get("granularity") if isinstance(trends_raw, dict) else None) or "month",
         "filter_options": {
             "periods": sorted({(i.get("event_time") or "")[:7] for i in accepted if len(i.get("event_time") or "") >= 7}),
             "channels": sorted({i.get("channel") or "unknown" for i in accepted}),
@@ -257,6 +325,7 @@ def build_review_queue_payload(store, role, params):
         matching = [i for i in accepted if i.get("review_status") == "pending"]
     return {
         "total_matching": len(matching),
+        "priority_total": sum(1 for i in matching if i.get("priority_flags")),
         "unanalyzed_total": sum(1 for i in accepted if i.get("is_oversized")) + len(quarantined),
         "synthetic_notice": True,
         "items": [_serialize_frontend_item(i, role) for i in matching[:limit]],
@@ -270,33 +339,122 @@ def build_intake_payload(store, role):
     present_schemas = {i.get("schema_name") for i in accepted}
     expected_schemas = ["service_case_feedback", "curated_correspondence", "survey_response"]
     missing = [s for s in expected_schemas if s not in present_schemas]
+    manifest = summary.get("manifest") or {}
+    recent_batches = summary.get("recent_batches") or []
+    reconciliation = [
+        {
+            "batch_id": b.get("batch_id") or "",
+            "source_file": f"{b.get('source_name') or 'csv'} ({b.get('schema_name') or ''})",
+            "schema_name": b.get("schema_name") or "",
+            "rows_expected": int(b.get("received") or 0),
+            "rows_accepted": int(b.get("accepted") or 0),
+            "rows_quarantined": int(b.get("quarantined") or 0),
+            "created_at": b.get("created_at") or "",
+        }
+        for b in recent_batches
+    ]
+    quarantine_rows = [
+        {
+            "_source_file": q.get("schema_name") or q.get("channel") or "csv",
+            "record_id": q.get("record_id") or "",
+            "quarantine_reason": q.get("quarantine_reason") or "Không hợp lệ",
+            "reason": q.get("quarantine_reason") or "Không hợp lệ",
+            "text": q.get("text") or "",
+        }
+        for q in quarantined[:50]
+    ]
     return {
         "synthetic_notice": True,
-        "manifest": summary.get("manifest") or {},
+        "manifest": manifest,
         "missing_sources": missing,
         "coverage_status": "unavailable" if missing else "complete",
+        "coverage": {
+            "batch_id": f"{int(manifest.get('batches') or len(recent_batches))} lô dữ liệu",
+            "reconciliation": reconciliation,
+        },
+        "quarantine_rows": quarantine_rows,
+        "quarantine_count": len(quarantined),
         "unanalyzed_items": [_serialize_frontend_item(i, role) for i in quarantined[:30]],
         "quarantined_count": len(quarantined),
     }
 
 
 def build_reports_payload(store, role):
-    reports = store.list_reports(role=role)
+    raw_reports = store.list_reports(role=role)
+    reports = []
+    for r in raw_reports:
+        rc = dict(r)
+        rc.setdefault("report_id", str(r.get("id") or ""))
+        rc.setdefault("named_owner", r.get("owner") or r.get("approved_by") or "Chưa gán")
+        rc.setdefault("snapshot_id", r.get("created_at") or "")
+        reports.append(rc)
+
+    latest_bundle = None
+    if reports:
+        r0 = reports[0]
+        ov = build_overview_payload(store, role)
+        raw_claims = ((r0.get("structured") or {}).get("claims") or [])
+        claims_out = [
+            {
+                "claim_id": f"CLM-{idx + 1:02d}",
+                "statement": cl.get("text") or cl.get("statement") or "",
+                "evidence_ref": cl.get("evidence_ref") or "",
+                "theme_label": THEME_LABELS_VI.get(cl.get("theme_name") or "", cl.get("theme_name") or "Tổng hợp"),
+                "sentiment": cl.get("sentiment") or "neutral",
+            }
+            for idx, cl in enumerate(raw_claims)
+        ]
+        latest_bundle = {
+            "report_id": r0.get("id"),
+            "snapshot_id": r0.get("snapshot_id") or r0.get("created_at") or "",
+            "units": ov["units"],
+            "survey_nps": ov["survey_nps"],
+            "claims": claims_out,
+        }
+
     return {
         "synthetic_notice": True,
         "allowed_states": ["draft", "under_review", "approved", "rejected", "superseded"],
+        "latest_bundle": latest_bundle,
         "reports": reports,
     }
 
 
+RFP_EXCLUSIONS = [
+    {"code": "EX-01", "title": "Không tự động gửi tin nhắn hoặc email trả lời khách hàng"},
+    {"code": "EX-02", "title": "Không ghi ngược dữ liệu vào hệ thống CRM / ERP nguồn"},
+    {"code": "EX-03", "title": "Không tự động gộp hồ sơ khách hàng thiếu mã định danh"},
+    {"code": "EX-04", "title": "Không tự kết luận nguyên nhân gốc rễ sự cố kỹ thuật"},
+    {"code": "EX-05", "title": "Không tư vấn kỹ thuật hoặc hướng dẫn sửa chữa thiết bị"},
+    {"code": "EX-06", "title": "Không chấm điểm, xếp hạng hay đánh giá KPI nhân viên"},
+]
+
+
 def build_governance_payload(store, role):
     is_priv = _is_privileged(role)
+    taxonomy_rows = []
+    for t in load_taxonomy(store.config_dir):
+        row = dict(t)
+        row["theme_label_vi"] = THEME_LABELS_VI.get(t.get("theme_name") or "", t.get("theme_name") or "")
+        taxonomy_rows.append(row)
+    audit_logs = store.list_audit_logs(limit=60) if is_priv else []
+    audit_trail = [
+        {
+            "corrected_at": log.get("ts") or "",
+            "record_id": f"{log.get('target_type') or ''}:{log.get('target_id') or ''}".strip(":"),
+            "reviewer": log.get("actor_username") or "",
+            "reason": f"{log.get('action') or ''} {log.get('detail') or ''}".strip(),
+        }
+        for log in audit_logs
+    ]
     return {
         "synthetic_notice": True,
-        "taxonomy": load_taxonomy(store.config_dir),
+        "exclusions": RFP_EXCLUSIONS,
+        "taxonomy": taxonomy_rows,
         "priority_rules": load_priority_rules(store.config_dir),
         "compliance": get_compliance_report(),
-        "audit_logs": store.list_audit_logs(limit=60) if is_priv else [],
+        "audit_logs": audit_logs,
+        "audit_trail": audit_trail,
         "invalidations": store.list_invalidations(limit=40) if is_priv else [],
         "tombstones": (store.get_operations_snapshot() or {}).get("tombstones", [])[:40] if (is_priv and hasattr(store, "get_operations_snapshot")) else [],
         "ai_config": public_ai_config(load_ai_config(store.config_dir)),

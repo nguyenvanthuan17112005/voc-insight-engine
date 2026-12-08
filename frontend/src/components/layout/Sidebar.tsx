@@ -1,5 +1,5 @@
-import React from "react";
-import { motion } from "motion/react";
+import React, { useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -18,7 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { SongNhatMark } from "@/components/brand/SongNhatLogo";
+import { VoiceWaveLoader } from "@/components/loading";
 import { Badge } from "@/components/ui/badge";
+import { label, ROLE_LABEL } from "@/lib/labels";
 import { VI_VN } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { OverviewData, RoleType, ViewType } from "@/types/voc";
@@ -29,6 +31,7 @@ interface SidebarProps {
   overview: OverviewData | null;
   mobileOpen: boolean;
   collapsed?: boolean;
+  loadingView?: ViewType | null;
   onToggleCollapse?: () => void;
   onCloseMobile: () => void;
   onSelectView: (v: ViewType) => void;
@@ -51,6 +54,7 @@ export function Sidebar({
   overview,
   mobileOpen,
   collapsed = false,
+  loadingView = null,
   onToggleCollapse,
   onCloseMobile,
   onSelectView,
@@ -97,30 +101,46 @@ export function Sidebar({
     },
   ];
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen, onCloseMobile]);
+
   return (
     <>
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"
-          onClick={onCloseMobile}
-        />
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            key="sidebar-mobile-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"
+            onClick={onCloseMobile}
+          />
+        )}
+      </AnimatePresence>
       <aside
         aria-label="Điều hướng không gian làm việc"
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:translate-x-0 dark:border-zinc-800/80 dark:bg-[#161920] ${
+        className={`fixed inset-y-0 left-0 z-50 h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:translate-x-0 dark:border-zinc-800/80 dark:bg-[#161920] ${
           collapsed ? "w-64 lg:w-[72px]" : "w-64 lg:w-[252px]"
-        } ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
+        } ${mobileOpen ? "flex translate-x-0" : "hidden -translate-x-full"}`}
       >
         {/* Brand Header */}
         <div className="flex h-16 items-center justify-between border-b border-slate-200/75 px-3.5 dark:border-zinc-800/80">
           <div className={`flex items-center gap-3 ${collapsed ? "lg:mx-auto" : ""}`}>
-            <SongNhatMark size={36} variant="obsidian" />
+            <SongNhatMark size={36} variant="emerald" />
             {!collapsed && (
               <div className="min-w-0">
                 <div className="font-display text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-zinc-50">
                   {VI_WORKSPACE.sidebar.brandName}
                 </div>
-                <div className="truncate text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <div className="truncate text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   {VI_WORKSPACE.sidebar.subtitle}
                 </div>
               </div>
@@ -151,7 +171,7 @@ export function Sidebar({
           {navGroups.map((group) => (
             <div key={group.groupLabel}>
               {!collapsed && (
-                <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-slate-400 dark:text-zinc-500">
+                <div className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-slate-600 dark:text-zinc-300">
                   {group.groupLabel}
                 </div>
               )}
@@ -179,7 +199,7 @@ export function Sidebar({
                       {active && (
                         <motion.span
                           layoutId="sidebar-active-pill"
-                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                           aria-hidden="true"
                           className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-emerald-600 dark:bg-emerald-400"
                         />
@@ -196,13 +216,32 @@ export function Sidebar({
                         </span>
                         {!collapsed && <span className="truncate">{n.label}</span>}
                       </span>
-                      {!collapsed && n.badge !== undefined && (
-                        <Badge
-                          variant={n.badgeVariant}
-                          className="rounded-full px-2 py-0.5 font-sans text-[11px] font-semibold normal-case tracking-normal"
-                        >
-                          {n.badge}
-                        </Badge>
+                      {!collapsed && loadingView === n.id ? (
+                        <VoiceWaveLoader size="sm" label={`Đang tải ${n.label}`} />
+                      ) : (
+                        !collapsed &&
+                        n.badge !== undefined && (
+                          <Badge
+                            variant={n.badgeVariant}
+                            aria-label={
+                              n.id === "review"
+                                ? `${n.badge} mục chờ kiểm duyệt`
+                                : n.id === "priority"
+                                  ? `${n.badge} phản ánh cần ưu tiên`
+                                  : `${n.badge}`
+                            }
+                            title={
+                              n.id === "review"
+                                ? `${n.badge} mục chờ kiểm duyệt`
+                                : n.id === "priority"
+                                  ? `${n.badge} phản ánh cần ưu tiên`
+                                  : `${n.badge}`
+                            }
+                            className="rounded-full px-2 py-0.5 font-sans text-xs font-semibold tabular-nums normal-case tracking-normal"
+                          >
+                            {n.badge > 99 ? "99+" : n.badge}
+                          </Badge>
+                        )
                       )}
                     </button>
                   );
@@ -216,7 +255,7 @@ export function Sidebar({
         <div className="border-t border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800/80 dark:bg-[#13161D]">
           {!collapsed ? (
             <div className="mb-2.5 rounded-xl border border-slate-200/80 bg-white p-2.5 dark:border-zinc-800 dark:bg-[#1B1F27]">
-              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 {VI_WORKSPACE.sidebar.accessRole}
               </div>
@@ -224,16 +263,13 @@ export function Sidebar({
                 data-testid="workspace-role-readonly"
                 className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:bg-zinc-900/70 dark:text-zinc-100"
               >
-                {VI_WORKSPACE.roles[role]}
-              </div>
-              <div className="mt-1 text-[10.5px] text-slate-400 dark:text-zinc-500">
-                Quyền do máy chủ xác thực
+                {label(ROLE_LABEL, role)}
               </div>
             </div>
           ) : (
             <div
               data-testid="workspace-role-readonly"
-              title={`${VI_WORKSPACE.roles[role]} · Quyền do máy chủ xác thực`}
+              title={label(ROLE_LABEL, role)}
               className="mb-2.5 flex justify-center rounded-lg border border-slate-200/80 bg-white p-2 text-emerald-600 dark:border-zinc-800 dark:bg-[#1B1F27] dark:text-emerald-400"
             >
               <ShieldCheck className="h-4 w-4" />

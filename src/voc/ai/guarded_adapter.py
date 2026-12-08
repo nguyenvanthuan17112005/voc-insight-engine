@@ -149,11 +149,13 @@ def analyze_guarded(
 
 def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
     """Build permitted-view intelligence summary without Customer 360 (DAT 04 / ANL 08)."""
-    summary = store.get_summary(role=role)
+    from ..web.adapters import THEME_LABELS_VI, build_overview_payload
+
+    ov = build_overview_payload(store, role)
     items = store.list_items(role=role, limit=500, offset=0)
 
     unknown_customer_items = sum(
-        1 for it in items if (it.get("customer_id") or "unknown").lower() == "unknown"
+        1 for it in items if (it.get("customer_key") or it.get("customer_id") or "unknown").lower() == "unknown"
     )
 
     by_product: Dict[str, Dict[str, Any]] = {}
@@ -174,16 +176,16 @@ def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
             },
         )
         bucket["items"] += 1
-        cid = it.get("case_id") or ""
+        cid = it.get("case_key") or it.get("case_id") or ""
         if cid and cid.lower() != "unknown":
             bucket["cases"].add(cid)
-        if it.get("priority_flag"):
+        if it.get("priority_flags") or it.get("priority_flag"):
             bucket["priority_flags"] += 1
-        sent = (it.get("overall_sentiment") or "neutral").lower()
+        sent = (it.get("sentiment_hint") or it.get("overall_sentiment") or "neutral").lower()
         if sent in ("positive", "negative", "neutral", "mixed"):
             bucket[sent] += 1
-        for asp in it.get("aspects") or []:
-            tlabel = asp.get("theme_label") or asp.get("theme_id")
+        for th in it.get("themes") or []:
+            tlabel = THEME_LABELS_VI.get(th, th) if isinstance(th, str) else (th.get("theme_label") or th.get("theme_id"))
             if tlabel:
                 bucket["themes"][tlabel] += 1
 
@@ -205,40 +207,40 @@ def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
         )
 
     smart_alerts: List[Dict[str, str]] = []
-    units = summary.get("units") or {}
-    review_counts = summary.get("review_counts") or {}
-    priority_items_cnt = int(summary.get("priority_count", 0) or 0)
-    needs_review_cnt = int(review_counts.get("needs_review", 0) or 0)
+    units = ov.get("units") or {}
+    priority_items_cnt = int(units.get("priority_flagged_items", 0) or 0)
+    needs_review_cnt = int(units.get("needs_review_items", 0) or 0)
+    missing_sources = ov.get("missing_sources") or []
     if priority_items_cnt > 0:
         smart_alerts.append(
             {
                 "severity": "high",
-                "category": "priority",
-                "title": f"Có {priority_items_cnt} phản ánh gắn cờ ưu tiên (ANL 05)",
-                "detail": "Các phản ánh có từ khóa sự cố/an toàn được giữ cờ độc lập, cần chuyên viên kiểm tra.",
+                "category": "Ưu tiên / An toàn",
+                "title": f"Có {priority_items_cnt} phản ánh cần xem trước",
+                "detail": "Các phản ánh có từ khóa sự cố/an toàn được giữ cờ độc lập, cần nhân viên kiểm tra.",
             }
         )
     if needs_review_cnt > 0:
         smart_alerts.append(
             {
                 "severity": "medium",
-                "category": "review",
+                "category": "Kiểm duyệt",
                 "title": f"{needs_review_cnt} mục đang chờ kiểm duyệt nhãn",
-                "detail": "Bao gồm các mục có độ không chắc chắn hoặc vượt giới hạn chủ đề.",
+                "detail": "Bao gồm các mục chưa xác nhận hoặc có độ không chắc chắn.",
             }
         )
-    if summary.get("missing_sources"):
+    if missing_sources:
         smart_alerts.append(
             {
                 "severity": "medium",
-                "category": "coverage",
-                "title": "Thiếu nguồn dữ liệu đầu vào (unavailable)",
-                "detail": f"Nguồn chưa sẵn sàng: {', '.join(summary['missing_sources'])}.",
+                "category": "Độ phủ dữ liệu",
+                "title": "Thiếu nguồn dữ liệu đầu vào",
+                "detail": f"Nguồn chưa sẵn sàng: {', '.join(missing_sources)}.",
             }
         )
 
     return {
-        "extension_label": "Tổng hợp tuân thủ RFP (Core B Deterministic + Guarded AI)",
+        "extension_label": "Tổng hợp tuân thủ RFP (Core B + Guarded AI)",
         "role": role,
         "unknown_customer_items": unknown_customer_items,
         "smart_alerts": smart_alerts,
@@ -285,60 +287,70 @@ def answer_copilot_safe(store: Any, *, role: str, question: str) -> Dict[str, An
                 "grounded_metrics": {},
             }
 
-    summary = store.get_summary(role=role)
-    units = summary.get("units") or {}
-    nps = summary.get("nps") or {}
-    csat = summary.get("csat") or {}
-    themes = summary.get("themes") or []
-    items = store.list_items(role=role, limit=50, offset=0)
+    from ..web.adapters import THEME_LABELS_VI, build_overview_payload, _is_privileged
+
+    ov = build_overview_payload(store, role)
+    units = ov.get("units") or {}
+    cov = ov.get("coverage") or {}
+    nps = ov.get("survey_nps") or {}
+    csat = ov.get("csat") or {}
+    themes = ov.get("themes") or []
+    items = store.list_items(status="accepted", role=role)
+    allow_quotes = _is_privileged(role)
 
     # Filter relevant citations conservatively by keyword overlap
     q_tokens = {tok for tok in re.findall(r"[a-z0-9à-ỹ_]{3,}", q.lower())}
     scored: List[tuple[int, Dict[str, Any]]] = []
     for it in items:
-        text_low = (it.get("full_text") or "").lower()
+        raw_txt = it.get("text") or it.get("full_text") or ""
+        text_low = raw_txt.lower()
         score = sum(1 for t in q_tokens if t in text_low)
-        if it.get("priority_flag") and ("ưu tiên" in q.lower() or "an toàn" in q.lower() or "sự cố" in q.lower()):
+        is_prio = bool(it.get("priority_flags") or it.get("priority_flag"))
+        if is_prio and ("ưu tiên" in q.lower() or "an toàn" in q.lower() or "sự cố" in q.lower()):
             score += 3
         scored.append((score, it))
     scored.sort(key=lambda pair: pair[0], reverse=True)
 
     citations = []
     for _, it in scored[:5]:
-        aspects = it.get("aspects") or []
-        first_asp = aspects[0] if aspects else {}
+        raw_txt = it.get("text") or it.get("full_text") or ""
+        first_theme = (it.get("themes") or [None])[0]
+        theme_label = THEME_LABELS_VI.get(first_theme, first_theme or "") if first_theme else ""
+        excerpt_txt = pii.mask_pii(raw_txt[:180]) if allow_quotes else "[Nội dung gốc cần quyền Kiểm duyệt viên hoặc Quản trị viên]"
         citations.append(
             {
                 "record_id": it.get("record_id"),
                 "product_id": it.get("product_id"),
                 "channel": it.get("channel"),
-                "theme_label": first_asp.get("theme_label") or "",
-                "sentiment": it.get("overall_sentiment") or "neutral",
-                "priority_flag": bool(it.get("priority_flag")),
-                "evidence_span": first_asp.get("evidence_span") or "",
-                "excerpt": pii.mask_pii((it.get("full_text") or "")[:180]),
+                "theme_label": theme_label,
+                "sentiment": it.get("sentiment_hint") or it.get("overall_sentiment") or "neutral",
+                "priority_flag": bool(it.get("priority_flags") or it.get("priority_flag")),
+                "evidence_span": "",
+                "excerpt": excerpt_txt,
             }
         )
 
+    visible_sorted = sorted(
+        [t for t in themes if not t.get("suppressed") and (t.get("item_count") or 0) > 0],
+        key=lambda t: -(t.get("item_count") or 0),
+    )
     top_themes_str = ", ".join(
-        f"{t.get('theme_name')} ({t.get('item_count', 0)} phản hồi)"
-        for t in themes[:3]
-        if not t.get("suppressed")
-    ) or "chưa có chủ đề đủ ngưỡng hiển thị (SEC 04)"
+        f"{t.get('theme_label')} ({t.get('item_count', 0)} phản hồi)"
+        for t in visible_sorted[:3]
+    ) or "chưa có chủ đề đủ ngưỡng hiển thị"
 
-    nps_disp = nps.get("score") if nps.get("available") else "unavailable"
-    csat_disp = csat.get("score") if csat.get("available") else "unavailable"
-    item_cnt = int(units.get("items", 0) or 0)
-    case_cnt = int(units.get("cases", 0) or 0)
-    cust_cnt = int(units.get("known_customers", 0) or 0)
-    priority_cnt = int(summary.get("priority_count", 0) or 0)
-    review_counts = summary.get("review_counts") or {}
-    needs_rev_cnt = int(review_counts.get("needs_review", 0) or 0)
-    reviewed_cnt = int(review_counts.get("reviewed", 0) or 0)
+    nps_disp = nps.get("nps_score") if nps.get("available") else "Chưa có dữ liệu"
+    csat_disp = csat.get("score") if (isinstance(csat, dict) and csat.get("available")) else "Chưa có dữ liệu"
+    item_cnt = int(units.get("item_count", 0) or 0)
+    case_cnt = int(units.get("known_case_count", 0) or 0)
+    cust_cnt = int(units.get("known_customer_count", 0) or 0)
+    priority_cnt = int(units.get("priority_flagged_items", 0) or 0)
+    needs_rev_cnt = int(units.get("needs_review_items", 0) or 0)
+    reviewed_cnt = int(cov.get("reviewed_items", 0) or 0)
 
     answer = (
         f"Theo số liệu xác định trong phạm vi quyền `{role}`: hệ thống ghi nhận "
-        f"{item_cnt} phản hồi (items), {case_cnt} vụ việc (cases) "
+        f"{item_cnt} phản hồi, {case_cnt} vụ việc "
         f"và {cust_cnt} khách hàng định danh. "
         f"Có {priority_cnt} phản ánh gắn cờ ưu tiên và {needs_rev_cnt} mục chờ kiểm duyệt. "
         f"Các chủ đề khách hàng phản ánh nổi bật gồm: {top_themes_str}. "
@@ -347,12 +359,12 @@ def answer_copilot_safe(store: Any, *, role: str, question: str) -> Dict[str, An
 
     chart_spec = None
     if themes:
-        visible_themes = [t for t in themes[:6] if not t.get("suppressed")]
+        visible_themes = [t for t in themes[:6] if not t.get("suppressed") and t.get("item_count") is not None]
         if visible_themes:
             chart_spec = {
                 "type": "bar",
-                "title": "Phân bố chủ đề khách hàng phản ánh (đã kiểm soát SEC 04)",
-                "labels": [t.get("theme_name", "") for t in visible_themes],
+                "title": "Phân bố chủ đề khách hàng phản ánh",
+                "labels": [t.get("theme_label", "") for t in visible_themes],
                 "series": [
                     {
                         "name": "Số phản hồi",
@@ -373,6 +385,7 @@ def answer_copilot_safe(store: Any, *, role: str, question: str) -> Dict[str, An
             "known_case_count": case_cnt,
             "known_customer_count": cust_cnt,
             "priority_items": priority_cnt,
+            "priority_flagged_items": priority_cnt,
             "needs_review_items": needs_rev_cnt,
             "analyzed_count": item_cnt,
             "reviewed_count": reviewed_cnt,

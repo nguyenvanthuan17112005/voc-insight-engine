@@ -282,7 +282,7 @@ def answer_copilot_query(
                 f"2) Ưu tiên xử lý **{u['priority_flagged_items']}** ca gắn cờ an toàn `ANL-05` trong hàng đợi Staff Review."
             ),
             "citations": _format_citations(neg_recs[:4]),
-            "grounded_metrics": {"negative_items": len(neg_recs), "priority_flags": u["priority_flagged_items"]},
+            "grounded_metrics": {"negative_items": len(neg_recs), "priority_flags": u["priority_flagged_items"], "priority_flagged_items": u["priority_flagged_items"]},
         }
 
     # 6. Product Query
@@ -300,7 +300,7 @@ def answer_copilot_query(
                 f"(**{neg_cnt}** tiêu cực, **{prio_cnt}** cờ ưu tiên `ANL-05`)."
             ),
             "citations": _format_citations(p_recs[:4]),
-            "grounded_metrics": {"product_id": pid, "total_items": len(p_recs), "priority_flags": prio_cnt},
+            "grounded_metrics": {"product_id": pid, "total_items": len(p_recs), "priority_flags": prio_cnt, "priority_flagged_items": prio_cnt},
         }
 
     # 7. Safety / Priority Query
@@ -432,20 +432,6 @@ def get_intelligence_summary(svc: Any, role: str = "admin") -> Dict[str, Any]:
             }
         )
 
-    customer_360 = []
-    for cust, cs in sorted(cust_stats.items(), key=lambda kv: (kv[1]["priority"], kv[1]["items"]), reverse=True)[:20]:
-        customer_360.append(
-            {
-                "customer_id": cust,
-                "items": cs["items"],
-                "cases": len(cs["cases"]),
-                "priority_flags": cs["priority"],
-                "negative_items": cs["negative"],
-                "channels": sorted(cs["channels"]),
-                "latest_time": cs["latest_time"] or "unknown",
-            }
-        )
-
     alerts: List[Dict[str, Any]] = []
     for p in product_intel:
         if p["priority_flags"] >= 10:
@@ -471,7 +457,6 @@ def get_intelligence_summary(svc: Any, role: str = "admin") -> Dict[str, Any]:
         "extension_label": "ADVANCED_EXTENSION_NON_CORE",
         "role": role,
         "product_intelligence": product_intel,
-        "customer_360": customer_360,
         "unknown_customer_items": unknown_customer_items,
         "smart_alerts": alerts,
     }

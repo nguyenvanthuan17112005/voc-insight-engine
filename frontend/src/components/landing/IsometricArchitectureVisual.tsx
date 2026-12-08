@@ -1,64 +1,16 @@
-import { useRef, useState } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-} from "motion/react";
-import { SIGNATURE_EASE } from "./MotionPrimitives";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
+import { CheckCircle2, MousePointer2, RotateCcw } from "lucide-react";
+import { ARCHITECTURE_LAYERS } from "@/data/landingSample";
+import { THEME_LABELS } from "@/lib/api";
+import { SENTIMENT_COLORS } from "@/lib/sentimentTokens";
 import type { PublicRoute } from "./PublicNav";
 
-export interface ArchitectureLayer {
-  step: string;
-  title: string;
-  shortLabel: string;
-  description: string;
-}
-
-const LAYERS: ArchitectureLayer[] = [
-  {
-    step: "01",
-    title: "Tiếp nhận có kiểm soát",
-    shortLabel: "Tiếp nhận & Che PII",
-    description:
-      "Chuẩn hóa dữ liệu đa kênh, cách ly bản ghi lỗi vào hàng đợi riêng và tự động ẩn thông tin cá nhân trước khi phân tích.",
-  },
-  {
-    step: "02",
-    title: "Phân loại NLP & ABSA",
-    shortLabel: "Phân loại khía cạnh",
-    description:
-      "Tách bạch từng chủ đề, cảm xúc, độ tin cậy và giữ nguyên đoạn trích bằng chứng theo bộ phân loại chuẩn.",
-  },
-  {
-    step: "03",
-    title: "Đo lường xác định",
-    shortLabel: "Đo lường SQL",
-    description:
-      "Tính toán mọi chỉ số KPI, phân bổ và xu hướng trực tiếp trên PostgreSQL, loại bỏ hoàn toàn ảo giác số liệu.",
-  },
-  {
-    step: "04",
-    title: "Không gian phân tích",
-    shortLabel: "Phân tích & Copilot",
-    description:
-      "Trực quan hóa biểu đồ điều hành, tra cứu phản hồi, ngăn kéo bằng chứng và trợ lý phân tích dữ liệu.",
-  },
-  {
-    step: "05",
-    title: "Kiểm duyệt & Quản trị",
-    shortLabel: "Kiểm duyệt & RBAC",
-    description:
-      "Nhân sự doanh nghiệp phê duyệt, hiệu chỉnh nhãn AI và lưu vết kiểm toán đầy đủ theo phân quyền.",
-  },
-];
-
-const CX = 310;
-const RX = 188;
-const RY = 74;
-const DEPTH = 17;
-const BASE_YS = [112, 182, 252, 322, 392];
+const CX = 158;
+const RX = 114;
+const RY = 42;
+const DEPTH = 12;
+const BASE_YS = [64, 128, 192, 256, 320];
 
 function slabPaths(cx: number, cy: number) {
   const top = `${cx},${cy - RY} ${cx + RX},${cy} ${cx},${cy + RY} ${cx - RX},${cy}`;
@@ -67,345 +19,418 @@ function slabPaths(cx: number, cy: number) {
   return { top, leftWall, rightWall };
 }
 
-function renderLayerSchematic(idx: number, cx: number, cy: number, isActive: boolean) {
-  const stroke = isActive ? "rgba(110, 231, 183, 0.72)" : "rgba(161, 161, 170, 0.2)";
-  const fill = isActive ? "rgba(16, 185, 129, 0.22)" : "rgba(255, 255, 255, 0.04)";
-
-  if (idx === 0) {
-    // Intake: 3 incoming isometric bars converging to center
-    return (
-      <g>
-        {[-52, 0, 52].map((dx) => (
-          <line
-            key={dx}
-            x1={cx + dx}
-            y1={cy - 22}
-            x2={cx + dx * 0.35}
-            y2={cy + 8}
-            stroke={stroke}
-            strokeWidth={1.4}
-            strokeLinecap="round"
-          />
-        ))}
-        <ellipse cx={cx} cy={cy + 10} rx={26} ry={10} fill={fill} stroke={stroke} strokeWidth={1.2} />
-      </g>
-    );
-  }
-  if (idx === 1) {
-    // NLP & ABSA: 3 isometric aspect facets
-    return (
-      <g>
-        {[
-          [cx - 48, cy - 4],
-          [cx, cy - 18],
-          [cx + 48, cy - 4],
-        ].map(([px, py], i) => (
-          <polygon
-            key={i}
-            points={`${px},${py - 12} ${px + 26},${py} ${px},${py + 12} ${px - 26},${py}`}
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={1.2}
-          />
-        ))}
-      </g>
-    );
-  }
-  if (idx === 2) {
-    // Deterministic SQL: isometric grid matrix
-    return (
-      <g>
-        {[-32, 0, 32].map((d) => (
-          <line
-            key={`a-${d}`}
-            x1={cx - 46 + d * 0.5}
-            y1={cy - 18 + d * 0.22}
-            x2={cx + 12 + d * 0.5}
-            y2={cy + 12 + d * 0.22}
-            stroke={stroke}
-            strokeWidth={1.1}
-          />
-        ))}
-        {[-20, 12].map((d) => (
-          <line
-            key={`b-${d}`}
-            x1={cx - 32 + d}
-            y1={cy + 14}
-            x2={cx + 26 + d}
-            y2={cy - 14}
-            stroke={stroke}
-            strokeWidth={1.1}
-          />
-        ))}
-      </g>
-    );
-  }
-  if (idx === 3) {
-    // Insight Workspace: isometric rising trend contour
-    return (
-      <g>
-        <polyline
-          points={`${cx - 64},${cy + 10} ${cx - 22},${cy - 8} ${cx + 14},${cy + 2} ${cx + 58},${cy - 18}`}
-          fill="none"
-          stroke={stroke}
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx={cx + 58} cy={cy - 18} r={3.5} fill={isActive ? "#34D399" : "#71717A"} />
-      </g>
-    );
-  }
-  // Governance: concentric verified shield ring
+function CountTo897({ active, instant }: { active: boolean; instant: boolean }) {
+  const spanRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const el = spanRef.current;
+    if (!el) return;
+    if (instant || !active) {
+      el.textContent = "897";
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / 700);
+      el.textContent = String(Math.round(897 * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [active, instant]);
   return (
-    <g>
-      <ellipse cx={cx} cy={cy} rx={44} ry={18} fill="none" stroke={stroke} strokeWidth={1.2} />
-      <ellipse cx={cx} cy={cy} rx={20} ry={8} fill={fill} stroke={stroke} strokeWidth={1.4} />
-    </g>
+    <span ref={spanRef} className="tabular-nums">
+      897
+    </span>
   );
 }
 
+/**
+ * ④ Architecture section: "Năm tầng xử lý minh bạch"
+ * Places all 5 layer labels cleanly to the right of the isometric slabs with leader lines
+ * (zero overlap/clipping, >= 13px), and auto-advances every 4s while in view until clicked.
+ */
 export function IsometricArchitectureVisual({
   onNavigate,
 }: {
-  onNavigate: (route: PublicRoute) => void;
+  onNavigate?: (route: PublicRoute) => void;
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const reducedMotion = useReducedMotion();
-  const [activeLayer, setActiveLayer] = useState(0);
+  const inView = useInView(sectionRef, { amount: 0.35 });
+  const reducedMotion = Boolean(useReducedMotion());
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start 65%", "end 45%"],
-  });
+  const [activeIdx, setActiveIdx] = useState<number>(0);
+  const [autoAdvance, setAutoAdvance] = useState<boolean>(!reducedMotion);
+  const [demoDone, setDemoDone] = useState<boolean>(reducedMotion);
+  const [runId, setRunId] = useState<number>(0);
+  const [tabVisible, setTabVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden
+  );
 
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const idx = Math.min(
-      LAYERS.length - 1,
-      Math.max(0, Math.floor(latest * LAYERS.length))
-    );
-    setActiveLayer((prev) => (prev === idx ? prev : idx));
-  });
+  useEffect(() => {
+    const onVis = () => setTabVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
-  const current = LAYERS[activeLayer] ?? LAYERS[0];
+  useEffect(() => {
+    if (reducedMotion || !autoAdvance || !inView || !tabVisible) return;
+    const timer = window.setInterval(() => {
+      setActiveIdx((i) => (i + 1) % ARCHITECTURE_LAYERS.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion, autoAdvance, inView, tabVisible]);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setDemoDone(true);
+      return;
+    }
+    setDemoDone(false);
+    const t = window.setTimeout(() => setDemoDone(true), 700);
+    return () => window.clearTimeout(t);
+  }, [activeIdx, runId, reducedMotion]);
+
+  const selectLayer = (idx: number) => {
+    setAutoAdvance(false);
+    setActiveIdx(idx);
+  };
+
+  const activeLayer = ARCHITECTURE_LAYERS[activeIdx];
 
   return (
     <section
       id="pipeline-section"
       ref={sectionRef}
-      className="relative mx-auto max-w-[1320px] px-4 py-24 sm:px-6 lg:py-32"
+      className="relative mx-auto max-w-[1320px] px-4 py-14 sm:px-6 lg:py-20"
     >
-      <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-        {/* LEFT COLUMN (~35%): Editorial Copy Synced to Active Layer */}
-        <div className="lg:col-span-4">
-          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-widest text-emerald-400">
+            Kiến trúc 5 tầng
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
             Năm tầng xử lý minh bạch.
           </h2>
+          <p className="mt-3 max-w-2xl text-base text-zinc-300">
+            Tự động chuyển qua từng tầng hoặc bấm chọn để xem dữ liệu đi từ phản hồi thô đến kiểm duyệt.
+          </p>
+        </div>
 
-          {/* Minimalist 01 -> 05 Selector */}
-          <div
-            role="tablist"
-            aria-label="Chọn tầng kiến trúc"
-            className="mt-8 flex items-center gap-2"
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setRunId((n) => n + 1);
+              if (!reducedMotion) setAutoAdvance(true);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-emerald-400/40 hover:text-white"
           >
-            {LAYERS.map((layer, idx) => {
-              const selected = idx === activeLayer;
+            <RotateCcw className="h-3.5 w-3.5" />
+            Xem lại
+          </button>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate("technology")}
+              className="cursor-pointer rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/25"
+            >
+              Xem chi tiết công nghệ →
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Left (~45%): Clean isometric 5-slab stack + external unoccluded labels */}
+        <div className="rounded-2xl border border-white/10 bg-[#070B09] p-4 lg:col-span-5 sm:p-5">
+          <svg
+            viewBox="0 0 510 385"
+            className="mx-auto h-auto w-full"
+            role="img"
+            aria-label="Sơ đồ 5 tầng xử lý"
+          >
+            {[4, 3, 2, 1, 0].map((idx) => {
+              const isActive = idx === activeIdx;
+              const cy = BASE_YS[idx] - (isActive ? 6 : 0);
+              const { top, leftWall, rightWall } = slabPaths(CX, cy);
+              const layer = ARCHITECTURE_LAYERS[idx];
+              const labelX = 296;
+
+              return (
+                <g
+                  key={layer.step}
+                  onClick={() => selectLayer(idx)}
+                  className="cursor-pointer"
+                >
+                  <polygon
+                    points={leftWall}
+                    fill={isActive ? "#064E3B" : "#111614"}
+                    stroke={isActive ? "#34D399" : "rgba(255,255,255,0.14)"}
+                    strokeWidth={isActive ? 1.5 : 1}
+                  />
+                  <polygon
+                    points={rightWall}
+                    fill={isActive ? "#047857" : "#0B0F0E"}
+                    stroke={isActive ? "#34D399" : "rgba(255,255,255,0.14)"}
+                    strokeWidth={isActive ? 1.5 : 1}
+                  />
+                  <polygon
+                    points={top}
+                    fill={isActive ? "#065F46" : "#151B18"}
+                    stroke={isActive ? "#6EE7B7" : "rgba(255,255,255,0.2)"}
+                    strokeWidth={isActive ? 1.6 : 1}
+                  />
+                  {/* Short horizontal leader line + external unoccluded label (>= 13px) */}
+                  <line
+                    x1={CX + RX + 4}
+                    y1={cy}
+                    x2={labelX - 8}
+                    y2={cy}
+                    stroke={isActive ? "#34D399" : "rgba(161,161,170,0.4)"}
+                    strokeWidth={isActive ? 2 : 1}
+                  />
+                  <circle
+                    cx={labelX - 8}
+                    cy={cy}
+                    r={isActive ? 3.5 : 2.5}
+                    fill={isActive ? "#34D399" : "#71717A"}
+                  />
+                  <text
+                    x={labelX}
+                    y={cy + 5}
+                    fill={isActive ? "#6EE7B7" : "#E4E4E7"}
+                    fontSize="14"
+                    fontWeight={isActive ? "700" : "500"}
+                  >
+                    {layer.step} · {layer.shortLabel}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          <div className="mt-3 grid grid-cols-5 gap-1.5">
+            {ARCHITECTURE_LAYERS.map((layer, idx) => {
+              const isActive = idx === activeIdx;
               return (
                 <button
                   key={layer.step}
                   type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveLayer(idx)}
-                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-all duration-300 ${
-                    selected
-                      ? "bg-emerald-500 text-zinc-950"
-                      : "bg-white/[0.04] text-zinc-400 hover:bg-white/[0.09] hover:text-white"
+                  onClick={() => selectLayer(idx)}
+                  aria-pressed={isActive}
+                  className={`cursor-pointer rounded-lg border px-2 py-2 text-center text-xs font-semibold transition-colors ${
+                    isActive
+                      ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                      : "border-white/10 bg-white/[0.03] text-zinc-300 hover:text-white"
                   }`}
                 >
-                  {layer.step}
+                  Tầng {layer.step}
                 </button>
               );
             })}
           </div>
-
-          {/* Active Layer Title + Single-Sentence Description */}
-          <div className="mt-7 min-h-[124px]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={current.step}
-                initial={reducedMotion ? undefined : { opacity: 0, y: 10 }}
-                animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: SIGNATURE_EASE }}
-              >
-                <div className="text-xs font-medium uppercase tracking-widest text-emerald-400">
-                  Tầng {current.step}
-                </div>
-                <h3 className="mt-2 text-2xl font-medium tracking-tight text-white">
-                  {current.title}
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
-                  {current.description}
-                </p>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate("technology")}
-            className="mt-6 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-emerald-400 transition hover:text-emerald-300"
-          >
-            Chi tiết công nghệ →
-          </button>
         </div>
 
-        {/* RIGHT COLUMN (~65%): Isometric 3D Layer Sculpture */}
-        <div className="relative lg:col-span-8">
-          <svg
-            viewBox="0 0 760 540"
-            role="img"
-            aria-label="Sơ đồ kiến trúc 3D 5 tầng xử lý dữ liệu SONGNHAT VOC"
-            className="mx-auto block h-auto w-full select-none"
-          >
-            <defs>
-              <radialGradient id="iso-ambient-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(16, 185, 129, 0.22)" />
-                <stop offset="65%" stopColor="rgba(16, 185, 129, 0.05)" />
-                <stop offset="100%" stopColor="rgba(3, 5, 4, 0)" />
-              </radialGradient>
-              <linearGradient id="iso-conduit" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgba(52, 211, 153, 0.05)" />
-                <stop offset="50%" stopColor="rgba(52, 211, 153, 0.45)" />
-                <stop offset="100%" stopColor="rgba(52, 211, 153, 0.08)" />
-              </linearGradient>
-            </defs>
+        {/* Right (~55%): Large animated demo card per layer */}
+        <div className="rounded-2xl border border-white/15 bg-[#070B09] p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] lg:col-span-7 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+            <div>
+              <span className="font-mono text-xs font-semibold text-emerald-400">
+                TẦNG {activeLayer.step} / 05
+              </span>
+              <h3 className="mt-1 text-xl font-semibold text-white sm:text-2xl">
+                {activeLayer.title}
+              </h3>
+            </div>
+            <span className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-200">
+              {activeLayer.shortLabel}
+            </span>
+          </div>
 
-            {/* Soft Studio Glow behind active layer */}
-            <motion.ellipse
-              cx={CX}
-              rx={245}
-              ry={110}
-              fill="url(#iso-ambient-glow)"
-              animate={
-                reducedMotion
-                  ? { cy: BASE_YS[activeLayer] }
-                  : { cy: BASE_YS[activeLayer] }
-              }
-              transition={{ type: "spring", stiffness: 120, damping: 24 }}
-            />
+          <p className="mt-3 text-[15px] leading-relaxed text-zinc-300">
+            {activeLayer.description}
+          </p>
 
-            {/* Central Vertical Data Conduit */}
-            <line
-              x1={CX}
-              y1={56}
-              x2={CX}
-              y2={474}
-              stroke="url(#iso-conduit)"
-              strokeWidth={1.5}
-              strokeDasharray="3 5"
-            />
-
-            {/* Painter's Algorithm: Render Bottom Layer (4) to Top Layer (0) */}
-            {[4, 3, 2, 1, 0].map((idx) => {
-              const layer = LAYERS[idx];
-              const isActive = idx === activeLayer;
-              const isPassed = idx <= activeLayer;
-              const baseY = BASE_YS[idx];
-              const offsetY = isActive ? -10 : idx > activeLayer ? 10 : 0;
-              const { top, leftWall, rightWall } = slabPaths(CX, baseY);
-
-              return (
-                <motion.g
-                  key={layer.step}
-                  onClick={() => setActiveLayer(idx)}
-                  animate={reducedMotion ? undefined : { y: offsetY }}
-                  transition={{ type: "spring", stiffness: 160, damping: 24, mass: 0.6 }}
-                  className="cursor-pointer"
+          <div className="mt-6 min-h-[250px] rounded-xl border border-white/10 bg-[#0B120F] p-5">
+            <AnimatePresence mode="wait">
+              {activeIdx === 0 && (
+                <motion.div
+                  key={`layer-0-${runId}`}
+                  initial={reducedMotion ? undefined : { opacity: 0 }}
+                  animate={reducedMotion ? undefined : { opacity: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0 }}
+                  className="space-y-3"
                 >
-                  {/* 3D Left & Right Extruded Walls */}
-                  <polygon
-                    points={leftWall}
-                    fill={isActive ? "#0A1D15" : "#050908"}
-                    stroke={isActive ? "rgba(52, 211, 153, 0.45)" : "rgba(255, 255, 255, 0.08)"}
-                    strokeWidth={1}
-                  />
-                  <polygon
-                    points={rightWall}
-                    fill={isActive ? "#07150F" : "#040706"}
-                    stroke={isActive ? "rgba(16, 185, 129, 0.35)" : "rgba(255, 255, 255, 0.06)"}
-                    strokeWidth={1}
-                  />
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    Hàng đợi tiếp nhận chuẩn hóa
+                  </div>
+                  {[
+                    { ch: "Email", msg: "ABB-ACH580 báo lỗi quá dòng khi chạy ca đêm." },
+                    { ch: "Khảo sát", msg: "BALDOR-NEMA giao phụ tùng chậm 2 ngày." },
+                    { ch: "Phiếu hỗ trợ", msg: "Đầu trục động cơ nóng bất thường sau 4 giờ." },
+                  ].map((item, i) => (
+                    <motion.div
+                      key={item.ch}
+                      initial={reducedMotion ? undefined : { opacity: 0, x: -20 }}
+                      animate={reducedMotion ? undefined : { opacity: 1, x: 0 }}
+                      transition={{ duration: 0.3, delay: reducedMotion ? 0 : i * 0.12 }}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#101915] px-4 py-3"
+                    >
+                      <span className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-200">
+                        {item.ch}
+                      </span>
+                      <span className="flex-1 text-[15px] text-zinc-100">{item.msg}</span>
+                      <span className="text-xs font-medium text-emerald-300">Hợp lệ</span>
+                    </motion.div>
+                  ))}
+                </motion.div>
+              )}
 
-                  {/* Top Isometric Face */}
-                  <polygon
-                    points={top}
-                    fill={isActive ? "#0B1E16" : isPassed ? "#07110D" : "#060908"}
-                    stroke={
-                      isActive
-                        ? "rgba(52, 211, 153, 0.85)"
-                        : isPassed
-                          ? "rgba(16, 185, 129, 0.32)"
-                          : "rgba(255, 255, 255, 0.14)"
-                    }
-                    strokeWidth={isActive ? 1.5 : 1}
-                  />
+              {activeIdx === 1 && (
+                <motion.div
+                  key={`layer-1-${runId}`}
+                  initial={reducedMotion ? undefined : { opacity: 0 }}
+                  animate={reducedMotion ? undefined : { opacity: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0 }}
+                  className="space-y-4"
+                >
+                  <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    Quét & ẩn danh trước khi phân tích
+                  </div>
+                  <div className="rounded-lg border border-white/10 bg-[#101915] p-4 text-[15px] leading-relaxed text-zinc-100">
+                    <div>
+                      Khách hàng:{" "}
+                      <span className="rounded bg-zinc-700 px-2 py-0.5 font-mono text-zinc-200">
+                        {demoDone ? "███████████" : "Nguyễn Văn A"}
+                      </span>
+                    </div>
+                    <div className="mt-2">
+                      Điện thoại:{" "}
+                      <span className="rounded bg-zinc-700 px-2 py-0.5 font-mono text-zinc-200">
+                        {demoDone ? "████████████" : "0903 412 776"}
+                      </span>
+                    </div>
+                    <div className="mt-2">
+                      Email:{" "}
+                      <span className="rounded bg-zinc-700 px-2 py-0.5 font-mono text-zinc-200">
+                        {demoDone ? "██████████████████" : "an.nv@nhamay.vn"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Thông tin cá nhân đã được che thành khối █
+                  </div>
+                </motion.div>
+              )}
 
-                  {/* Bespoke Isometric Schematic on Top Face */}
-                  {renderLayerSchematic(idx, CX, baseY, isActive)}
+              {activeIdx === 2 && (
+                <motion.div
+                  key={`layer-2-${runId}`}
+                  initial={reducedMotion ? undefined : { opacity: 0 }}
+                  animate={reducedMotion ? undefined : { opacity: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0 }}
+                  className="space-y-4"
+                >
+                  <div className="rounded-lg border border-white/10 bg-[#101915] p-4 text-[15px] leading-relaxed text-zinc-100">
+                    “Động cơ chạy ổn định nhưng{" "}
+                    <mark className="rounded bg-amber-400/30 px-1.5 py-0.5 font-semibold text-amber-200">
+                      giao phụ tùng chậm 2 ngày
+                    </mark>
+                    .”
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200">
+                      Chủ đề: {THEME_LABELS.delivery_communication}
+                    </span>
+                    <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
+                      Cảm xúc: Hỗn hợp
+                    </span>
+                    <span className="rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-xs font-semibold text-zinc-200 tabular-nums">
+                      Độ tin cậy: 94%
+                    </span>
+                  </div>
+                </motion.div>
+              )}
 
-                  {/* Leader Line + Right-Side Editorial Label */}
-                  <line
-                    x1={CX + RX + 6}
-                    y1={baseY}
-                    x2={554}
-                    y2={baseY}
-                    stroke={isActive ? "rgba(52, 211, 153, 0.75)" : "rgba(255, 255, 255, 0.1)"}
-                    strokeWidth={1}
-                  />
-                  <circle
-                    cx={554}
-                    cy={baseY}
-                    r={isActive ? 3.2 : 2}
-                    fill={isActive ? "#34D399" : "rgba(161, 161, 170, 0.35)"}
-                  />
-                  <text
-                    x={566}
-                    y={baseY + 4}
-                    fill={isActive ? "#ECFDF5" : "rgba(161, 161, 170, 0.55)"}
-                    fontSize={13}
-                    fontWeight={isActive ? 600 : 400}
-                    fontFamily="Inter, sans-serif"
-                  >
-                    {layer.step} · {layer.shortLabel}
-                  </text>
-                </motion.g>
-              );
-            })}
+              {activeIdx === 3 && (
+                <motion.div
+                  key={`layer-3-${runId}`}
+                  initial={reducedMotion ? undefined : { opacity: 0 }}
+                  animate={reducedMotion ? undefined : { opacity: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0 }}
+                  className="space-y-4"
+                >
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-medium text-zinc-300">
+                      Tổng phản hồi đã kiểm chứng
+                    </span>
+                    <span className="text-3xl font-bold text-emerald-300 tabular-nums">
+                      <CountTo897 active={inView || runId > 0} instant={reducedMotion} />
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 items-end gap-3 pt-2" style={{ height: 110 }}>
+                    {[
+                      { h: 86, c: SENTIMENT_COLORS.positive, l: "Điều phối" },
+                      { h: 66, c: SENTIMENT_COLORS.mixed, l: "Phản hồi" },
+                      { h: 58, c: SENTIMENT_COLORS.mixed, l: "Giao hàng" },
+                      { h: 52, c: SENTIMENT_COLORS.negative, l: "Sản phẩm" },
+                    ].map((b, i) => (
+                      <div key={b.l} className="flex flex-col items-center gap-1.5">
+                        <motion.div
+                          initial={reducedMotion ? undefined : { height: 8 }}
+                          animate={reducedMotion ? undefined : { height: b.h }}
+                          transition={{ duration: 0.45, delay: i * 0.08 }}
+                          className="w-full rounded-t-md"
+                          style={{ backgroundColor: b.c, height: reducedMotion ? b.h : undefined }}
+                        />
+                        <span className="text-xs text-zinc-300">{b.l}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-[15px] font-medium text-emerald-200">
+                    Số đếm bằng truy vấn, không do AI đoán.
+                  </div>
+                </motion.div>
+              )}
 
-            {/* Flowing Emerald Data Particles along Central Conduit */}
-            {!reducedMotion &&
-              [0, 1, 2, 3, 4].map((pIdx) => (
-                <motion.circle
-                  key={`flow-${pIdx}`}
-                  cx={CX}
-                  r={2.8}
-                  fill="#6EE7B7"
-                  initial={{ cy: 62, opacity: 0 }}
-                  animate={{
-                    cy: [62, 464],
-                    opacity: [0, 0.9, 0.9, 0],
-                  }}
-                  transition={{
-                    duration: 3.2,
-                    repeat: Infinity,
-                    delay: pIdx * 0.64,
-                    ease: "linear",
-                  }}
-                />
-              ))}
-          </svg>
+              {activeIdx === 4 && (
+                <motion.div
+                  key={`layer-4-${runId}`}
+                  initial={reducedMotion ? undefined : { opacity: 0 }}
+                  animate={reducedMotion ? undefined : { opacity: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0 }}
+                  className="space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#101915] p-4">
+                    <div>
+                      <div className="text-xs text-zinc-400">Bản ghi REC_SC_00009</div>
+                      <div className="mt-1 text-[15px] font-medium text-white">
+                        Chủ đề: {THEME_LABELS.reported_product_concern} · Ưu tiên
+                      </div>
+                    </div>
+                    <div className="relative inline-flex items-center gap-2 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-200">
+                      <CheckCircle2 className="h-4 w-4" />
+                      {demoDone ? "Đã phê duyệt ✓" : "Phê duyệt"}
+                      {!reducedMotion && !demoDone && (
+                        <MousePointer2 className="h-4 w-4 text-white" />
+                      )}
+                    </div>
+                  </div>
+                  {demoDone && (
+                    <motion.div
+                      initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                      animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                      className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200"
+                    >
+                      Nhật ký kiểm toán: Kiểm duyệt viên đã phê duyệt nhãn REC_SC_00009 · Lưu vết thành công.
+                    </motion.div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
     </section>

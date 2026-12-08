@@ -11,6 +11,7 @@ import uuid
 from .ai_client import analyze_with_ai_fallback
 from .auth import (
     VALID_ROLES,
+    authenticate_demo_user,
     authenticate_user,
     create_user,
     ensure_auth_tables,
@@ -390,6 +391,15 @@ class VocStore:
                 record_audit(conn, (username or "unknown"), "anonymous", "auth.login_failed", "user", username or "", 401)
             return sess
 
+    def demo_login(self, username):
+        with self._connect() as conn:
+            sess = authenticate_demo_user(conn, username)
+            if sess:
+                record_audit(conn, sess["username"], sess["role"], "auth.demo_login", "session", sess["token_hash"][:12], 200)
+            else:
+                record_audit(conn, (username or "unknown"), "anonymous", "auth.demo_login_failed", "user", username or "", 401)
+            return sess
+
     def logout(self, raw_token):
         with self._connect() as conn:
             sess = resolve_session(conn, raw_token)
@@ -702,7 +712,7 @@ class VocStore:
             sql = "SELECT group_id FROM feedback_groups"
             if not include_reversed:
                 sql += " WHERE status = 'active'"
-            sql += " ORDER BY created_at DESC"
+            sql += " ORDER BY created_at DESC, rowid DESC"
             ids = [r["group_id"] for r in conn.execute(sql).fetchall()]
         return [self.get_group(gid) for gid in ids]
 
@@ -1083,7 +1093,7 @@ class VocStore:
             "record_id": record_id,
             "record_version": str(payload.get("record_version") or "1").strip(),
             "source_system": (payload.get("source_system") or source_name).strip(),
-            "event_time": (payload.get("event_time") if "event_time" in payload else now) or "",
+            "event_time": (payload.get("event_time") or "").strip(),
             "extraction_time": (payload.get("extraction_time") or now).strip(),
             "import_time": now,
             "channel": (payload.get("channel") or "web").strip(),
@@ -1425,7 +1435,7 @@ class VocStore:
         enforce_shared = True if not allow_restricted else (str(view_mode or "shared").strip().lower() != "internal")
 
         with self._connect() as conn:
-            batches = [dict(r) for r in conn.execute("SELECT * FROM batches ORDER BY created_at DESC").fetchall()]
+            batches = [dict(r) for r in conn.execute("SELECT * FROM batches ORDER BY created_at DESC, rowid DESC").fetchall()]
             if allow_restricted:
                 raw_rows = conn.execute(
                     "SELECT * FROM items WHERE is_deleted = 0 AND is_latest_version = 1"

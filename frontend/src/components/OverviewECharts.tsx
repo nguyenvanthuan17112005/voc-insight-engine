@@ -1,14 +1,19 @@
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
-import { formatNumberVi } from "@/locales/vi-VN";
+import { useReducedMotion } from "motion/react";
+import { AnimatedNumber } from "@/components/motion/WorkspaceMotion";
+import { echarts, type EChartsOption } from "@/lib/echarts";
+import { SENTIMENT_COLORS } from "@/lib/sentimentTokens";
+import { channelLabelVi } from "@/lib/api";
+import { formatCount, formatNumberVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 
 function useEChart(
-  buildOption: (isDark: boolean) => echarts.EChartsOption | null,
+  buildOption: (isDark: boolean) => EChartsOption | null,
   deps: unknown[],
   dark: boolean
 ) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = Boolean(useReducedMotion());
 
   useEffect(() => {
     const el = ref.current;
@@ -16,8 +21,15 @@ function useEChart(
     const option = buildOption(dark);
     if (!option) return;
 
-    const chart = echarts.init(el);
-    chart.setOption(option);
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+    chart.setOption({
+      animation: !reducedMotion,
+      animationDuration: 700,
+      animationEasing: "cubicOut",
+      animationDurationUpdate: 300,
+      animationEasingUpdate: "cubicOut",
+      ...option,
+    });
 
     const ro = new ResizeObserver(() => {
       chart.resize();
@@ -26,10 +38,16 @@ function useEChart(
 
     return () => {
       ro.disconnect();
-      chart.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dark, ...deps]);
+  }, [dark, reducedMotion, ...deps]);
+
+  useEffect(() => {
+    const el = ref.current;
+    return () => {
+      if (el) echarts.getInstanceByDom(el)?.dispose();
+    };
+  }, []);
 
   return ref;
 }
@@ -54,10 +72,10 @@ export function OverviewSentimentDonut({
   dark: boolean;
 }) {
   const entries = [
-    { name: VI_WORKSPACE.charts.sentiments.positive, value: data.positive || 0, color: "#10B981" },
-    { name: VI_WORKSPACE.charts.sentiments.neutral, value: data.neutral || 0, color: "#94A3B8" },
-    { name: VI_WORKSPACE.charts.sentiments.mixed, value: data.mixed || 0, color: "#F59E0B" },
-    { name: VI_WORKSPACE.charts.sentiments.negative, value: data.negative || 0, color: "#EF4444" },
+    { name: VI_WORKSPACE.charts.sentiments.positive, value: data.positive || 0, color: SENTIMENT_COLORS.positive },
+    { name: VI_WORKSPACE.charts.sentiments.neutral, value: data.neutral || 0, color: SENTIMENT_COLORS.neutral },
+    { name: VI_WORKSPACE.charts.sentiments.mixed, value: data.mixed || 0, color: SENTIMENT_COLORS.mixed },
+    { name: VI_WORKSPACE.charts.sentiments.negative, value: data.negative || 0, color: SENTIMENT_COLORS.negative },
   ];
   const total = entries.reduce((acc, e) => acc + e.value, 0);
 
@@ -83,7 +101,7 @@ export function OverviewSentimentDonut({
           itemWidth: 10,
           itemHeight: 10,
           icon: "circle",
-          textStyle: { color: t.text, fontSize: 11.5 },
+          textStyle: { color: t.text, fontSize: 12 },
         },
         series: [
           {
@@ -101,15 +119,7 @@ export function OverviewSentimentDonut({
               borderColor: isDark ? "#0E1117" : "#ffffff",
               borderWidth: 2,
             },
-            label: {
-              show: true,
-              position: "center",
-              formatter: `{total|${formatNumberVi(total)}}\n{sub|nhãn cảm xúc}`,
-              rich: {
-                total: { fontSize: 22, fontWeight: 700, color: t.strong, lineHeight: 28 },
-                sub: { fontSize: 11, color: t.muted, lineHeight: 16 },
-              },
-            },
+            label: { show: false },
             labelLine: { show: false },
             data: entries.map((e) => ({
               name: e.name,
@@ -128,13 +138,25 @@ export function OverviewSentimentDonut({
     return <div className="py-16 text-center text-xs text-slate-400">{VI_WORKSPACE.charts.noAspectData}</div>;
   }
 
-  return <div ref={ref} className="h-[250px] w-full" aria-label={VI_WORKSPACE.charts.donutAria} />;
+  return (
+    <div className="relative h-[250px] w-full">
+      <div ref={ref} className="h-full w-full" aria-label={VI_WORKSPACE.charts.donutAria} />
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-7">
+        <span className="font-display text-[22px] font-bold leading-7 tabular-nums text-slate-900 dark:text-zinc-50">
+          <AnimatedNumber value={total} format={formatCount} durationMs={700} />
+        </span>
+        <span className="text-xs text-slate-500 dark:text-zinc-400">phản hồi</span>
+      </div>
+    </div>
+  );
 }
 
 function formatDateViShort(iso: string): string {
-  const parts = String(iso || "").slice(0, 10).split("-");
+  const s = String(iso || "").trim();
+  const parts = s.slice(0, 10).split("-");
   if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
-  return String(iso || "").slice(5);
+  if (parts.length === 2) return `Tháng ${parts[1]}/${parts[0]}`;
+  return s || "—";
 }
 
 export function OverviewTrendChart({
@@ -176,60 +198,63 @@ export function OverviewTrendChart({
           bottom: 0,
           itemWidth: 12,
           itemHeight: 8,
-          textStyle: { color: t.text, fontSize: 11.5 },
+          textStyle: { color: t.text, fontSize: 12 },
         },
         grid: { top: 16, left: 40, right: 16, bottom: 42 },
         xAxis: {
           type: "category",
           boundaryGap: false,
           data: dates,
-          axisLabel: { color: t.muted, fontSize: 11 },
+          axisLabel: { color: t.muted, fontSize: 12 },
           axisLine: { lineStyle: { color: t.splitLine } },
         },
         yAxis: {
           type: "value",
-          axisLabel: { color: t.muted, fontSize: 11 },
+          axisLabel: { color: t.muted, fontSize: 12 },
           splitLine: { lineStyle: { color: t.splitLine, type: "dashed" } },
         },
         series: [
           {
             name: VI_WORKSPACE.overview.legendItems,
-            type: "line",
+            type: series.length === 1 ? "bar" : "line",
+            barMaxWidth: 42,
             smooth: 0.35,
             symbol: "circle",
-            symbolSize: 6,
+            symbolSize: 8,
             data: series.map((d) => d.items),
             lineStyle: { width: 2.5, color: "#0EA5E9" },
             itemStyle: { color: "#0EA5E9" },
-            areaStyle: {
+            areaStyle: series.length > 1 ? {
               color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
                 { offset: 0, color: "rgba(14, 165, 233, 0.22)" },
                 { offset: 1, color: "rgba(14, 165, 233, 0.0)" },
               ]),
-            },
+            } : undefined,
           },
           {
             name: VI_WORKSPACE.overview.legendPos,
-            type: "line",
+            type: series.length === 1 ? "bar" : "line",
+            barMaxWidth: 42,
             smooth: 0.35,
             symbol: "circle",
-            symbolSize: 5,
+            symbolSize: 7,
             data: series.map((d) => d.positive),
             lineStyle: { width: 2.2, color: "#10B981" },
             itemStyle: { color: "#10B981" },
-            areaStyle: {
+            areaStyle: series.length > 1 ? {
               color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
                 { offset: 0, color: "rgba(16, 185, 129, 0.16)" },
                 { offset: 1, color: "rgba(16, 185, 129, 0.0)" },
               ]),
-            },
+            } : undefined,
           },
           {
             name: VI_WORKSPACE.overview.legendNeg,
-            type: "line",
+            type: series.length === 1 ? "bar" : "line",
+            barMaxWidth: 42,
             smooth: 0.35,
             symbol: "circle",
-            symbolSize: 5,
+            symbolSize: 7,
             data: series.map((d) => d.negative),
             lineStyle: { width: 2.2, color: "#EF4444" },
             itemStyle: { color: "#EF4444" },
@@ -249,7 +274,16 @@ export function OverviewTrendChart({
     );
   }
 
-  return <div ref={ref} className="h-[250px] w-full" aria-label={VI_WORKSPACE.charts.trendAria} />;
+  return (
+    <div>
+      <div ref={ref} className="h-[250px] w-full" aria-label={VI_WORKSPACE.charts.trendAria} />
+      {series.length === 1 && (
+        <div className="mt-1.5 text-center text-xs text-slate-500 dark:text-zinc-400">
+          Hiện mới có 1 kỳ dữ liệu — cần ít nhất 2 kỳ để so sánh xu hướng.
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function OverviewChannelBarChart({
@@ -284,7 +318,7 @@ export function OverviewChannelBarChart({
         grid: { top: 20, left: 42, right: 16, bottom: 32 },
         xAxis: {
           type: "category",
-          data: entries.map(([k]) => k),
+          data: entries.map(([k]) => channelLabelVi(k)),
           axisLabel: {
             color: t.muted,
             fontSize: 11,

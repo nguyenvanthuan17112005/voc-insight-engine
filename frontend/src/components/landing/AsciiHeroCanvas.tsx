@@ -9,9 +9,9 @@ const LEFT_SIGNALS = [
 ];
 
 const RIGHT_SIGNALS = [
-  { id: "r1", title: "Chủ đề · ABSA", sub: "Phân tách đa khía cạnh" },
+  { id: "r1", title: "Chủ đề · Đa khía cạnh", sub: "Tách riêng từng nội dung" },
   { id: "r2", title: "Cảm xúc · 92%", sub: "Ưu tiên cảnh báo nhiệt độ" },
-  { id: "r3", title: "Minh chứng · Gốc", sub: "Trích đoạn đã che PII" },
+  { id: "r3", title: "Minh chứng · Gốc", sub: "Trích đoạn đã che thông tin cá nhân" },
 ];
 
 const ASCII_RAMP = " .:-=+*#%@";
@@ -428,7 +428,7 @@ export function AsciiHeroCanvas() {
                 transition={{ duration: 0.5, ease: SIGNATURE_EASE }}
                 className="pl-2"
               >
-                <div className="font-mono text-[10px] tracking-widest text-zinc-500">
+                <div className="font-mono text-xs tracking-widest text-zinc-500">
                   {sig.sub}
                 </div>
                 <div className="mt-1 text-sm font-normal text-zinc-200">
@@ -479,7 +479,7 @@ export function AsciiHeroCanvas() {
         <div className="space-y-3">
           {LEFT_SIGNALS.slice(0, 2).map((sig) => (
             <div key={sig.id}>
-              <div className="font-mono text-[10px] text-zinc-500">{sig.sub}</div>
+              <div className="font-mono text-xs text-zinc-500">{sig.sub}</div>
               <div className="mt-0.5 text-xs text-zinc-200">{sig.label}</div>
             </div>
           ))}
@@ -488,7 +488,7 @@ export function AsciiHeroCanvas() {
           {RIGHT_SIGNALS.slice(0, 2).map((sig) => (
             <div key={sig.id} className="border-l border-emerald-400/35 pl-3">
               <div className="text-xs font-medium text-emerald-300">{sig.title}</div>
-              <div className="mt-0.5 text-[11px] text-zinc-400">{sig.sub}</div>
+              <div className="mt-0.5 text-xs text-zinc-400">{sig.sub}</div>
             </div>
           ))}
         </div>

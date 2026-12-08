@@ -10,6 +10,32 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/zrender")) {
+            return "vendor-zrender";
+          }
+          if (id.includes("node_modules/echarts")) {
+            return "vendor-echarts";
+          }
+          if (id.includes("node_modules/motion") || id.includes("node_modules/framer-motion")) {
+            return "vendor-motion";
+          }
+          if (id.includes("node_modules/lucide-react")) {
+            return "vendor-icons";
+          }
+          if (id.includes("node_modules/ascii-magic-art")) {
+            return "vendor-ascii";
+          }
+          if (id.includes("node_modules/react") || id.includes("node_modules/react-dom")) {
+            return "vendor-react";
+          }
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

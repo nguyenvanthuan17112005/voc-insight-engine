@@ -46,6 +46,7 @@ class MergedRfpComplianceTests(unittest.TestCase):
     def tearDown(self):
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join(timeout=2)
         self.tmp.cleanup()
 
     def _login(self, username: str, password: str) -> str:
@@ -107,12 +108,26 @@ class MergedRfpComplianceTests(unittest.TestCase):
         ov = json.loads(raw.decode("utf-8"))
         self.assertEqual(ov["role"], "analyst")
 
-        # Analyst cannot approve report -> 403
-        _, gen_raw, _ = self._req("POST", "/api/reports/generate", role="analyst", payload={"title": "Draft 1"})
+        # Analyst cannot generate report or approve report -> 403
+        with self.assertRaises(HTTPError) as ctx:
+            self._req("POST", "/api/reports/generate", role="analyst", payload={"title": "Draft 1"})
+        self.assertEqual(ctx.exception.code, 403)
+
+        _, gen_raw, _ = self._req("POST", "/api/reports/generate", role="reviewer", payload={"title": "Draft 1"})
         rep_id = json.loads(gen_raw.decode("utf-8"))["report_id"]
         with self.assertRaises(HTTPError) as ctx:
             self._req("POST", f"/api/reports/{rep_id}/transition", role="analyst", payload={"status": "approved"})
         self.assertEqual(ctx.exception.code, 403)
+
+        # Reviewer/Admin-only endpoints MUST return 403 for analyst
+        for method, ep, body in [
+            ("POST", "/api/reset", {}),
+            ("POST", "/api/groups", {"item_ids": [1, 2], "reason": "dup"}),
+            ("POST", "/api/lexicon", {"taxonomy": []}),
+        ]:
+            with self.assertRaises(HTTPError, msg=f"Expected 403 for analyst on {method} {ep}") as ctx:
+                self._req(method, ep, role="analyst", payload=body)
+            self.assertEqual(ctx.exception.code, 403)
 
         # Revocation takes immediate effect
         temp_tok = self._login("analyst", "analyst123")
@@ -203,15 +218,15 @@ class MergedRfpComplianceTests(unittest.TestCase):
     def test_ins05_to_07_five_report_states_and_four_action_stages(self):
         self._load_sample()
         # 5 report states: draft -> under_review -> approved -> (superseded on new version), plus rejected
-        _, r1_raw, _ = self._req("POST", "/api/reports/generate", role="analyst", payload={"title": "R1"})
+        _, r1_raw, _ = self._req("POST", "/api/reports/generate", role="reviewer", payload={"title": "R1"})
         r1 = json.loads(r1_raw.decode("utf-8"))["report_id"]
-        self._req("POST", f"/api/reports/{r1}/transition", role="analyst", payload={"status": "under_review"})
+        self._req("POST", f"/api/reports/{r1}/transition", role="reviewer", payload={"status": "under_review"})
         _, r1_app_raw, _ = self._req("POST", f"/api/reports/{r1}/transition", role="reviewer", payload={"status": "approved"})
         self.assertEqual(json.loads(r1_app_raw.decode("utf-8"))["status"], "approved")
 
-        _, r2_raw, _ = self._req("POST", "/api/reports/generate", role="analyst", payload={"title": "R2"})
+        _, r2_raw, _ = self._req("POST", "/api/reports/generate", role="reviewer", payload={"title": "R2"})
         r2 = json.loads(r2_raw.decode("utf-8"))["report_id"]
-        self._req("POST", f"/api/reports/{r2}/transition", role="analyst", payload={"status": "under_review"})
+        self._req("POST", f"/api/reports/{r2}/transition", role="reviewer", payload={"status": "under_review"})
         _, r2_rej_raw, _ = self._req("POST", f"/api/reports/{r2}/transition", role="reviewer", payload={"status": "rejected", "reason": "Thiếu bằng chứng"})
         self.assertEqual(json.loads(r2_rej_raw.decode("utf-8"))["status"], "rejected")
 
@@ -282,6 +297,75 @@ class MergedRfpComplianceTests(unittest.TestCase):
         st_gov, gov_raw, _ = self._req("GET", "/api/governance", role="administrator")
         self.assertEqual(st_gov, 200)
         self.assertIn("audit_logs", json.loads(gov_raw.decode("utf-8")))
+
+    # --- AT 06: Invalid/expired token 401 & SEC 04 small-group + adjacent-period differencing suppression ---
+    def test_at06_tokens_and_sec04_period_differencing_suppression(self):
+        # Invalid token -> 401
+        req_bad = Request(f"{self.base_url}/api/overview", headers={"Authorization": "Bearer invalid-token-xyz"})
+        with self.assertRaises(HTTPError) as ctx:
+            self.opener.open(req_bad)
+        self.assertEqual(ctx.exception.code, 401)
+
+        # Expired token -> 401
+        exp_tok = self._login("analyst", "analyst123")
+        with self.store._connect() as conn:
+            conn.execute(
+                "UPDATE sessions SET expires_at = '2020-01-01T00:00:00+00:00' WHERE rowid = (SELECT MAX(rowid) FROM sessions)"
+            )
+            conn.commit()
+        req_exp = Request(f"{self.base_url}/api/overview", headers={"Authorization": f"Bearer {exp_tok}"})
+        with self.assertRaises(HTTPError) as ctx:
+            self.opener.open(req_exp)
+        self.assertEqual(ctx.exception.code, 401)
+
+        # SEC 04: <5 customers suppressed + adjacent-period differencing (k=5 vs k=6 sharing 5 -> diff=1)
+        for idx in range(1, 6):
+            self.store.ingest_single_feedback(
+                {
+                    "record_id": f"D-OCT-{idx}",
+                    "customer_key": f"CUST-D-{idx}",
+                    "event_time": "2026-10-10T09:00:00",
+                    "text": "Báo giá chưa rõ ràng.",
+                },
+                actor="admin",
+            )
+        for idx in range(1, 7):
+            self.store.ingest_single_feedback(
+                {
+                    "record_id": f"D-NOV-{idx}",
+                    "customer_key": f"CUST-D-{idx}",
+                    "event_time": "2026-11-10T09:00:00",
+                    "text": "Báo giá chưa rõ ràng.",
+                },
+                actor="admin",
+            )
+        # Single-customer theme (<5) -> suppressed
+        self.store.ingest_single_feedback(
+            {
+                "record_id": "D-SMALL-1",
+                "customer_key": "CUST-SMALL-ONLY",
+                "event_time": "2026-11-12T09:00:00",
+                "text": "Giao hàng trễ.",
+            },
+            actor="admin",
+        )
+
+        # Check server-side /api/overview as analyst
+        _, ov_raw, _ = self._req("GET", "/api/overview", role="analyst")
+        ov = json.loads(ov_raw.decode("utf-8"))
+        themes_by_id = {t["theme_id"]: t for t in ov["themes"]}
+        self.assertTrue(themes_by_id["delivery_communication"]["suppressed"])
+        self.assertIsNone(themes_by_id["delivery_communication"]["item_count"])
+
+        # Check adjacent-period differencing in store.get_summary(role="analyst", view_mode="shared")
+        summary = self.store.get_summary(role="analyst", view_mode="shared")
+        series = {t["period"]: t for t in (summary.get("trends") or {}).get("series", [])}
+        self.assertIn("2026-10", series)
+        self.assertIn("2026-11", series)
+        self.assertTrue(
+            series["2026-10"].get("suppressed") or series["2026-11"].get("suppressed"),
+            f"Expected adjacent period differencing suppression, got: {series}",
+        )
 
 
 if __name__ == "__main__":
