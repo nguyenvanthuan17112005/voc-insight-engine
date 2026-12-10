@@ -52,8 +52,13 @@ async function refreshIntakePage() {
             <span>Access: ${escapeHtml(item.access_label || "internal")}</span>
             <span>Role: ${escapeHtml(item.author_role || "unknown")}</span>
           </div>
-          <div class="item-text">${escapeHtml(item.text || "(Văn bản trống)")}</div>
+          <div class="item-text">${escapeHtml(item.text || "")}</div>
           <div class="badge-row">
+            ${
+              !(item.text || "").trim()
+                ? `<span class="badge badge-status-pending">HỆ THỐNG: KHÔNG CÓ NỘI DUNG VĂN BẢN</span>`
+                : ""
+            }
             <span class="badge badge-quarantine">REASON: ${escapeHtml(item.quarantine_reason)}</span>
           </div>
         </article>

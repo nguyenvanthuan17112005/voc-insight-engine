@@ -25,6 +25,7 @@ async function refreshReviewPage() {
           </div>
           <div class="item-text">${highlightText(item.text, item.evidence)}</div>
           <div class="badge-row">
+            ${!(item.text || "").trim() ? `<span class="badge badge-status-pending">${tHtml("intake.empty_text", {}, true)}</span>` : ""}
             ${item.priority_flags.map((f) => `<span class="badge badge-priority">${escapeHtml(f.rule_id)}: ${escapeHtml(f.keyword)}</span>`).join("")}
             ${item.themes.map((t) => `<span class="badge badge-theme">${escapeHtml(getThemeLabel(t))}</span>`).join("")}
           </div>

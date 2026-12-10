@@ -70,6 +70,40 @@ class IndependentEvaluationTests(unittest.TestCase):
         self.assertIn("matched_aspect_sentiment_macro_f1", ev["at02"])
         self.assertIn("end_to_end_macro_f1", ev["at02"])
 
+    def test_at01_at02_600_proxy_holdout_passes(self):
+        # [RFP: AT 01 / AT 02] Verify 600-item B2B proxy holdout satisfies strata minimums & F1 targets
+        from voc.evaluation import DEFAULT_AT01_AT02_HOLDOUT_PATH, run_default_at01_at02_suite
+
+        records = load_jsonl(DEFAULT_AT01_AT02_HOLDOUT_PATH)
+        self.assertGreaterEqual(len(records), 600)
+
+        sent_counts = {"positive": 0, "negative": 0, "mixed": 0, "neutral": 0}
+        mandatory_counts = {
+            "response_time": {"positive": 0, "negative": 0},
+            "quotation_clarity": {"positive": 0, "negative": 0},
+            "delivery_communication": {"positive": 0, "negative": 0},
+        }
+        for rec in records:
+            for theme, sent in (rec.get("gold_aspect_sentiments") or {}).items():
+                if sent in sent_counts:
+                    sent_counts[sent] += 1
+                if theme in mandatory_counts and sent in mandatory_counts[theme]:
+                    mandatory_counts[theme][sent] += 1
+
+        for label, cnt in sent_counts.items():
+            self.assertGreaterEqual(cnt, 50, msg=f"Sentiment {label} below 50")
+        for theme, counts in mandatory_counts.items():
+            self.assertGreaterEqual(counts["positive"], 30, msg=f"{theme} positive below 30")
+            self.assertGreaterEqual(counts["negative"], 30, msg=f"{theme} negative below 30")
+
+        res = run_default_at01_at02_suite(n_bootstrap=100)
+        self.assertEqual(res["records_evaluated"], 600)
+        self.assertTrue(res["at01"]["passed"], msg=f"AT 01 failed: {res['at01']}")
+        self.assertGreaterEqual(res["at01"]["macro_f1"], 0.85)
+        self.assertGreaterEqual(res["at01"]["min_theme_f1"], 0.75)
+        self.assertTrue(res["at02"]["passed"], msg=f"AT 02 failed: {res['at02']}")
+        self.assertGreaterEqual(res["at02"]["end_to_end_macro_f1"], 0.80)
+
     def test_vn02_all_40_local_scenarios(self):
         scenarios = load_jsonl(DEFAULT_VN02_FIXTURES_PATH)
         self.assertEqual(len(scenarios), 40)

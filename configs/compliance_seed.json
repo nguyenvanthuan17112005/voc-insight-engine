@@ -1,0 +1,533 @@
+{
+  "workspace_positions": {
+    "/employee/intake": {
+      "code": "01_INTAKE",
+      "order": 1,
+      "title": "Tiếp nhận & Vòng đời dữ liệu"
+    },
+    "/employee/classification": {
+      "code": "02_CLASSIFY",
+      "order": 2,
+      "title": "Phân loại chủ đề & Cảm xúc"
+    },
+    "/employee/measurement": {
+      "code": "03_MEASURE",
+      "order": 3,
+      "title": "Đo lường, Xu hướng & SEC 04"
+    },
+    "/employee/reports": {
+      "code": "04_REPORTS",
+      "order": 4,
+      "title": "Báo cáo 3 khối & Kiểm duyệt"
+    },
+    "/employee/review": {
+      "code": "05_REVIEW",
+      "order": 5,
+      "title": "Hàng đợi & Sổ hành động"
+    },
+    "/employee/lexicon": {
+      "code": "06_LEXICON",
+      "order": 6,
+      "title": "Từ điển, Cờ ưu tiên & AI"
+    },
+    "/employee/compliance": {
+      "code": "07_RFP_MAP",
+      "order": 7,
+      "title": "Đối chiếu RFP & Quản trị"
+    },
+    "/customer": {
+      "code": "CUSTOMER_PORTAL",
+      "order": 99,
+      "title": "Cổng phản hồi Khách hàng"
+    }
+  },
+  "items": {
+    "DAT 01": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/schemas.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Giữ đầy đủ lineage, 11 cột mở rộng và kho raw_records append-only bất biến.",
+      "workspace_section": "Nạp CSV / Bảng lineage & kho raw_records"
+    },
+    "DAT 02": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/validator.py",
+        "src/voc/store.py",
+        "src/voc/intake_controls.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Đối soát manifest, idempotency xuyên batch, chặn file phiên bản trễ và tombstone.",
+      "workspace_section": "Đối soát manifest, chống trùng & phiên bản"
+    },
+    "DAT 03": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/validator.py",
+        "src/voc/store.py",
+        "src/voc/ai_client.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Không cắt cụt âm thầm (>8000 quarantine vẫn quét priority; >4000 token tạm giữ AI).",
+      "workspace_section": "Hàng cách ly (Quarantine) & kiểm soát độ dài"
+    },
+    "DAT 04": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/counting.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Giữ customer_key/case_key/site/product_id từ nguồn, không tự gộp.",
+      "workspace_section": "Bộ đếm tách customer_key / case_key"
+    },
+    "DAT 05": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "src/voc/web/static/measurement.js",
+        "tests/test_grouping_trends_csat.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Gợi ý gom nhóm chuyển tiếp/lặp lại (không tự gộp), duyệt/hoàn tác reversal và vô hiệu báo cáo.",
+      "workspace_section": "Khu vực Gợi ý & Gom nhóm chuyển tiếp/lặp lại"
+    },
+    "DAT 06": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/counting.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Tách item/case/known_customer, làm tròn half-up theo docs/counting-policy.md.",
+      "workspace_section": "Bảng KPI đơn vị (Item / Case / Customer)"
+    },
+    "DAT 07": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/intake_controls.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Tách event/extraction/import_time, giữ unknown_date, phát hiện batch stale >2 ngày làm việc.",
+      "workspace_section": "Kiểm tra mốc thời gian & cảnh báo stale >2 ngày"
+    },
+    "DAT 08": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "tests/test_intake_lifecycle.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Sửa nguồn/nhãn/nhóm hoặc tombstone tự động chuyển báo cáo liên quan sang superseded.",
+      "workspace_section": "Tự động chuyển báo cáo cũ sang superseded"
+    },
+    "ANL 01": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/rules.py",
+        "src/voc/ai_client.py",
+        "configs/taxonomy_v0.1.csv",
+        "docs/DEL_04_evaluation_g3/DEL04_independent_evaluation_G3.md"
+      ],
+      "workspace_route": "/employee/lexicon",
+      "note": "Đã chốt Taxonomy có phiên bản/inclusions/exclusions, review_backlog cho nhãn AI lạ và hoàn tất so sánh định lượng Baseline vs Colab AI trên 600 mẫu (DEL 04).",
+      "workspace_section": "Cấu hình từ điển & kết nối Colab Pro AI"
+    },
+    "ANL 02": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/rules.py",
+        "src/voc/web/static/classification.js"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Taxonomy động (<=12 chủ đề), exact span, abstention và gắn cờ needs_review khi >5 chủ đề.",
+      "workspace_section": "Danh sách bản ghi, highlight span & needs_review"
+    },
+    "ANL 03": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/rules.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Cảm xúc 4 nhãn theo khía cạnh kèm xử lý phủ định tiếng Việt cục bộ.",
+      "workspace_section": "Cảm xúc 4 nhãn theo từng khía cạnh"
+    },
+    "ANL 04": {
+      "status": "done",
+      "evidence_files": [
+        "configs/taxonomy_v0.1.csv",
+        "src/voc/reporting.py"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Chỉ ghi nhận phản ánh/cáo buộc, không kết luận lỗi kỹ thuật hay nguyên nhân gốc.",
+      "workspace_section": "Ghi nhận phản ánh, không chẩn đoán lỗi"
+    },
+    "ANL 05": {
+      "status": "done",
+      "evidence_files": [
+        "configs/priority_keywords.csv",
+        "src/voc/rules.py",
+        "tests/fixtures/at03_safety_60_fixtures.jsonl"
+      ],
+      "workspace_route": "/employee/lexicon",
+      "note": "Cờ ưu tiên xác định độc lập, quét cả bản ghi quarantine, đạt 60/60 bộ AT 03.",
+      "workspace_section": "Bảng luật cờ ưu tiên an toàn độc lập"
+    },
+    "ANL 06": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/counting.py",
+        "src/voc/web/static/measurement.js",
+        "tests/test_grouping_trends_csat.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Xu hướng cùng kỳ theo tháng, phát hiện series break thiếu kênh/schema và áp SEC 04 server-side.",
+      "workspace_section": "Biểu đồ xu hướng cùng kỳ & cảnh báo series break"
+    },
+    "ANL 07": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/counting.py",
+        "src/voc/web/static/measurement.js",
+        "tests/test_grouping_trends_csat.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Tính NPS (0-10) và CSAT (1-5) từ rating khảo sát thật, không trộn thang điểm hay suy từ sentiment.",
+      "workspace_section": "Khối chỉ số NPS (0-10) & CSAT (1-5)"
+    },
+    "ANL 08": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/rules.py",
+        "src/voc/reporting.py"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Không suy đoán: nguy cơ rời bỏ (churn), ý định mua, chấm điểm hiệu suất nhân viên.",
+      "workspace_section": "Khung phân loại không suy đoán churn/nhân sự"
+    },
+    "INS 01": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/reporting.py",
+        "src/voc/web/static/reports.js",
+        "tests/test_reporting_at05.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Báo cáo 3 khối tách biệt: Sự kiện quan sát / Phản ánh khách hàng / Giả thuyết nội bộ.",
+      "workspace_section": "Cấu trúc báo cáo 3 khối chuẩn RFP"
+    },
+    "INS 02": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/reporting.py",
+        "tests/test_reporting_at05.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Mỗi nhận định gắn aggregate_ref xác định và exact character spans (start..end) đã kiểm khớp.",
+      "workspace_section": "Khối nhận định gắn nguồn & trích dẫn start..end"
+    },
+    "INS 03": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/reporting.py",
+        "tests/test_reporting_at05.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Paraphrase ẩn danh cho chế độ chia sẻ, có đối chứng trái chiều và overflow hold bảo toàn 100% ca ưu tiên.",
+      "workspace_section": "Chế độ paraphrase ẩn danh & đối chứng trái chiều"
+    },
+    "INS 04": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/counting.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "100% số liệu do code Python tính xác định (Decimal ROUND_HALF_UP).",
+      "workspace_section": "Số liệu xác định 100% từ code Python"
+    },
+    "INS 05": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "src/voc/web/static/reports.js"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Khóa máy trạng thái draft -> under_review -> approved/rejected và tự superseded khi dữ liệu đổi.",
+      "workspace_section": "Luồng duyệt draft -> under_review -> approved"
+    },
+    "INS 06": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "src/voc/web/static/review.js"
+      ],
+      "workspace_route": "/employee/review",
+      "note": "Sổ đề xuất hành động nội bộ kèm owner, due_date, evidence_ref.",
+      "workspace_section": "Sổ đề xuất hành động nội bộ"
+    },
+    "INS 07": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "src/voc/web/static/review.js"
+      ],
+      "workspace_route": "/employee/review",
+      "note": "Hỗ trợ proposed/accepted/implemented/outcome_reviewed, bắt buộc bằng chứng kết quả.",
+      "workspace_section": "Cập nhật trạng thái & bằng chứng kết quả"
+    },
+    "INS 08": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "src/voc/web/static/classification.js"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Sửa nhãn lưu lý do/vai trò/thời điểm, không tự retrain, tự vô hiệu báo cáo cũ.",
+      "workspace_section": "Form sửa nhãn bắt buộc nhập lý do"
+    },
+    "SEC 01": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/auth.py",
+        "src/voc/web/app.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Xác thực PBKDF2 + session token HttpOnly/Bearer, RBAC server-side fail-closed, audit log.",
+      "workspace_section": "Đăng nhập PBKDF2 & phân quyền phiên Topbar"
+    },
+    "SEC 02": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/auth.py",
+        "src/voc/web/app.py",
+        "tests/test_auth_sec.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Thu hồi phiên/tài khoản tức thời (0ms không cache), chặn ngay mọi request kế tiếp.",
+      "workspace_section": "Đăng xuất & thu hồi phiên/tài khoản tức thời"
+    },
+    "SEC 03": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/pii.py",
+        "src/voc/ai_client.py",
+        "src/voc/store.py"
+      ],
+      "workspace_route": "/employee/lexicon",
+      "note": "Che email/SĐT/CCCD/tên chữ ký trước khi gửi Colab AI, trên chế độ analyst và báo cáo.",
+      "workspace_section": "Che PII trước khi gọi Colab AI & kiểm thử live"
+    },
+    "SEC 04": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/store.py",
+        "tests/test_auth_sec.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Cưỡng chế phía server: strip số liệu thô khỏi JSON khi k<5, ô bù trừ, chênh kỳ và ẩn quote.",
+      "workspace_section": "Cưỡng chế ẩn nhóm <5 khách & ô bù trừ ở server"
+    },
+    "SEC 05": {
+      "status": "partial",
+      "evidence_files": [
+        "docs/data-policy.md"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Đã có nháp chính sách dữ liệu; chờ chủ sở hữu pháp lý VN xác nhận trước dữ liệu thật.",
+      "workspace_section": "Tài liệu chính sách dữ liệu (docs/data-policy.md)"
+    },
+    "SEC 06": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/operations.py",
+        "src/voc/cli.py",
+        "tests/test_ops_security_nfr.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Chính sách retention 90d/365d, backup và restore tự động áp lại deletion_ledger trước khi phục vụ.",
+      "workspace_section": "Vòng đời lưu trữ 90d/365d & Backup/Restore"
+    },
+    "SEC 07": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/pii.py",
+        "src/voc/auth.py",
+        "tests/test_ops_security_nfr.py"
+      ],
+      "workspace_route": "/employee/lexicon",
+      "note": "PBKDF2, Bearer token, audit_logs, phát hiện & đóng khung Prompt Injection (<FEEDBACK_DATA>).",
+      "workspace_section": "Chống Prompt Injection & kiểm soát token AI"
+    },
+    "SEC 08": {
+      "status": "pending",
+      "evidence_files": [
+        "docs/compliance-matrix.csv"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Chờ xác nhận áp dụng pháp lý AI/privacy/cyber ở cổng G1/G4.",
+      "workspace_section": "Cổng xác nhận pháp lý AI/Privacy/Cyber"
+    },
+    "AT 01": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/evaluation.py",
+        "tests/test_evaluation_at.py",
+        "tests/fixtures/at01_at02_holdout_600.jsonl"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Bấm 'Chạy Holdout 600 mẫu (AT 01 / AT 02)' ở 02_CLASSIFY hoặc chạy CLI: python -m voc.cli evaluate --gold tests/fixtures/at01_at02_holdout_600.jsonl.",
+      "workspace_section": "Khung đánh giá Theme Macro F1 & 95% CI"
+    },
+    "AT 02": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/evaluation.py",
+        "tests/test_evaluation_at.py",
+        "tests/fixtures/at01_at02_holdout_600.jsonl"
+      ],
+      "workspace_route": "/employee/classification",
+      "note": "Bấm 'Chạy Holdout 600 mẫu (AT 01 / AT 02)' ở 02_CLASSIFY hoặc chạy CLI: python -m voc.cli evaluate --gold tests/fixtures/at01_at02_holdout_600.jsonl.",
+      "workspace_section": "Khung đánh giá Aspect Sentiment 4 nhãn"
+    },
+    "AT 03": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/evaluation.py",
+        "tests/fixtures/at03_safety_60_fixtures.jsonl"
+      ],
+      "workspace_route": "/employee/lexicon",
+      "note": "Pass 60/60 bộ fixture an toàn độc lập (0 false positive trên bẫy homograph).",
+      "workspace_section": "Bộ 60 ca kiểm thử cờ an toàn (eval-at03)"
+    },
+    "AT 04": {
+      "status": "done",
+      "evidence_files": [
+        "tests/test_counting.py",
+        "tests/test_grouping_trends_csat.py",
+        "tests/test_evaluation_at.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Pass toàn bộ unit test đếm đơn vị, half-up, NPS/CSAT, series break và 40 kịch bản VN 02.",
+      "workspace_section": "Kiểm thử công thức đếm, NPS/CSAT & 40 ca VN 02"
+    },
+    "AT 05": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/reporting.py",
+        "tests/test_reporting_at05.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Pass 40 kịch bản báo cáo / >= 200 nhận định với grounding >= 98%, 0 trích dẫn bịa, 0 lỗi quy gán.",
+      "workspace_section": "Trình kiểm khớp trích dẫn >= 98% trên báo cáo"
+    },
+    "AT 06": {
+      "status": "done",
+      "evidence_files": [
+        "tests/test_auth_sec.py",
+        "tests/test_intake_lifecycle.py",
+        "tests/test_ops_security_nfr.py"
+      ],
+      "workspace_route": "/employee/measurement",
+      "note": "Pass toàn bộ kiểm thử RBAC, revocation, SEC 04 server-side, prompt injection, xóa và restore.",
+      "workspace_section": "Kiểm thử bảo mật RBAC, SEC 04 & vòng đời xóa"
+    },
+    "AT 07": {
+      "status": "done",
+      "evidence_files": [
+        "scripts/benchmark_nfr.py",
+        "tests/test_ops_security_nfr.py",
+        "tests/test_intake_lifecycle.py"
+      ],
+      "workspace_route": "/employee/intake",
+      "note": "Pass kiểm thử vận hành, Không tự động cắt bỏ dữ liệu dài, backup/restore, portable exit và script tải NFR 01-03.",
+      "workspace_section": "Kiểm thử vận hành & benchmark tải NFR 01-03"
+    },
+    "AT 08": {
+      "status": "partial",
+      "evidence_files": [
+        "docs/AT_08_workflow_timing/AT08_workflow_timing_protocol.md",
+        "docs/AT_08_workflow_timing/AT08_timing_log_template.csv"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Đã hoàn thiện quy trình đo đối xứng AB/BA và biểu mẫu 50 tác vụ / 6 nhân sự; chờ bấm giờ thực tế Tuần 7-10.",
+      "workspace_section": "Đo thời gian xử lý thực tế giai đoạn pilot"
+    },
+    "DEL 01": {
+      "status": "partial",
+      "evidence_files": [
+        "docs/DEL_01_discovery_g0/DEL01_discovery_and_economics_G0.md",
+        "docs/data-policy.md"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Đã hoàn thiện hồ sơ khảo sát 3 nguồn, so sánh 3 phương án và bài toán kinh tế Annex E; chờ dữ liệu thật và ký duyệt G0.",
+      "workspace_section": "Tài liệu khảo sát dữ liệu thật & Annex E"
+    },
+    "DEL 02": {
+      "status": "done",
+      "evidence_files": [
+        "docs/DEL_02_design/DEL02_detailed_design.md",
+        "docs/architecture.md",
+        "docs/counting-policy.md",
+        "configs/taxonomy_v0.1.csv"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Hoàn thiện tài liệu thiết kế chi tiết 5 tầng, lược đồ SQLite, API, bảo mật SEC 01-07, taxonomy và chính sách đếm.",
+      "workspace_section": "Tài liệu kiến trúc & chính sách đếm"
+    },
+    "DEL 03": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/web/app.py",
+        "src/voc/store.py",
+        "src/voc/reporting.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Đủ 5 bước pilot trên trục src/voc duy nhất, auth thật, SEC 04 server-side, báo cáo chuẩn RFP.",
+      "workspace_section": "Toàn bộ 5 bước pilot & xuất báo cáo MD/CSV/PDF"
+    },
+    "DEL 04": {
+      "status": "partial",
+      "evidence_files": [
+        "docs/DEL_04_evaluation_g3/DEL04_independent_evaluation_G3.md",
+        "tests/fixtures/at01_at02_holdout_600.jsonl"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Đã tổng hợp đầy đủ bằng chứng tự động AT 01-07 (gắn nhãn rõ proxy 600 mẫu); chờ 20 ngày quan sát thật để ký Go/No-Go G3.",
+      "workspace_section": "Hồ sơ đánh giá độc lập G3"
+    },
+    "DEL 05": {
+      "status": "done",
+      "evidence_files": [
+        "docs/DEL_05_handover_g4/DEL05_handover_runbook_G4.md",
+        "docs/DEMO_SETUP.md"
+      ],
+      "workspace_route": "/employee/compliance",
+      "note": "Hoàn thiện hồ sơ bàn giao cuối kỳ G4: danh mục kho mã nguồn/thư viện, đào tạo 3 vai trò và runbook vận hành CLI/sự cố.",
+      "workspace_section": "Bàn giao cuối kỳ & runbook vận hành G4"
+    },
+    "DEL 06": {
+      "status": "done",
+      "evidence_files": [
+        "src/voc/operations.py",
+        "src/voc/cli.py",
+        "tests/test_ops_security_nfr.py"
+      ],
+      "workspace_route": "/employee/reports",
+      "note": "Lệnh CLI export-exit & API xuất trọn gói ZIP có SHA-256, deletion_confirmation và 0 rò rỉ tombstone.",
+      "workspace_section": "Xuất gói thoát hệ thống ZIP (export-exit)"
+    },
+    "OPT": {
+      "status": "out_of_scope",
+      "evidence_files": [],
+      "workspace_route": "/customer",
+      "note": "Ngoài phạm vi lõi (Audio, CRM writeback tự động).",
+      "workspace_section": "Cổng gửi phản hồi khách hàng độc lập"
+    }
+  }
+}

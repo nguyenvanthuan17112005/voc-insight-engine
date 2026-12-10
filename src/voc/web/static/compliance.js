@@ -148,6 +148,7 @@ function renderItemRow(item, rfpAvailable) {
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <a class="btn btn-ok btn-sm" href="${escapeHtml(route)}">Mở ${escapeHtml(meta.code)}</a>
           ${rfpLink}
+          <button type="button" class="btn btn-secondary btn-sm" data-edit-req="${escapeHtml(item.req_id)}">Sửa</button>
         </div>
       </td>
     </tr>
@@ -230,6 +231,29 @@ function renderCompliance() {
   bindSignoffSelects();
 }
 
+function openComplianceEditModal(reqId) {
+  const modal = document.getElementById("compliance-edit-modal");
+  if (!modal || !complianceState.data) return;
+  const item = (complianceState.data.items || []).find((i) => i.req_id === reqId);
+  if (!item) return;
+
+  document.getElementById("ce-title").textContent = `Sửa ${item.req_id} (SQLite)`;
+  document.getElementById("ce-req-id").value = item.req_id;
+  document.getElementById("ce-status").value = item.status || "pending";
+  document.getElementById("ce-owner").value = item.owner_role || "";
+  document.getElementById("ce-route").value = item.workspace_route || "/employee/intake";
+  document.getElementById("ce-section").value = item.workspace_section || "";
+  document.getElementById("ce-summary").value = item.summary || "";
+  document.getElementById("ce-files").value = (item.evidence_files || []).join("\n");
+  document.getElementById("ce-note").value = item.note || "";
+  modal.classList.remove("hidden");
+}
+
+function closeComplianceEditModal() {
+  const modal = document.getElementById("compliance-edit-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
 function bindSignoffSelects() {
   document.querySelectorAll("[data-signoff-req]").forEach((sel) => {
     sel.addEventListener("change", async () => {
@@ -249,14 +273,50 @@ function bindSignoffSelects() {
           body: JSON.stringify({ req_id: reqId, status: nextStatus }),
         });
         renderCompliance();
-        showToast(`Đã cập nhật ${reqId} → ${labelMap[nextStatus] || nextStatus}`);
+        showToast(`Đã cập nhật ${reqId} → ${labelMap[nextStatus] || nextStatus} (SQLite)`);
       } catch (err) {
         showToast(err.message, true);
         renderCompliance();
       }
     });
   });
+
+  document.querySelectorAll("[data-edit-req]").forEach((btn) => {
+    btn.addEventListener("click", () => openComplianceEditModal(btn.dataset.editReq));
+  });
 }
+
+document.getElementById("ce-close")?.addEventListener("click", closeComplianceEditModal);
+document.getElementById("ce-cancel")?.addEventListener("click", closeComplianceEditModal);
+document.getElementById("compliance-edit-modal")?.addEventListener("click", (e) => {
+  if (e.target && e.target.id === "compliance-edit-modal") closeComplianceEditModal();
+});
+
+document.getElementById("compliance-edit-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const reqId = document.getElementById("ce-req-id").value;
+  try {
+    complianceState.data = await api("/api/compliance/item", {
+      method: "POST",
+      body: JSON.stringify({
+        req_id: reqId,
+        status: document.getElementById("ce-status").value,
+        owner_role: document.getElementById("ce-owner").value,
+        workspace_route: document.getElementById("ce-route").value,
+        workspace_section: document.getElementById("ce-section").value,
+        summary: document.getElementById("ce-summary").value,
+        evidence_files: document.getElementById("ce-files").value,
+        note: document.getElementById("ce-note").value,
+      }),
+    });
+    closeComplianceEditModal();
+    populateRouteFilter(complianceState.data);
+    renderCompliance();
+    showToast(`Đã lưu ${reqId} vào SQLite.`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
 
 function populateRouteFilter(payload) {
   const select = document.getElementById("c-route-filter");

@@ -120,7 +120,7 @@ async function api(url, options = {}) {
 }
 
 function highlightText(text, evidence) {
-  if (!text) return _t("common.no_text", "(Không có nội dung văn bản)");
+  if (!text || !text.trim()) return "";
   if (!evidence || evidence.length === 0) return escapeHtml(text);
 
   const sorted = [...evidence].sort((a, b) => {

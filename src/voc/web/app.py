@@ -27,7 +27,9 @@ from ..compliance import (
     DEFAULT_RFP_MD_PATH,
     get_compliance_report,
     set_compliance_signoff,
+    update_compliance_item,
 )
+from ..google_forms import convert_google_form_csv_text, is_google_form_csv
 from ..operations import apply_retention, create_backup, export_portable_exit
 from ..rules import (
     MAX_TAXONOMY_THEMES,
@@ -100,16 +102,20 @@ def _extract_webhook_payload(body):
         raise ValueError("Payload phải là JSON object.")
 
     if "text" in body or "rating" in body:
+        rating_val = body.get("rating")
+        has_rating = rating_val is not None and str(rating_val).strip() != ""
         return {
             "schema": body.get("schema") or "survey_response",
             "record_id": body.get("record_id") or "",
+            "source_system": body.get("source_system") or "webhook",
             "customer_key": body.get("customer_key") or "",
             "case_key": body.get("case_key") or "",
             "author_role": "customer",
             "access_label": "internal",
             "channel": body.get("channel") or "webhook",
             "text": body.get("text") or "",
-            "rating": body.get("rating"),
+            "rating": rating_val,
+            "rating_scale": body.get("rating_scale") or ("0-10" if has_rating else ""),
             "event_time": body.get("event_time") or "",
         }
 
@@ -352,6 +358,12 @@ def make_handler(store):
                     self._send_json(HTTPStatus.OK, store.get_theme_evaluation(role=role))
                     return
 
+                # [RFP: AT 01 / AT 02] Chạy bộ holdout 600 mẫu độc lập cho AT 01 (Theme F1) & AT 02 (Aspect Sentiment F1)
+                if path == "/api/evaluation/at01-at02":
+                    from ..evaluation import run_default_at01_at02_suite
+                    self._send_json(HTTPStatus.OK, run_default_at01_at02_suite(config_dir=store.config_dir, n_bootstrap=100))
+                    return
+
                 if path == "/api/evaluation/at03":
                     from ..evaluation import run_default_at03_suite
                     self._send_json(HTTPStatus.OK, run_default_at03_suite(config_dir=store.config_dir))
@@ -400,7 +412,7 @@ def make_handler(store):
                     return
 
                 if path == "/api/compliance":
-                    self._send_json(HTTPStatus.OK, get_compliance_report())
+                    self._send_json(HTTPStatus.OK, get_compliance_report(db_path=store.db_path))
                     return
 
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy đường dẫn: {path}"})
@@ -460,6 +472,8 @@ def make_handler(store):
                     self._send_json(HTTPStatus.CREATED, result)
                     return
 
+                # --- Không tự xóa comment tay
+                # endpoint POST /api/webhook
                 if path == "/api/webhook":
                     expected_wh = os.environ.get("VOC_WEBHOOK_TOKEN", "").strip()
                     if expected_wh:
@@ -517,6 +531,13 @@ def make_handler(store):
                     csv_text = body.get("csv_text") or ""
                     filename = (body.get("filename") or "upload.csv").strip()
                     tombstones = body.get("tombstones") if isinstance(body.get("tombstones"), list) else None
+                    # [RFP: DAT 01 / ANL 07] Tự động chuẩn hóa Google Form CSV sang schema survey_response
+                    if schema_name == "google_form_survey" or (
+                        schema_name == "survey_response" and is_google_form_csv(csv_text)
+                    ):
+                        rating_scale = (body.get("rating_scale") or "0-10").strip()
+                        csv_text, _ = convert_google_form_csv_text(csv_text, rating_scale=rating_scale)
+                        schema_name = "survey_response"
                     result = store.ingest_csv_text(csv_text, schema_name, source_name=filename, tombstones=tombstones, actor=actor)
                     store.audit(actor, role, "intake.csv", "batch", result["batch_id"], 201, {"filename": filename, "schema": schema_name})
                     self._send_json(HTTPStatus.CREATED, result)
@@ -626,9 +647,27 @@ def make_handler(store):
                     body = self._read_json()
                     req_id = (body.get("req_id") or "").strip()
                     next_status = (body.get("status") or "").strip().lower()
-                    updated = set_compliance_signoff(req_id, next_status, actor=actor, role=role)
+                    updated = set_compliance_signoff(
+                        req_id, next_status, actor=actor, role=role, db_path=store.db_path
+                    )
                     store.audit(actor, role, "compliance.signoff", "compliance", req_id, 200, updated)
-                    self._send_json(HTTPStatus.OK, get_compliance_report())
+                    self._send_json(HTTPStatus.OK, get_compliance_report(db_path=store.db_path))
+                    return
+
+                if path == "/api/compliance/item":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(
+                            HTTPStatus.FORBIDDEN,
+                            {"error": "Chỉ Reviewer hoặc Admin được chỉnh sửa mục đối chiếu RFP."},
+                        )
+                        return
+                    body = self._read_json()
+                    req_id = (body.get("req_id") or "").strip()
+                    updated = update_compliance_item(
+                        req_id, body, actor=actor, role=role, db_path=store.db_path
+                    )
+                    store.audit(actor, role, "compliance.update", "compliance", req_id, 200, updated)
+                    self._send_json(HTTPStatus.OK, get_compliance_report(db_path=store.db_path))
                     return
 
                 if path == "/api/actions":

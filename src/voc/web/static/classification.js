@@ -3,7 +3,49 @@ const classifyState = {
   filterMode: "all",
   theme: null,
   search: "",
+  holdoutResult: null,
 };
+
+function renderHoldoutBox() {
+  const res = classifyState.holdoutResult;
+  if (!res) {
+    return `
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <button id="btn-run-holdout" type="button" class="btn btn-secondary btn-sm" style="width:100%;">
+          Chạy Holdout 600 mẫu (AT 01 / AT 02)
+        </button>
+      </div>
+    `;
+  }
+  const at01 = res.at01 || {};
+  const at02 = res.at02 || {};
+  const ci = at01.ci_95 || {};
+  return `
+    <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+        <strong class="mono" style="font-size:11px; color:var(--cyan);">HOLDOUT BENCHMARK (${res.records_evaluated} mẫu)</strong>
+        <button id="btn-run-holdout" type="button" class="btn btn-secondary btn-sm">Chạy lại</button>
+      </div>
+      <div class="eval-row">
+        <span>AT 01 Macro F1 (&ge;0.85)</span>
+        <span class="mono"><strong>${Number(at01.macro_f1 || 0).toFixed(4)}</strong> <span class="badge ${at01.passed ? "badge-status-approved" : "badge-status-rejected"}">${at01.passed ? "PASS" : "FAIL"}</span></span>
+      </div>
+      <div class="eval-row">
+        <span>AT 01 Min Theme F1 (&ge;0.75)</span>
+        <span class="mono">${Number(at01.min_theme_f1 || 0).toFixed(4)} | CI [${Number(ci.low || 0).toFixed(3)}, ${Number(ci.high || 0).toFixed(3)}]</span>
+      </div>
+      <div class="eval-row" style="margin-top:4px;">
+        <span>AT 02 E2E Aspect F1 (&ge;0.80)</span>
+        <span class="mono"><strong>${Number(at02.end_to_end_macro_f1 || 0).toFixed(4)}</strong> <span class="badge ${at02.passed ? "badge-status-approved" : "badge-status-rejected"}">${at02.passed ? "PASS" : "FAIL"}</span></span>
+      </div>
+      <div class="eval-row">
+        <span>AT 02 Matched / Extract F1</span>
+        <span class="mono">${Number(at02.matched_aspect_sentiment_macro_f1 || 0).toFixed(4)} / ${Number((at02.aspect_extraction || {}).f1 || 0).toFixed(4)}</span>
+      </div>
+      <p class="subtitle" style="margin-top:6px; font-size:10.5px;">${escapeHtml(res.real_data_disclaimer || "")}</p>
+    </div>
+  `;
+}
 
 function renderEvalPanel(evalData) {
   const box = document.getElementById("eval-summary-box");
@@ -32,7 +74,30 @@ function renderEvalPanel(evalData) {
     <p class="subtitle" style="margin-top:8px; font-size:11px;">
       ${tHtml("classify.eval_footnote")}
     </p>
+    ${renderHoldoutBox()}
   `;
+
+  const runBtn = document.getElementById("btn-run-holdout");
+  if (runBtn) {
+    runBtn.addEventListener("click", async () => {
+      runBtn.disabled = true;
+      runBtn.textContent = "Đang chấm 600 mẫu...";
+      try {
+        classifyState.holdoutResult = await api("/api/evaluation/at01-at02");
+        renderEvalPanel(evalData);
+        const ok = classifyState.holdoutResult.at01?.passed && classifyState.holdoutResult.at02?.passed;
+        showToast(
+          ok
+            ? `Holdout 600 mẫu ĐẠT: AT 01 F1=${classifyState.holdoutResult.at01.macro_f1} | AT 02 E2E F1=${classifyState.holdoutResult.at02.end_to_end_macro_f1}`
+            : "Holdout 600 mẫu chưa đạt ngưỡng AT 01 / AT 02.",
+          !ok
+        );
+      } catch (err) {
+        showToast(err.message, true);
+        renderEvalPanel(evalData);
+      }
+    });
+  }
 }
 
 async function refreshClassify() {
@@ -141,7 +206,7 @@ async function refreshClassify() {
                 <input type="checkbox" data-theme-cb="${item.id}" value="${t}" ${checked ? "checked" : ""}>
                 ${escapeHtml(getThemeLabel(t))}
               </label>
-              <select class="aspect-sent-select ${checked ? "" : "hidden"}" data-aspect-sent="${item.id}:${t}">
+              <select class="aspect-sent-select ${checked ? "" : "hidden"}" data-aspect-sent="${item.id}:${t}" data-sent="${escapeHtml(aspSent)}">
                 <option value="negative" ${aspSent === "negative" ? "selected" : ""}>${escapeHtml(getSentimentLabel("negative"))}</option>
                 <option value="positive" ${aspSent === "positive" ? "selected" : ""}>${escapeHtml(getSentimentLabel("positive"))}</option>
                 <option value="mixed" ${aspSent === "mixed" ? "selected" : ""}>${escapeHtml(getSentimentLabel("mixed"))}</option>
@@ -180,6 +245,7 @@ async function refreshClassify() {
           </div>
           <div class="item-text">${highlightText(item.text, item.evidence)}</div>
           <div class="badge-row">
+            ${!(item.text || "").trim() ? `<span class="badge badge-status-pending">${tHtml("intake.empty_text", {}, true)}</span>` : ""}
             ${flagsHtml}
             ${themeBadges}
             ${statusBadges}
@@ -215,6 +281,12 @@ async function refreshClassify() {
       cb.addEventListener("change", () => {
         const sel = list.querySelector(`[data-aspect-sent="${cb.dataset.themeCb}:${cb.value}"]`);
         if (sel) sel.classList.toggle("hidden", !cb.checked);
+      });
+    });
+
+    list.querySelectorAll("[data-aspect-sent]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        sel.dataset.sent = sel.value;
       });
     });
 

@@ -19,6 +19,8 @@ from .rules import analyze_text, load_taxonomy
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+# [RFP: AT 01 / AT 02] Bộ holdout mô phỏng 600 mẫu B2B công nghiệp (thay thế khi chưa có dữ liệu thật từ Song Nhật)
+DEFAULT_AT01_AT02_HOLDOUT_PATH = ROOT_DIR / "tests" / "fixtures" / "at01_at02_holdout_600.jsonl"
 DEFAULT_AT03_FIXTURES_PATH = ROOT_DIR / "tests" / "fixtures" / "at03_safety_60_fixtures.jsonl"
 DEFAULT_VN02_FIXTURES_PATH = ROOT_DIR / "tests" / "fixtures" / "vn02_local_40_scenarios.jsonl"
 SENTIMENT_LABELS = ("positive", "negative", "mixed", "neutral")
@@ -109,8 +111,13 @@ def _cluster_bootstrap_ci(pairs, theme_names, n_bootstrap=200, seed=42):
     }
 
 
-def evaluate_holdout_records(gold_records, config_dir=None, use_ai=False, n_bootstrap=200):
-    """Evaluate AT 01 (theme quality) and AT 02 (end-to-end aspect sentiment) on independent gold records."""
+def evaluate_holdout_records(gold_records, config_dir=None, use_ai=False, n_bootstrap=200, progress=False):
+    """Evaluate AT 01 (theme quality)
+    and
+        AT 02 (end-to-end aspect sentiment) on independent gold records."""
+    import sys
+    import time
+
     taxonomy = load_taxonomy(config_dir)
     theme_names = [t["theme_name"] for t in taxonomy] or [
         "response_time",
@@ -122,10 +129,27 @@ def evaluate_holdout_records(gold_records, config_dir=None, use_ai=False, n_boot
     ]
 
     pairs = []
-    for rec in gold_records:
+    total = len(gold_records)
+    ai_ok = 0
+    ai_err = 0
+    t0 = time.monotonic()
+    for idx, rec in enumerate(gold_records, start=1):
         text = rec.get("text") or ""
         pred = analyze_with_ai_fallback(text, config_dir=config_dir, use_ai=use_ai) if use_ai else analyze_text(text, config_dir=config_dir)
+        if use_ai:
+            if pred.get("ai_used"):
+                ai_ok += 1
+            elif pred.get("ai_error"):
+                ai_err += 1
+                if progress and ai_err <= 3:
+                    print(f"  [AI error #{ai_err} at {idx}/{total}]: {pred['ai_error']}", file=sys.stderr, flush=True)
         pairs.append((rec, pred))
+        if progress and (use_ai or idx == 1 or idx % 50 == 0 or idx == total):
+            elapsed = time.monotonic() - t0
+            rate = elapsed / idx
+            eta = int(rate * (total - idx))
+            extra = f" | ai_ok={ai_ok} ai_err={ai_err} | {elapsed:.1f}s (ETA ~{eta}s)" if use_ai else ""
+            print(f"[evaluate] {idx}/{total}{extra}", file=sys.stderr, flush=True)
 
     # AT 01: Multi-label themes
     per_theme, macro_f1, min_theme_f1 = _compute_at01_metrics(pairs, theme_names)
@@ -295,3 +319,29 @@ def run_default_at03_suite(config_dir=None, path=None):
             "error": f"Không tìm thấy bộ fixture AT 03 tại {target}",
         }
     return evaluate_at03_fixtures(load_jsonl(target), config_dir=config_dir)
+
+
+def run_default_at01_at02_suite(config_dir=None, path=None, use_ai=False, n_bootstrap=200):
+    """[RFP: AT 01 / AT 02] Run the 600-item proxy holdout benchmark with transparent dataset labeling."""
+    target = Path(path) if path else DEFAULT_AT01_AT02_HOLDOUT_PATH
+    if not target.exists():
+        return {
+            "evaluation_scope": "proxy_holdout_600",
+            "records_evaluated": 0,
+            "at01": {"passed": False},
+            "at02": {"passed": False},
+            "error": f"Không tìm thấy bộ holdout AT 01 / AT 02 tại {target}",
+        }
+    res = evaluate_holdout_records(
+        load_jsonl(target),
+        config_dir=config_dir,
+        use_ai=use_ai,
+        n_bootstrap=n_bootstrap,
+    )
+    res["dataset_type"] = "proxy_holdout_600"
+    res["dataset_path"] = str(target.relative_to(ROOT_DIR)) if target.is_relative_to(ROOT_DIR) else str(target)
+    res["real_data_disclaimer"] = (
+        "[RFP: AT 01 / AT 02] Kết quả đo trên tập holdout mô phỏng 600 mẫu B2B công nghiệp "
+        "(sẵn sàng thay bằng tập holdout dữ liệu thật của Song Nhật tại cổng G1)."
+    )
+    return res

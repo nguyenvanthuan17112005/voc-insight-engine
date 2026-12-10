@@ -160,6 +160,69 @@
       </section>
     </main>
 
+    <div id="compliance-edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ce-title">
+      <div class="modal-card" style="max-width: 620px; width: 92vw;">
+        <div class="panel-header" style="margin-bottom: 12px;">
+          <h2 id="ce-title" class="mono" style="margin:0;">Sửa mục đối chiếu RFP (SQLite)</h2>
+          <button id="ce-close" type="button" class="btn btn-secondary btn-sm">Đóng</button>
+        </div>
+        <form id="compliance-edit-form" style="display:flex; flex-direction:column; gap:10px;">
+          <input type="hidden" id="ce-req-id" />
+          <div class="form-row">
+            <label>
+              Trạng thái
+              <select id="ce-status">
+                <option value="done">ĐÃ XONG</option>
+                <option value="checked">ĐÃ CHECK</option>
+                <option value="partial">MỘT PHẦN</option>
+                <option value="pending">CHƯA LÀM</option>
+                <option value="out_of_scope">NGOÀI PHẠM VI</option>
+              </select>
+            </label>
+            <label>
+              Vai trò phụ trách (owner_role)
+              <input id="ce-owner" type="text" placeholder="VD: DE1, NLP1, PO, QA, TL" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>
+              Màn hình (01_–07_)
+              <select id="ce-route">
+                <option value="/employee/intake">01_INTAKE</option>
+                <option value="/employee/classification">02_CLASSIFY</option>
+                <option value="/employee/measurement">03_MEASURE</option>
+                <option value="/employee/reports">04_REPORTS</option>
+                <option value="/employee/review">05_REVIEW</option>
+                <option value="/employee/lexicon">06_LEXICON</option>
+                <option value="/employee/compliance">07_RFP_MAP</option>
+                <option value="/customer">CUSTOMER_PORTAL</option>
+              </select>
+            </label>
+            <label>
+              Vị trí trong trang
+              <input id="ce-section" type="text" placeholder="VD: Khung đánh giá chất lượng (AT 01 / AT 02)" />
+            </label>
+          </div>
+          <label>
+            Yêu cầu RFP (Tóm tắt)
+            <input id="ce-summary" type="text" />
+          </label>
+          <label>
+            File mã nguồn / tài liệu bằng chứng (mỗi file 1 dòng)
+            <textarea id="ce-files" rows="3" class="mono" style="font-size:12px;"></textarea>
+          </label>
+          <label>
+            Ghi chú thi công
+            <textarea id="ce-note" rows="3"></textarea>
+          </label>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+            <button id="ce-cancel" type="button" class="btn btn-secondary btn-sm">Hủy</button>
+            <button type="submit" class="btn btn-primary btn-sm">Lưu vào SQLite</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <script src="/static/common.js"></script>
     <script src="/static/compliance.js"></script>
   </body>

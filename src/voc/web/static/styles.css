@@ -614,6 +614,7 @@ textarea {
 
 .item-text {
   font-size: 14px;
+  min-height: 42px;
   margin: 0 0 10px;
   white-space: pre-wrap;
   background: var(--bg);
@@ -643,6 +644,7 @@ mark.hl-theme {
 .badge-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-bottom: 10px;
 }
@@ -652,10 +654,11 @@ mark.hl-theme {
   align-items: center;
   justify-content: center;
   text-align: center;
-  line-height: 1.3;
+  min-height: 24px;
+  line-height: 1.25;
   font-family: var(--mono);
   font-size: 11px;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 0;
   border: 1px solid var(--border-strong);
   background: var(--bg);
@@ -1216,24 +1219,62 @@ mark.hl-theme {
 
 .aspect-edit-pill {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  gap: 0;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 0;
-  padding: 2px 4px;
+  padding: 0;
 }
 
 .aspect-edit-pill .check-pill {
   border: none;
   background: transparent;
-  padding: 2px 4px;
+  padding: 4px 8px;
 }
 
 .aspect-sent-select {
+  font-family: var(--mono);
   font-size: 11px;
-  padding: 2px 6px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border: none;
+  border-left: 1px solid var(--border);
   border-radius: 0;
+  background: #11151a;
+  color: var(--text);
+  color-scheme: dark;
+  cursor: pointer;
+  outline: none;
+}
+
+.aspect-sent-select option {
+  background: #11151a;
+  color: #e6edf3;
+}
+
+.aspect-sent-select[data-sent="negative"] {
+  background: #221012;
+  color: var(--red);
+  border-left-color: var(--red);
+}
+
+.aspect-sent-select[data-sent="positive"] {
+  background: #0d1e14;
+  color: var(--green);
+  border-left-color: var(--green);
+}
+
+.aspect-sent-select[data-sent="mixed"] {
+  background: #211b0c;
+  color: var(--yellow);
+  border-left-color: var(--yellow);
+}
+
+.aspect-sent-select[data-sent="neutral"] {
+  background: #11151a;
+  color: var(--muted);
+  border-left-color: var(--border-strong);
 }
 
 .evidence-details {
@@ -1266,7 +1307,8 @@ mark.hl-theme {
 }
 
 /* SEC 01 / SEC 02 Authentication Modal */
-.auth-modal-backdrop {
+.auth-modal-backdrop,
+.modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(5, 10, 18, 0.78);
@@ -1277,13 +1319,17 @@ mark.hl-theme {
   padding: 16px;
 }
 
-.auth-modal-backdrop.hidden {
+.auth-modal-backdrop.hidden,
+.modal-backdrop.hidden {
   display: none;
 }
 
-.auth-modal-card {
+.auth-modal-card,
+.modal-card {
   width: 100%;
   max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0;

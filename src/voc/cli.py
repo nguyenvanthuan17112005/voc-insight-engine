@@ -49,9 +49,12 @@ def main(argv=None):
         parser = argparse.ArgumentParser(prog="voc.cli evaluate")
         parser.add_argument("--gold", required=True)
         parser.add_argument("--use-ai", action="store_true")
+        parser.add_argument("--limit", type=int, default=0, help="Giới hạn số mẫu chạy thử (0 = chạy toàn bộ)")
         args = parser.parse_args(argv[1:])
         records = load_jsonl(args.gold)
-        res = evaluate_holdout_records(records, use_ai=args.use_ai)
+        if args.limit and args.limit > 0:
+            records = records[: args.limit]
+        res = evaluate_holdout_records(records, use_ai=args.use_ai, progress=True)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if (res["at01"]["passed"] and res["at02"]["passed"]) else 1
 
