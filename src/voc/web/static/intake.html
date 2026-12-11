@@ -87,6 +87,44 @@
         </label>
         <button type="submit" class="btn btn-primary" data-i18n="intake.csv_submit" data-i18n-inline></button>
       </form>
+
+      <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);">
+        <h3 class="mono" style="margin: 0 0 6px 0; font-size: 13px; color: var(--cyan);" data-i18n="intake.bundle_h3"></h3>
+        <p class="subtitle" style="margin-bottom: 10px;" data-i18n="intake.bundle_sub"></p>
+        <form id="csv-bundle-form" class="form-stack">
+          <label>
+            <span data-i18n="intake.bundle_files_label" data-i18n-inline></span>
+            <input id="bundle-files" type="file" accept=".csv" multiple style="width: 100%; padding: 24px 14px; min-height: 76px; border: 1px dashed var(--border); border-radius: 0; cursor: pointer;">
+          </label>
+          <button id="btn-bundle-submit" type="submit" class="btn btn-primary" data-i18n="intake.bundle_submit" data-i18n-inline></button>
+        </form>
+      </div>
+
+      <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);">
+        <div class="panel-header" style="margin-bottom: 8px;">
+          <h3 class="mono" style="margin:0; font-size: 13px; color: var(--cyan);">GOOGLE FORM &amp; GOOGLE SHEET SYNC (DAT 01 / ANL 07)</h3>
+          <a href="https://forms.gle/SBwDjvmBAqGFu6Ux5" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Mở Google Form khảo sát</a>
+        </div>
+        <p class="subtitle" style="margin-bottom: 10px;">
+          Dán link Google Sheet liên kết với Form (đã bật <strong>Chia sẻ -&gt; Bất kỳ ai có đường liên kết -&gt; Người xem</strong>) để kéo dữ liệu trực tiếp mà không cần cài Apps Script.
+        </p>
+        <form id="gsheet-form" class="form-stack">
+          <div class="form-row">
+            <label style="flex: 1;">
+              Link Google Sheet
+              <input id="gsheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+            </label>
+            <label style="width: 150px;">
+              Thang điểm
+              <select id="gsheet-scale">
+                <option value="0-10">NPS (0-10)</option>
+                <option value="1-5">CSAT (1-5)</option>
+              </select>
+            </label>
+          </div>
+          <button id="btn-sync-gsheet" type="submit" class="btn btn-ok">Đồng bộ từ Google Sheet</button>
+        </form>
+      </div>
     </section>
 
     <section id="panel-single" class="panel hidden" role="tabpanel" data-intake-panel="single" style="max-width: 760px; margin: 0 auto;">
@@ -299,6 +337,96 @@
         await refreshIntakePage();
       } catch (err) {
         showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("csv-bundle-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("bundle-files");
+      const selected = Array.from(input?.files || []);
+
+      if (!selected.length) {
+        showToast(tText("intake.toast_bundle_choose"), true);
+        return;
+      }
+
+      const btn = document.getElementById("btn-bundle-submit");
+      const prevText = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = tText("intake.bundle_submitting");
+      }
+
+      try {
+        const files = await Promise.all(
+          selected.map(async (file) => ({
+            schema: "auto",
+            filename: file.name,
+            csv_text: await file.text(),
+          }))
+        );
+        const res = await api("/api/intake/csv-bundle", {
+          method: "POST",
+          body: JSON.stringify({ files }),
+        });
+        const s = res.summary || {};
+        showToast(
+          tText("intake.toast_bundle_done", {
+            n: res.uploaded,
+            r: s.received || 0,
+            a: s.accepted || 0,
+            q: s.quarantined || 0,
+          })
+        );
+        if (input) input.value = "";
+        await refreshIntakePage();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevText || tText("intake.bundle_submit");
+        }
+      }
+    });
+
+    const gsheetUrlInput = document.getElementById("gsheet-url");
+    if (gsheetUrlInput) {
+      try {
+        const savedSheetUrl = localStorage.getItem("voc_gsheet_url");
+        if (savedSheetUrl) gsheetUrlInput.value = savedSheetUrl;
+      } catch (_) {}
+    }
+
+    document.getElementById("gsheet-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = (document.getElementById("gsheet-url")?.value || "").trim();
+      const scale = document.getElementById("gsheet-scale")?.value || "0-10";
+      if (!url) {
+        showToast("Vui lòng dán link Google Sheet.", true);
+        return;
+      }
+      const btn = document.getElementById("btn-sync-gsheet");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Đang đồng bộ...";
+      }
+      try {
+        try { localStorage.setItem("voc_gsheet_url", url); } catch (_) {}
+        const res = await api("/api/intake/google-sheet", {
+          method: "POST",
+          body: JSON.stringify({ sheet_url: url, rating_scale: scale }),
+        });
+        const m = res.manifest;
+        showToast(`Đồng bộ Google Sheet xong (Batch #${res.batch_id}): nhận ${m.received}, hợp lệ ${m.accepted}, trùng bỏ qua ${m.duplicate_retries || 0}, cách ly ${m.quarantined}.`);
+        await refreshIntakePage();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Đồng bộ từ Google Sheet";
+        }
       }
     });
 

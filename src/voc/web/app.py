@@ -5,9 +5,11 @@ Run:
     PYTHONPATH=src python -m voc.web.app --host 127.0.0.1 --port 8000
 """
 import argparse
+import csv
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
@@ -29,7 +31,11 @@ from ..compliance import (
     set_compliance_signoff,
     update_compliance_item,
 )
-from ..google_forms import convert_google_form_csv_text, is_google_form_csv
+from ..google_forms import (
+    convert_google_form_csv_text,
+    fetch_google_sheet_csv,
+    is_google_form_csv,
+)
 from ..operations import apply_retention, create_backup, export_portable_exit
 from ..rules import (
     MAX_TAXONOMY_THEMES,
@@ -43,6 +49,7 @@ from ..rules import (
     save_priority_rules,
     save_taxonomy,
 )
+from ..schemas import SCHEMAS
 from ..store import VocStore
 
 
@@ -179,8 +186,8 @@ def make_handler(store):
             length = int(self.headers.get("Content-Length", "0") or "0")
             if length <= 0:
                 return {}
-            if length > 10 * 1024 * 1024:
-                raise ValueError("Payload quá lớn (>10MB).")
+            if length > 30 * 1024 * 1024:
+                raise ValueError("Payload quá lớn (>30MB).")
             raw = self.rfile.read(length)
             return json.loads(raw.decode("utf-8"))
 
@@ -525,21 +532,85 @@ def make_handler(store):
                     self._send_json(HTTPStatus.OK, res)
                     return
 
-                if path == "/api/intake/csv":
-                    body = self._read_json()
-                    schema_name = (body.get("schema") or "").strip()
-                    csv_text = body.get("csv_text") or ""
-                    filename = (body.get("filename") or "upload.csv").strip()
-                    tombstones = body.get("tombstones") if isinstance(body.get("tombstones"), list) else None
+                def _detect_csv_schema(csv_text, filename=""):
+                    cleaned = (csv_text or "").lstrip("\ufeff")
+                    if is_google_form_csv(cleaned):
+                        return "google_form_survey"
+                    reader = csv.reader(io.StringIO(cleaned))
+                    headers = {h.strip() for h in next(reader, []) if h and h.strip()}
+                    for candidate_schema, cols in SCHEMAS.items():
+                        if all(c in headers for c in cols):
+                            return candidate_schema
+                    raise ValueError(f"Không nhận diện được schema từ tiêu đề cột CSV ({filename or 'upload.csv'}).")
+
+                def _ingest_csv_payload(item):
+                    if not isinstance(item, dict):
+                        raise ValueError("Mỗi phần tử trong danh sách CSV phải là JSON object.")
+                    schema_name = (item.get("schema") or "").strip()
+                    csv_text = item.get("csv_text") or ""
+                    filename = (item.get("filename") or "upload.csv").strip()
+                    if schema_name in ("", "auto"):
+                        schema_name = _detect_csv_schema(csv_text, filename)
+                    tombstones = item.get("tombstones") if isinstance(item.get("tombstones"), list) else None
                     # [RFP: DAT 01 / ANL 07] Tự động chuẩn hóa Google Form CSV sang schema survey_response
                     if schema_name == "google_form_survey" or (
                         schema_name == "survey_response" and is_google_form_csv(csv_text)
                     ):
-                        rating_scale = (body.get("rating_scale") or "0-10").strip()
+                        rating_scale = (item.get("rating_scale") or "0-10").strip()
                         csv_text, _ = convert_google_form_csv_text(csv_text, rating_scale=rating_scale)
                         schema_name = "survey_response"
                     result = store.ingest_csv_text(csv_text, schema_name, source_name=filename, tombstones=tombstones, actor=actor)
                     store.audit(actor, role, "intake.csv", "batch", result["batch_id"], 201, {"filename": filename, "schema": schema_name})
+                    return result
+
+                if path == "/api/intake/csv":
+                    body = self._read_json()
+                    result = _ingest_csv_payload(body)
+                    self._send_json(HTTPStatus.CREATED, result)
+                    return
+
+                if path == "/api/intake/csv-bundle":
+                    body = self._read_json()
+                    files = body.get("files") if isinstance(body, dict) else None
+                    if not isinstance(files, list) or not files:
+                        raise ValueError("Cần cung cấp danh sách `files` gồm ít nhất 1 tệp CSV.")
+                    results = [_ingest_csv_payload(item) for item in files]
+                    summary = {
+                        "received": sum(r["manifest"]["received"] for r in results),
+                        "accepted": sum(r["manifest"]["accepted"] for r in results),
+                        "quarantined": sum(r["manifest"]["quarantined"] for r in results),
+                        "duplicate_retries": sum(r["manifest"].get("duplicate_retries", 0) for r in results),
+                    }
+                    self._send_json(HTTPStatus.CREATED, {"uploaded": len(results), "results": results, "summary": summary})
+                    return
+
+                # [RFP: DAT 01 / DAT 02 / ANL 07] Đồng bộ trực tiếp từ link Google Sheet (không cần Apps Script)
+                if path == "/api/intake/google-sheet":
+                    body = self._read_json()
+                    sheet_url = (body.get("sheet_url") or "").strip()
+                    rating_scale = (body.get("rating_scale") or "0-10").strip()
+                    if rating_scale not in {"0-10", "1-5"}:
+                        rating_scale = "0-10"
+                    raw_csv, export_url = fetch_google_sheet_csv(sheet_url)
+                    if is_google_form_csv(raw_csv):
+                        csv_text, _ = convert_google_form_csv_text(raw_csv, rating_scale=rating_scale)
+                    else:
+                        csv_text = raw_csv
+                    result = store.ingest_csv_text(
+                        csv_text,
+                        "survey_response",
+                        source_name="google_sheet_sync",
+                        actor=actor,
+                    )
+                    store.audit(
+                        actor,
+                        role,
+                        "intake.google_sheet",
+                        "batch",
+                        result["batch_id"],
+                        201,
+                        {"export_url": export_url, "scale": rating_scale},
+                    )
                     self._send_json(HTTPStatus.CREATED, result)
                     return
 

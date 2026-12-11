@@ -449,6 +449,42 @@ class WebAppTests(unittest.TestCase):
         self.assertIn("AT 01", req_ids)
         self.assertIn("SEC 04", req_ids)
 
+    def test_csv_bundle_intake_three_files(self):
+        service_csv = (
+            "record_id,record_version,source_system,event_time,extraction_time,import_time,"
+            "channel,author_role,customer_key,case_key,text,access_label,product_id,site,case_status\n"
+            'B001,1,helpdesk_demo,2026-10-10T09:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,'
+            'ticket,customer,C101,CASE101,"Phản hồi chậm quá.",internal,MTR-100,Site A,open\n'
+        )
+        corr_csv = (
+            "record_id,record_version,source_system,event_time,extraction_time,import_time,"
+            "channel,author_role,customer_key,case_key,text,access_label,thread_id,audience,is_forwarded,quoted_history_flag\n"
+            'B002,1,mail_demo,2026-10-10T10:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,'
+            'email,staff,C101,CASE101,"Nhân viên ghi chú: đã gửi lại báo giá.",internal,T99,sales,false,false\n'
+        )
+        survey_csv = (
+            "record_id,record_version,source_system,event_time,extraction_time,import_time,"
+            "channel,author_role,customer_key,case_key,text,access_label,question_id,rating,rating_scale\n"
+            'B003,1,survey_demo,2026-10-10T11:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,'
+            'survey,customer,C102,,"Báo giá rõ ràng.",internal,NPS_Q1,9,0-10\n'
+        )
+        status, res = self._request(
+            "POST",
+            "/api/intake/csv-bundle",
+            {
+                "files": [
+                    {"schema": "auto", "filename": "f1.csv", "csv_text": service_csv},
+                    {"schema": "auto", "filename": "f2.csv", "csv_text": corr_csv},
+                    {"schema": "auto", "filename": "f3.csv", "csv_text": survey_csv},
+                ]
+            },
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(res["uploaded"], 3)
+        self.assertEqual(res["summary"]["received"], 3)
+        self.assertEqual(res["summary"]["accepted"], 3)
+        self.assertEqual(res["summary"]["quarantined"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

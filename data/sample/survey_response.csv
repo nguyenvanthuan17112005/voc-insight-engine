@@ -3,3 +3,17 @@ V001,1,survey_demo,2026-10-10T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,s
 V002,1,survey_demo,2026-10-10T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C009,,,internal,NPS_Q1,5,0-10
 V003,1,survey_demo,2026-10-11T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C010,,"Hỗ trợ ổn.",internal,NPS_Q1,,0-10
 V004,1,survey_demo,2026-10-11T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C011,,,internal,NPS_Q1,8,0-10
+V005,1,survey_demo,2026-10-12T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C012,,"Phản hồi báo giá nhanh và rõ ràng các khoản phí.",internal,NPS_Q1,10,0-10
+V006,1,survey_demo,2026-10-13T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C013,,"Giao hàng trễ 3 ngày nhưng không có thông báo cập nhật.",internal,NPS_Q1,4,0-10
+V007,1,survey_demo,2026-10-14T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C014,,"Tài liệu hướng dẫn lắp đặt đầy đủ, dễ hiểu.",internal,NPS_Q1,9,0-10
+V008,1,survey_demo,2026-10-15T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,unknown,,,"Thời gian trả lời yêu cầu hỗ trợ cần cải thiện thêm.",internal,NPS_Q1,6,0-10
+V009,1,survey_demo,2026-10-16T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C015,,"Kỹ thuật viên phối hợp lịch bảo trì rất chuyên nghiệp.",internal,NPS_Q1,10,0-10
+V010,1,survey_demo,2026-10-17T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C016,,,internal,NPS_Q1,7,0-10
+V011,1,survey_demo,2026-10-18T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C017,,"Báo giá còn thiếu thông tin VAT, phải hỏi lại nhiều lần.",internal,NPS_Q1,5,0-10
+V012,1,survey_demo,2026-10-19T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C018,,"Thiết bị chạy ổn định nhưng tài liệu CO/CQ gửi hơi muộn.",internal,NPS_Q1,7,0-10
+V013,1,survey_demo,2026-10-20T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C001,CASE01,"Chờ phản hồi ticket quá lâu khi dây chuyền đang gặp sự cố.",internal,CSAT_Q2,2,1-5
+V014,1,survey_demo,2026-10-21T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C002,CASE02,"Kỹ sư xử lý sự cố nhanh, thái độ hợp tác tốt.",internal,CSAT_Q2,5,1-5
+V015,1,survey_demo,2026-10-22T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,unknown,,,"Dịch vụ giao nhận cần chủ động báo mã vận đơn sớm hơn.",internal,CSAT_Q2,3,1-5
+V016,1,survey_demo,2026-10-23T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C004,CASE05,"Đã nhận hàng đúng lịch hẹn mới, rất hài lòng.",internal,CSAT_Q2,5,1-5
+V017,1,survey_demo,2026-10-24T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C005,,,"Chưa hài lòng vì đổi lịch kỹ thuật viên sát giờ hẹn.",internal,NPS_Q1,3,0-10
+V018,1,survey_demo,2026-10-25T00:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,survey,customer,C006,,,"Tư vấn kỹ thuật rõ ràng, đáp ứng đúng nhu cầu nhà máy.",internal,NPS_Q1,9,0-10

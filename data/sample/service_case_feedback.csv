@@ -8,3 +8,19 @@ S006,1,helpdesk_demo,2026-10-15T11:20:00,2026-11-01T00:00:00,2026-11-01T01:00:00
 S006,1,helpdesk_demo,2026-10-15T11:20:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,unknown,,,"Không chậm lắm, nhưng tài liệu hướng dẫn còn thiếu.",internal,VLV-050,Site B,open
 S007,1,helpdesk_demo,2026-10-20T16:45:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C005,CASE06,"Nhanh ghê, đúng 2 tuần mới có hàng.",internal,VLV-050,Site E,open
 S008,1,helpdesk_demo,2026-10-22T09:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C005,CASE07,,internal,VLV-050,Site E,open
+S009,1,helpdesk_demo,2026-10-23T10:30:00,2026-11-01T00:00:00,2026-11-01T01:00:00,phone,customer,C006,CASE11,"Kỹ thuật viên hẹn sáng nay xuống bảo trì nhưng đổi lịch đột xuất không báo trước.",internal,CMP-310,Site A,open
+S010,1,helpdesk_demo,2026-10-24T15:10:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C007,CASE12,"Bơm PMP-220 bị rò rỉ dầu nhẹ sau 3 ngày lắp đặt, cần kiểm tra.",restricted,PMP-220,Site B,open
+S011,1,helpdesk_demo,2026-10-25T08:45:00,2026-11-01T00:00:00,2026-11-01T01:00:00,zalo,customer,C008,CASE13,"Bộ phận bán hàng phản hồi rất nhanh, báo giá đầy đủ VAT và phí vận chuyển.",internal,DRV-450,Site C,closed
+S012,1,helpdesk_demo,2026-10-25T13:20:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,staff,C009,CASE14,"Ghi chú nội bộ: đã gửi lại catalogue và chứng nhận CO/CQ cho khách qua cổng dịch vụ.",internal,VLV-050,Site D,closed
+S013,1,helpdesk_demo,2026-10-26T09:05:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C010,CASE15,"Tủ điều khiển có dấu hiệu quá nhiệt và bốc khói, dây chuyền phải ngừng máy.",restricted,DRV-450,Site E,open
+S014,1,helpdesk_demo,2026-10-26T14:40:00,2026-11-01T00:00:00,2026-11-01T01:00:00,portal,customer,C011,CASE16,"Giao hàng đúng hẹn nhưng thiếu bản vẽ lắp đặt tiếng Việt.",internal,CMP-310,Site A,open
+S015,1,helpdesk_demo,2026-10-27T11:15:00,2026-11-01T00:00:00,2026-11-01T01:00:00,phone,unknown,,,"Khách hỏi mã vận đơn từ hôm qua nhưng chưa thấy bộ phận giao nhận cập nhật.",internal,PMP-220,Site B,open
+S016,1,helpdesk_demo,2026-10-27T16:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,staff,C003,CASE03,"Nhân viên ghi nhận tại hiện trường: đã cô lập nguồn điện motor MTR-100 chờ kiểm tra.",restricted,MTR-100,Site C,open
+S017,1,helpdesk_demo,2026-10-28T08:50:00,2026-11-01T00:00:00,2026-11-01T01:00:00,zalo,customer,C012,CASE17,"Bao gia thieu dieu khoan bao hanh va thoi gian giao hang du kien.",internal,VLV-050,Site D,open
+S018,1,helpdesk_demo,2026-10-28T14:25:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C013,CASE18,"Kỹ thuật viên hỗ trợ tận nơi rất nhiệt tình, phối hợp xử lý sự cố nhanh chóng.",internal,CMP-310,Site E,closed
+S019,1,helpdesk_demo,,2026-11-01T00:00:00,2026-11-01T01:00:00,portal,unknown,C014,CASE19,"Chưa nhận được phản hồi về lịch bảo trì định kỳ tháng này.",internal,MTR-100,Site A,open
+S020,1,helpdesk_demo,2026-10-29T09:40:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C015,CASE20,"Van VLV-050 bị kẹt khi đóng mở, áp suất dao động bất thường.",internal,VLV-050,Site B,open
+S021,1,helpdesk_demo,2026-10-29T15:30:00,2026-11-01T00:00:00,2026-11-01T01:00:00,phone,customer,C016,CASE21,"Đặt lịch kỹ sư kiểm tra gấp vì biến tần DRV-450 báo lỗi chập điện.",restricted,DRV-450,Site C,open
+S022,1,helpdesk_demo,2026-10-30T10:00:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,staff,C011,CASE16,"Nhân viên dịch vụ xác nhận đã gửi file PDF hướng dẫn lắp đặt cho khách.",internal,CMP-310,Site A,closed
+S023,1,helpdesk_demo,2026-10-30T14:15:00,2026-11-01T00:00:00,2026-11-01T01:00:00,zalo,customer,C017,CASE22,"Hàng giao đúng tiến độ, có thông báo trước 1 ngày nên nhà máy sắp xếp nhận rất thuận tiện.",internal,PMP-220,Site D,closed
+S024,1,helpdesk_demo,2026-10-31T09:10:00,2026-11-01T00:00:00,2026-11-01T01:00:00,ticket,customer,C018,CASE23,"Báo giá lần 2 đã bổ sung đủ chi tiết nhưng vẫn chờ phản hồi xác nhận lịch giao.",internal,MTR-100,Site E,open

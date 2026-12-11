@@ -193,6 +193,7 @@
       product_documentation: { en: "Product Documentation", vi: "Tài liệu sản phẩm" },
       service_coordination: { en: "Service Coordination", vi: "Phối hợp dịch vụ" },
       reported_product_concern: { en: "Reported Product Concern", vi: "Vấn đề sản phẩm" },
+      spam: { en: "SPAM / Junk", vi: "SPAM / Tin rác" },
     },
 
     sentiments: {
@@ -325,6 +326,19 @@
       opt_corr: { en: "curated_correspondence (Email / Correspondence)", vi: "curated_correspondence (Email / Thư từ)" },
       csv_file_label: { en: "CSV File", vi: "Tệp CSV" },
       csv_submit: { en: "Validate & Ingest Batch", vi: "Kiểm tra & Nạp Batch" },
+      bundle_h3: { en: "Ingest Multiple CSV Files Together (Auto Schema)", vi: "Nạp nhiều file CSV cùng lúc (Tự nhận diện Schema)" },
+      bundle_sub: {
+        en: "Select 1–9 UTF-8 CSV files in one picker; the system auto-detects each file's schema from its header columns.",
+        vi: "Chọn cùng lúc 1–9 file CSV (UTF-8) trong một lần chọn; hệ thống tự động nhận diện schema theo tiêu đề cột của từng file.",
+      },
+      bundle_files_label: { en: "Choose CSV Files (1–9 files)", vi: "Chọn các tệp CSV (1–9 file)" },
+      bundle_submit: { en: "Validate & Ingest Selected Files", vi: "Kiểm tra & Nạp các file đã chọn" },
+      bundle_submitting: { en: "Ingesting files...", vi: "Đang nạp dữ liệu..." },
+      toast_bundle_choose: { en: "Please select at least 1 CSV file.", vi: "Vui lòng chọn ít nhất 1 file CSV." },
+      toast_bundle_done: {
+        en: "Ingested {n} files: received={r}, accepted={a}, quarantined={q}.",
+        vi: "Đã nạp {n} file: received={r}, accepted={a}, quarantined={q}.",
+      },
       single_h2: { en: "Method 2: Quick Single Record Entry", vi: "Cách 2: Nhập nhanh 1 bản ghi" },
       single_sub: { en: "Quickly test validation, theme tagging, or safety priority flags.", vi: "Dùng để thử nghiệm nhanh luồng kiểm tra, tách nhãn hoặc cờ ưu tiên." },
       access_label: { en: "Access Label (Visibility)", vi: "Access Label (Phạm vi xem)" },

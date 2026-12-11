@@ -10,23 +10,23 @@ SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample"
 class ValidatorSampleTests(unittest.TestCase):
     def test_service_case_sample(self):
         m = validate_file(SAMPLE / "service_case_feedback.csv", "service_case_feedback")
-        self.assertEqual(m.received, 9)
+        self.assertEqual(m.received, 25)
         self.assertEqual(m.duplicate_retries, 1)       # S006 nhập lặp
         self.assertEqual(m.quarantined, 1)             # S008 không text, không rating
-        self.assertEqual(m.accepted, 7)
-        self.assertEqual(m.unknown_date, 1)            # S004 giữ unknown
-        self.assertTrue(m.reconcile(expected=9))
+        self.assertEqual(m.accepted, 23)
+        self.assertEqual(m.unknown_date, 2)            # S004, S019 giữ unknown
+        self.assertTrue(m.reconcile(expected=25))
 
     def test_rating_only_survey_is_accepted(self):
         m = validate_file(SAMPLE / "survey_response.csv", "survey_response")
-        self.assertEqual(m.received, 4)
-        self.assertEqual(m.accepted, 4)                # V002, V004 chỉ có rating
+        self.assertEqual(m.received, 18)
+        self.assertEqual(m.accepted, 18)               # V002, V004, V010 chỉ có rating
         self.assertTrue(m.reconcile())
 
     def test_correspondence_sample(self):
         m = validate_file(SAMPLE / "curated_correspondence.csv", "curated_correspondence")
-        self.assertEqual(m.received, 5)
-        self.assertEqual(m.accepted, 5)
+        self.assertEqual(m.received, 18)
+        self.assertEqual(m.accepted, 18)
 
 
 class ValidatorRuleTests(unittest.TestCase):
