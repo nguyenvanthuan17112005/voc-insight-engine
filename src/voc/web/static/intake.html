@@ -101,29 +101,10 @@
       </div>
 
       <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);">
-        <div class="panel-header" style="margin-bottom: 8px;">
-          <h3 class="mono" style="margin:0; font-size: 13px; color: var(--cyan);">GOOGLE FORM &amp; GOOGLE SHEET SYNC (DAT 01 / ANL 07)</h3>
+        <div class="panel-header" style="margin-bottom: 0;">
+          <h3 class="mono" style="margin:0; font-size: 13px; color: var(--cyan);">GOOGLE FORM (DAT 01 / ANL 07)</h3>
           <a href="https://forms.gle/SBwDjvmBAqGFu6Ux5" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Mở Google Form khảo sát</a>
         </div>
-        <p class="subtitle" style="margin-bottom: 10px;">
-          Dán link Google Sheet liên kết với Form (đã bật <strong>Chia sẻ -&gt; Bất kỳ ai có đường liên kết -&gt; Người xem</strong>) để kéo dữ liệu trực tiếp mà không cần cài Apps Script.
-        </p>
-        <form id="gsheet-form" class="form-stack">
-          <div class="form-row">
-            <label style="flex: 1;">
-              Link Google Sheet
-              <input id="gsheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
-            </label>
-            <label style="width: 150px;">
-              Thang điểm
-              <select id="gsheet-scale">
-                <option value="0-10">NPS (0-10)</option>
-                <option value="1-5">CSAT (1-5)</option>
-              </select>
-            </label>
-          </div>
-          <button id="btn-sync-gsheet" type="submit" class="btn btn-ok">Đồng bộ từ Google Sheet</button>
-        </form>
       </div>
     </section>
 
@@ -386,46 +367,6 @@
         if (btn) {
           btn.disabled = false;
           btn.textContent = prevText || tText("intake.bundle_submit");
-        }
-      }
-    });
-
-    const gsheetUrlInput = document.getElementById("gsheet-url");
-    if (gsheetUrlInput) {
-      try {
-        const savedSheetUrl = localStorage.getItem("voc_gsheet_url");
-        if (savedSheetUrl) gsheetUrlInput.value = savedSheetUrl;
-      } catch (_) {}
-    }
-
-    document.getElementById("gsheet-form")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const url = (document.getElementById("gsheet-url")?.value || "").trim();
-      const scale = document.getElementById("gsheet-scale")?.value || "0-10";
-      if (!url) {
-        showToast("Vui lòng dán link Google Sheet.", true);
-        return;
-      }
-      const btn = document.getElementById("btn-sync-gsheet");
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Đang đồng bộ...";
-      }
-      try {
-        try { localStorage.setItem("voc_gsheet_url", url); } catch (_) {}
-        const res = await api("/api/intake/google-sheet", {
-          method: "POST",
-          body: JSON.stringify({ sheet_url: url, rating_scale: scale }),
-        });
-        const m = res.manifest;
-        showToast(`Đồng bộ Google Sheet xong (Batch #${res.batch_id}): nhận ${m.received}, hợp lệ ${m.accepted}, trùng bỏ qua ${m.duplicate_retries || 0}, cách ly ${m.quarantined}.`);
-        await refreshIntakePage();
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Đồng bộ từ Google Sheet";
         }
       }
     });

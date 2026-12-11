@@ -33,7 +33,6 @@ from ..compliance import (
 )
 from ..google_forms import (
     convert_google_form_csv_text,
-    fetch_google_sheet_csv,
     is_google_form_csv,
 )
 from ..operations import apply_retention, create_backup, export_portable_exit
@@ -582,36 +581,6 @@ def make_handler(store):
                         "duplicate_retries": sum(r["manifest"].get("duplicate_retries", 0) for r in results),
                     }
                     self._send_json(HTTPStatus.CREATED, {"uploaded": len(results), "results": results, "summary": summary})
-                    return
-
-                # [RFP: DAT 01 / DAT 02 / ANL 07] Đồng bộ trực tiếp từ link Google Sheet (không cần Apps Script)
-                if path == "/api/intake/google-sheet":
-                    body = self._read_json()
-                    sheet_url = (body.get("sheet_url") or "").strip()
-                    rating_scale = (body.get("rating_scale") or "0-10").strip()
-                    if rating_scale not in {"0-10", "1-5"}:
-                        rating_scale = "0-10"
-                    raw_csv, export_url = fetch_google_sheet_csv(sheet_url)
-                    if is_google_form_csv(raw_csv):
-                        csv_text, _ = convert_google_form_csv_text(raw_csv, rating_scale=rating_scale)
-                    else:
-                        csv_text = raw_csv
-                    result = store.ingest_csv_text(
-                        csv_text,
-                        "survey_response",
-                        source_name="google_sheet_sync",
-                        actor=actor,
-                    )
-                    store.audit(
-                        actor,
-                        role,
-                        "intake.google_sheet",
-                        "batch",
-                        result["batch_id"],
-                        201,
-                        {"export_url": export_url, "scale": rating_scale},
-                    )
-                    self._send_json(HTTPStatus.CREATED, result)
                     return
 
                 if path == "/api/tombstones":
