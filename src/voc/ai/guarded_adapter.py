@@ -137,6 +137,15 @@ def analyze_guarded(
         "priority_evidence": priority_evidence_scan,
         "themes": det_result.get("themes") or [],
         "aspects": det_result.get("aspect_sentiments") or [],
+        # Offsets of the theme keywords the rules matched, so the UI can show *why* a theme was
+        # assigned. Only label and offsets into the caller's own text; keywords come from the
+        # configured theme library, never from other records.
+        "product_mentions": det_result.get("product_mentions") or [],
+        "evidence_spans": [
+            {"theme": ev.get("label"), "start": ev.get("start"), "end": ev.get("end")}
+            for ev in (det_result.get("evidence") or [])
+            if ev.get("type") == "theme" and isinstance(ev.get("start"), int) and isinstance(ev.get("end"), int)
+        ],
         "overall_sentiment": det_result.get("sentiment_hint", "neutral"),
         "needs_review": bool(det_result.get("needs_review")) or injection_detected or token_cap_exceeded,
         "uncertainty_reason": det_result.get("needs_review_reason") or (

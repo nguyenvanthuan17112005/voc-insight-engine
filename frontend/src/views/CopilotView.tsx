@@ -291,7 +291,7 @@ export function CopilotView({
             onClick={() => setSubTab("copilot")}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               subTab === "copilot"
-                ? "bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
+                ? "bg-emerald-700 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             }`}
           >
@@ -302,7 +302,7 @@ export function CopilotView({
             onClick={() => setSubTab("product")}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               subTab === "product"
-                ? "bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
+                ? "bg-emerald-700 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             }`}
           >
@@ -337,7 +337,7 @@ export function CopilotView({
                   variant="primary"
                   onClick={() => askCopilot()}
                   disabled={asking || !question.trim()}
-                  className={`${saasBtn} border-emerald-600 bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+                  className={`${saasBtn} border-emerald-600 bg-emerald-700 px-4 py-2.5 font-semibold text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
                 >
                   {asking ? <VoiceWaveLoader size="sm" label="Đang tra cứu dữ liệu" /> : <Send className="h-3.5 w-3.5" />}
                   {asking ? VI_WORKSPACE.copilot.askingBtn : VI_WORKSPACE.copilot.askBtn}
@@ -591,7 +591,7 @@ export function CopilotView({
                           <EChartBox spec={r.chart_spec} height={240} />
 
                           {tableVisible && chartCats.length > 0 && chartSeries.length > 0 && (
-                            <div className="overflow-x-auto rounded-lg border border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-[#0E1117]">
+                            <div className="overflow-x-auto rounded-lg border border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-[#0E1117]" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
                               <table className="w-full border-collapse text-xs">
                                 <thead>
                                   <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
@@ -826,7 +826,7 @@ export function CopilotView({
                 Tổng hợp phản hồi, vụ việc, cờ ưu tiên và chủ đề nổi cộm theo từng dòng sản phẩm SongNhat.
               </p>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-slate-50/80 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">

@@ -4,13 +4,16 @@ Run:
     PYTHONPATH=src python -m voc.web.app --host 127.0.0.1 --port 8000
 """
 import argparse
+import csv
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
 import socket
+import time
 from urllib.parse import parse_qs, urlparse
 
 from ..ai_client import (
@@ -403,6 +406,16 @@ def make_handler(store):
                     self._send_json(HTTPStatus.OK, store.get_theme_evaluation(role=role))
                     return
 
+                if path == "/api/ai/local-model":
+                    from ..ai.local_model import model_status
+                    from ..ai.training_data import reviewed_records_from_store
+
+                    status = model_status()
+                    status["enabled"] = bool(load_ai_config(store.config_dir).get("local_model_enabled"))
+                    status["human_review_records_available"] = len(reviewed_records_from_store(store))
+                    self._send_json(HTTPStatus.OK, status)
+                    return
+
                 if path == "/api/intelligence/summary":
                     try:
                         from ..ai.guarded_adapter import build_intelligence_summary_safe
@@ -650,7 +663,7 @@ def make_handler(store):
                     return
 
                 if path == "/api/tombstones":
-                    if role not in {"reviewer", "admin"}:
+                    if normalize_role(role) not in {"reviewer", "admin"}:
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được gửi yêu cầu xóa tombstone (DAT 08)."})
                         return
                     body = self._read_json()
@@ -670,7 +683,7 @@ def make_handler(store):
                     return
 
                 if path == "/api/reset":
-                    if role != "admin":
+                    if normalize_role(role) != "admin":
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ vai trò Admin được xóa dữ liệu phiên."})
                         return
                     store.reset(actor_username=actor, actor_role=role)
@@ -680,7 +693,7 @@ def make_handler(store):
                 if path.startswith("/api/items/") and path.endswith("/review"):
                     parts = path.strip("/").split("/")
                     if len(parts) == 4 and parts[2].isdigit():
-                        if role not in {"reviewer", "admin"}:
+                        if normalize_role(role) not in {"reviewer", "admin"}:
                             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được duyệt bản ghi."})
                             return
                         item_id = int(parts[2])
@@ -790,19 +803,36 @@ def make_handler(store):
 
                 if path == "/api/intake/validate":
                     body = self._read_json()
+                    from ..schemas import SCHEMAS
                     from ..validator import validate_rows
-                    schema_name = (body.get("schema_name") or "service_case_feedback").strip()
-                    rows = body.get("rows") or []
-                    res = validate_rows(schema_name, rows)
-                    self._send_json(HTTPStatus.OK, res)
+                    schema_name = (body.get("schema_name") or body.get("schema") or "service_case_feedback").strip()
+                    if schema_name not in SCHEMAS:
+                        raise ValueError(f"Schema không hợp lệ: {schema_name}")
+                    csv_text = body.get("csv_text") or ""
+                    if csv_text:
+                        # Dry run: same column and row checks as ingest, nothing is written.
+                        reader = csv.DictReader(io.StringIO(csv_text.lstrip("﻿")))
+                        missing = [c for c in SCHEMAS[schema_name] if c not in (reader.fieldnames or [])]
+                        if missing:
+                            raise ValueError(f"Thiếu cột: {missing}")
+                        rows = list(reader)
+                    else:
+                        rows = body.get("rows") or []
+                    manifest = validate_rows(rows, schema_name)
+                    self._send_json(HTTPStatus.OK, {"schema": schema_name, "report": manifest.summary(),
+                                                    "reconciled": manifest.reconcile()})
                     return
 
                 if path == "/api/intake/ingest":
                     body = self._read_json()
-                    schema_name = (body.get("schema_name") or "service_case_feedback").strip()
+                    schema_name = (body.get("schema_name") or body.get("schema") or "service_case_feedback").strip()
                     csv_text = body.get("csv_text") or ""
                     if csv_text:
-                        res = store.ingest_csv_text(schema_name, csv_text, source_name=body.get("source_name") or "ui_upload", actor=actor)
+                        res = store.ingest_csv_text(
+                            csv_text, schema_name,
+                            source_name=body.get("source_name") or body.get("filename") or "ui_upload", actor=actor,
+                        )
+                        res = {**res, "schema": schema_name, "report": res.get("manifest")}
                     else:
                         res = store.ingest_single_feedback(body, source_name="ui_single", actor=actor)
                     store.audit(actor, role, "intake.ingest", "batch", res.get("batch_id", ""), 201)
@@ -820,8 +850,14 @@ def make_handler(store):
                             int(parts[2]),
                             (body.get("status") or body.get("decision") or "").strip(),
                             outcome_note=body.get("outcome_note") or body.get("implementation_evidence"),
+                            reason=body.get("reason") or body.get("decision_reason"),
+                            review_date=body.get("review_date"),
+                            actor=actor,
                         )
-                        store.audit(actor, role, "action.update", "action", parts[2], 200, {"status": updated["status"]})
+                        store.audit(
+                            actor, role, "action.update", "action", parts[2], 200,
+                            {"status": updated["status"], "reason": updated.get("decision_reason", ""), "review_date": updated.get("review_date", "")},
+                        )
                         self._send_json(HTTPStatus.OK, updated)
                         return
 
@@ -859,6 +895,7 @@ def make_handler(store):
                         body.get("owner") or "",
                         body.get("due_date") or "",
                         body.get("evidence_ref") or "",
+                        review_date=body.get("review_date") or "",
                     )
                     created.setdefault("action_id", created.get("id"))
                     store.audit(actor, role, "action.create", "action", created["id"], 201)
@@ -866,7 +903,7 @@ def make_handler(store):
                     return
 
                 if path == "/api/groups":
-                    if role not in {"reviewer", "admin"}:
+                    if normalize_role(role) not in {"reviewer", "admin"}:
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được xác nhận gom nhóm bản ghi (DAT 05)."})
                         return
                     body = self._read_json()
@@ -883,7 +920,7 @@ def make_handler(store):
                 if path.startswith("/api/groups/") and path.endswith("/reverse"):
                     parts = path.strip("/").split("/")
                     if len(parts) == 4:
-                        if role not in {"reviewer", "admin"}:
+                        if normalize_role(role) not in {"reviewer", "admin"}:
                             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được hoàn tác gom nhóm (DAT 05)."})
                             return
                         body = self._read_json()
@@ -942,13 +979,19 @@ def make_handler(store):
                             int(parts[2]),
                             (body.get("status") or "").strip(),
                             outcome_note=body.get("outcome_note"),
+                            reason=body.get("reason") or body.get("decision_reason"),
+                            review_date=body.get("review_date"),
+                            actor=actor,
                         )
-                        store.audit(actor, role, "action.status", "action", parts[2], 200, {"status": updated["status"]})
+                        store.audit(
+                            actor, role, "action.status", "action", parts[2], 200,
+                            {"status": updated["status"], "reason": updated.get("decision_reason", ""), "review_date": updated.get("review_date", "")},
+                        )
                         self._send_json(HTTPStatus.OK, updated)
                         return
 
                 if path == "/api/lexicon":
-                    if role not in {"reviewer", "admin"}:
+                    if normalize_role(role) not in {"reviewer", "admin"}:
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cập nhật thư viện từ ngữ."})
                         return
                     body = self._read_json()
@@ -982,12 +1025,45 @@ def make_handler(store):
                     return
 
                 if path == "/api/ai/config":
-                    if role not in {"reviewer", "admin"}:
+                    if normalize_role(role) not in {"reviewer", "admin"}:
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cấu hình kết nối AI."})
                         return
                     body = self._read_json()
                     saved_cfg = save_ai_config(body, store.config_dir)
                     store.audit(actor, role, "ai.config_save", "config", "ai_config", 200, {"enabled": saved_cfg["enabled"]})
+                    self._send_json(HTTPStatus.OK, public_ai_config(saved_cfg))
+                    return
+
+                if path == "/api/ai/local-model/retrain":
+                    if normalize_role(role) != "admin":
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin được train lại mô hình cục bộ."})
+                        return
+                    from ..ai.local_model import active_model_dir, model_status
+                    from ..ai.training_data import reviewed_records_from_store, train_and_evaluate
+
+                    reviewed = reviewed_records_from_store(store)
+                    started = time.perf_counter()
+                    model, report = train_and_evaluate(extra_train=reviewed, config_dir=store.config_dir)
+                    evaluation = {
+                        name: {k: res[k] for k in ("theme_macro_f1", "theme_min_f1", "aspect_sentiment_e2e_macro_f1", "abstentions", "records")}
+                        for name, res in (report.get("test") or {}).items()
+                    }
+                    model.save(active_model_dir(), extra_meta={"evaluation": evaluation, "data": report["data"]})
+                    seconds = round(time.perf_counter() - started, 1)
+                    store.audit(
+                        actor, role, "ai.local_model_retrain", "model", "local_voc_model", 200,
+                        {"human_review_records": len(reviewed), "seconds": seconds, "hybrid": evaluation.get("hybrid", {})},
+                    )
+                    self._send_json(HTTPStatus.OK, {**model_status(), "train_seconds": seconds, "evaluation": evaluation})
+                    return
+
+                if path == "/api/ai/local-model":
+                    if normalize_role(role) != "admin":
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin được bật/tắt mô hình cục bộ."})
+                        return
+                    body = self._read_json()
+                    saved_cfg = save_ai_config({"local_model_enabled": bool(body.get("enabled"))}, store.config_dir)
+                    store.audit(actor, role, "ai.local_model_toggle", "config", "ai_config", 200, {"enabled": saved_cfg["local_model_enabled"]})
                     self._send_json(HTTPStatus.OK, public_ai_config(saved_cfg))
                     return
 

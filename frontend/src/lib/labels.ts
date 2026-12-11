@@ -153,6 +153,14 @@ export function formatPeriodVi(raw?: string | null): string {
 /**
  * Làm sạch mã quy chuẩn hoặc biệt ngữ do backend trả về trước khi hiển thị cho người dùng cuối.
  */
+/** Shown in place of feedback text for rows that carry no comment (e.g. a survey score only). */
+export const NO_COMMENT_TEXT = "(Không có lời nhận xét)";
+
+/** Like humanizeBackendText, but never returns an empty string for a feedback text cell. */
+export function feedbackTextOrPlaceholder(raw?: string | null): string {
+  return humanizeBackendText(raw).trim() || NO_COMMENT_TEXT;
+}
+
 export function humanizeBackendText(raw?: string | null): string {
   let s = String(raw ?? "");
   if (!s) return "";

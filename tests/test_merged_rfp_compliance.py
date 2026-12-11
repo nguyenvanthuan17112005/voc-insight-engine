@@ -241,8 +241,14 @@ class MergedRfpComplianceTests(unittest.TestCase):
         aid = act["action_id"]
         self.assertEqual(act["status"], "proposed")
 
-        _, a1, _ = self._req("PATCH", f"/api/actions/{aid}", role="reviewer", payload={"decision": "accepted"})
+        _, a1, _ = self._req(
+            "PATCH",
+            f"/api/actions/{aid}",
+            role="reviewer",
+            payload={"decision": "accepted", "reason": "Phản ánh lặp lại ở 3 chi nhánh"},
+        )
         self.assertEqual(json.loads(a1)["status"], "accepted")
+        self.assertEqual(json.loads(a1)["decision_reason"], "Phản ánh lặp lại ở 3 chi nhánh")
         _, a2, _ = self._req("PATCH", f"/api/actions/{aid}", role="reviewer", payload={"decision": "implemented"})
         self.assertEqual(json.loads(a2)["status"], "implemented")
         _, a3, _ = self._req(

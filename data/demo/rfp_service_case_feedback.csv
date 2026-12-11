@@ -1,0 +1,13 @@
+record_id,record_version,source_system,event_time,extraction_time,import_time,channel,author_role,customer_key,case_key,text,access_label,product_id,site,case_status
+DEMO-S01,1,helpdesk_demo,2026-11-03T09:00:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-101,VV-101,"Giao hàng không hề trễ, kỹ thuật viên hỗ trợ rất nhiệt tình.",internal,MTR-100,Site A,closed
+DEMO-S02,1,helpdesk_demo,2026-11-04T10:00:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-102,VV-102,"Báo giá rõ ràng nhưng phản hồi chậm.",internal,PMP-220,Site B,closed
+DEMO-S03,1,helpdesk_demo,2026-11-05T08:30:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-103,VV-103,"Lịch giao hàng bị trễ 3 ngày mà không ai báo trước.",internal,VFD-ACH580,Site A,open
+DEMO-S04,1,helpdesk_demo,2026-11-20T14:00:00,2026-11-25T00:00:00,2026-11-25T01:00:00,ticket,customer,KH-103,VV-104,"Kỹ thuật viên hẹn lịch bảo trì nhưng không đến.",internal,VFD-ACH580,Site A,open
+DEMO-S05,1,helpdesk_demo,,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-105,VV-105,"Tài liệu hướng dẫn lắp đặt thiếu bản vẽ đấu nối.",internal,GBX-DODGE,Site C,open
+DEMO-S06,1,helpdesk_demo,2026-11-06T09:00:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-106,VV-106,"Kỹ thuật viên xử lý tốt, máy chạy êm.",internal,MTR-BALDOR,Site D,closed
+DEMO-S07,1,helpdesk_demo,2026-11-18T16:00:00,2026-11-25T00:00:00,2026-11-25T01:00:00,ticket,customer,KH-106,VV-106,"Kỹ thuật viên làm chưa tốt, máy lại rung sau hai tuần.",internal,MTR-BALDOR,Site D,open
+DEMO-S08,1,helpdesk_demo,2026-11-07T07:45:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-108,VV-108,"Động cơ bị quá nhiệt và có mùi khét, khách nghi do lỗi sản xuất.",internal,MTR-100,Site B,open
+DEMO-S09,1,helpdesk_demo,2026-11-08T11:00:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-109,VV-109,"Biến tần bốc khói tại xưởng của khách, cần kiểm tra gấp.",restricted,VFD-ACH580,Site E,open
+DEMO-S10,1,helpdesk_demo,2026-11-09T15:00:00,2026-11-10T00:00:00,2026-11-10T01:00:00,ticket,customer,KH-110,VV-110,"Khách yêu cầu xóa phản hồi này khỏi hệ thống: báo giá gửi nhầm đơn vị.",internal,PMP-220,Site C,closed
+DEMO-S11,1,helpdesk_demo,2026-11-12T09:10:00,2026-11-15T00:00:00,2026-11-15T01:00:00,ticket,customer,KH-111,VV-111,"Chưa nhận được chứng nhận CO CQ cho lô hàng, nhắc lần hai.",internal,MTR-100,Site A,open
+DEMO-S12,1,helpdesk_demo,2026-11-12T09:40:00,2026-11-15T00:00:00,2026-11-15T01:00:00,ticket,customer,KH-111,VV-111,"Chưa nhận được chứng nhận CO CQ cho lô hàng, nhắc lần hai.",internal,MTR-100,Site A,open

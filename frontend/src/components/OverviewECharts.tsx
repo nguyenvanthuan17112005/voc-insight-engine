@@ -140,7 +140,7 @@ export function OverviewSentimentDonut({
 
   return (
     <div className="relative h-[250px] w-full">
-      <div ref={ref} className="h-full w-full" aria-label={VI_WORKSPACE.charts.donutAria} />
+      <div ref={ref} className="h-full w-full" role="img" aria-label={VI_WORKSPACE.charts.donutAria} />
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-7">
         <span className="font-display text-[22px] font-bold leading-7 tabular-nums text-slate-900 dark:text-zinc-50">
           <AnimatedNumber value={total} format={formatCount} durationMs={700} />
@@ -276,7 +276,7 @@ export function OverviewTrendChart({
 
   return (
     <div>
-      <div ref={ref} className="h-[250px] w-full" aria-label={VI_WORKSPACE.charts.trendAria} />
+      <div ref={ref} className="h-[250px] w-full" role="img" aria-label={VI_WORKSPACE.charts.trendAria} />
       {series.length === 1 && (
         <div className="mt-1.5 text-center text-xs text-slate-500 dark:text-zinc-400">
           Hiện mới có 1 kỳ dữ liệu — cần ít nhất 2 kỳ để so sánh xu hướng.
@@ -377,7 +377,7 @@ export function OverviewChannelBarChart({
     return <div className="py-16 text-center text-xs text-slate-400">{VI_WORKSPACE.charts.noChannelData}</div>;
   }
 
-  return <div ref={ref} className="h-[235px] w-full" aria-label={VI_WORKSPACE.charts.channelAria} />;
+  return <div ref={ref} className="h-[235px] w-full" role="img" aria-label={VI_WORKSPACE.charts.channelAria} />;
 }
 
 export function OverviewStackedSentimentChart({
@@ -502,5 +502,5 @@ export function OverviewStackedSentimentChart({
     return <div className="py-16 text-center text-xs text-slate-400">{VI_WORKSPACE.charts.noSentimentBreakdown}</div>;
   }
 
-  return <div ref={ref} className="h-[235px] w-full" aria-label={VI_WORKSPACE.charts.stackedAria} />;
+  return <div ref={ref} className="h-[235px] w-full" role="img" aria-label={VI_WORKSPACE.charts.stackedAria} />;
 }

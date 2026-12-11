@@ -22,6 +22,7 @@ def load_ai_config(config_dir=None):
         "colab_url": os.environ.get("VOC_COLAB_URL", "").strip().rstrip("/"),
         "api_token": os.environ.get("VOC_COLAB_TOKEN", "").strip(),
         "timeout_sec": 15,
+        "local_model_enabled": False,
     }
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -33,6 +34,7 @@ def load_ai_config(config_dir=None):
                 cfg["api_token"] = str(data.get("api_token") or "").strip()
             if data.get("timeout_sec"):
                 cfg["timeout_sec"] = max(2, min(30, int(data["timeout_sec"])))
+            cfg["local_model_enabled"] = bool(data.get("local_model_enabled", False))
     return cfg
 
 
@@ -46,12 +48,14 @@ def save_ai_config(payload, config_dir=None):
     token = str(payload.get("api_token") if payload.get("api_token") else current["api_token"]).strip()
     enabled = bool(payload.get("enabled", current["enabled"]))
     timeout_sec = max(2, min(30, int(payload.get("timeout_sec") or current["timeout_sec"])))
+    local_model_enabled = bool(payload.get("local_model_enabled", current["local_model_enabled"]))
 
     saved = {
         "enabled": enabled,
         "colab_url": colab_url,
         "api_token": token,
         "timeout_sec": timeout_sec,
+        "local_model_enabled": local_model_enabled,
     }
     path = _config_path(config_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -68,6 +72,7 @@ def public_ai_config(cfg):
         "has_token": bool(token),
         "masked_token": masked_token,
         "timeout_sec": cfg.get("timeout_sec", 15),
+        "local_model_enabled": bool(cfg.get("local_model_enabled")),
     }
 
 
@@ -104,6 +109,21 @@ def _call_colab_analyze(masked_text, cfg):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _apply_local_model(base, text):
+    """Enrich the rule baseline with the on-machine model (no network). Falls back to rules on any error."""
+    base["local_model_used"] = False
+    try:
+        from .ai.local_model import enrich_with_model, load_cached
+
+        model = load_cached()
+        if model is None:
+            return base
+        return enrich_with_model(base, text, model)
+    except Exception as exc:  # never let the optional model break ingestion
+        base["local_model_error"] = str(exc)
+        return base
+
+
 def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
     """Run deterministic rules first, then enrich with Colab Pro AI if enabled.
 
@@ -129,6 +149,8 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
         return base
 
     cfg = load_ai_config(config_dir)
+    if cfg.get("local_model_enabled"):
+        base = _apply_local_model(base, text)
     if not cfg["enabled"] or not cfg["colab_url"]:
         return base
 

@@ -1,0 +1,5 @@
+record_id,record_version,source_system,event_time,extraction_time,import_time,channel,author_role,customer_key,case_key,text,access_label,question_id,rating,rating_scale
+DEMO-V01,1,survey_demo,2026-11-14T00:00:00,2026-11-20T00:00:00,2026-11-20T01:00:00,survey,customer,KH-130,,"Rất hài lòng, nhân viên hỗ trợ nhiệt tình.",internal,NPS_Q1,,0-10
+DEMO-V02,1,survey_demo,2026-11-14T00:00:00,2026-11-20T00:00:00,2026-11-20T01:00:00,survey,customer,KH-131,,,internal,NPS_Q1,9,0-10
+DEMO-V03,1,survey_demo,2026-11-15T00:00:00,2026-11-20T00:00:00,2026-11-20T01:00:00,survey,customer,KH-132,,"Báo giá rõ ràng.",internal,NPS_Q1,10,0-10
+DEMO-V04,1,survey_demo,2026-11-15T00:00:00,2026-11-20T00:00:00,2026-11-20T01:00:00,survey,customer,KH-133,,"Giao hàng trễ, phản hồi chậm.",internal,NPS_Q1,4,0-10

@@ -1,0 +1,212 @@
+[
+  {
+    "mode": "desktop-light",
+    "screen": "overview",
+    "label": "Tổng quan",
+    "screenshot": "desktop-light-overview.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "explorer",
+    "label": "Phản hồi khách hàng",
+    "screenshot": "desktop-light-explorer.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "themes",
+    "label": "Chủ đề và cảm xúc",
+    "screenshot": "desktop-light-themes.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "review",
+    "label": "Kiểm duyệt AI",
+    "screenshot": "desktop-light-review.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "priority",
+    "label": "Phản ánh cần ưu tiên",
+    "screenshot": "desktop-light-priority.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "intake",
+    "label": "Nhập liệu và xử lý lỗi",
+    "screenshot": "desktop-light-intake.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "reports",
+    "label": "Báo cáo và xuất dữ liệu",
+    "screenshot": "desktop-light-reports.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "overview",
+    "label": "Tổng quan",
+    "screenshot": "desktop-dark-overview.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "explorer",
+    "label": "Phản hồi khách hàng",
+    "screenshot": "desktop-dark-explorer.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "themes",
+    "label": "Chủ đề và cảm xúc",
+    "screenshot": "desktop-dark-themes.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "review",
+    "label": "Kiểm duyệt AI",
+    "screenshot": "desktop-dark-review.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "priority",
+    "label": "Phản ánh cần ưu tiên",
+    "screenshot": "desktop-dark-priority.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "intake",
+    "label": "Nhập liệu và xử lý lỗi",
+    "screenshot": "desktop-dark-intake.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-dark",
+    "screen": "reports",
+    "label": "Báo cáo và xuất dữ liệu",
+    "screenshot": "desktop-dark-reports.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "overview",
+    "label": "Tổng quan",
+    "screenshot": "phone-light-overview.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "explorer",
+    "label": "Phản hồi khách hàng",
+    "screenshot": "phone-light-explorer.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "themes",
+    "label": "Chủ đề và cảm xúc",
+    "screenshot": "phone-light-themes.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "review",
+    "label": "Kiểm duyệt AI",
+    "screenshot": "phone-light-review.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "priority",
+    "label": "Phản ánh cần ưu tiên",
+    "screenshot": "phone-light-priority.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "intake",
+    "label": "Nhập liệu và xử lý lỗi",
+    "screenshot": "phone-light-intake.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "reports",
+    "label": "Báo cáo và xuất dữ liệu",
+    "screenshot": "phone-light-reports.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  }
+]

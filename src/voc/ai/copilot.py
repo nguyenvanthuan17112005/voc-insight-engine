@@ -260,8 +260,9 @@ def answer_copilot_query(
                 "type": "bar",
                 "categories": [t["theme_label"] for t in top_t],
                 "series": [
-                    {"name": "Tổng mục", "data": [t["item_count"] for t in top_t], "color": "#4F7CF6"},
-                    {"name": "Tiêu cực", "data": [t["sentiment_breakdown"].get("negative", 0) for t in top_t], "color": "#E14B4B"},
+                    # Suppressed themes (SEC 04) carry None counts/breakdown: plot them as 0.
+                    {"name": "Tổng mục", "data": [t.get("item_count") or 0 for t in top_t], "color": "#4F7CF6"},
+                    {"name": "Tiêu cực", "data": [(t.get("sentiment_breakdown") or {}).get("negative", 0) for t in top_t], "color": "#E14B4B"},
                 ],
             },
             "citations": _format_citations(records[:3]),

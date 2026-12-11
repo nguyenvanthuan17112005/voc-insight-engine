@@ -107,7 +107,7 @@ export function FilterBar({ filters, overview, onChange, onRefresh, onReset }: F
           <Button
             variant="primary"
             onClick={onRefresh}
-            className="rounded-lg border-emerald-600 bg-emerald-600 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+            className="rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
           >
             Áp dụng
           </Button>

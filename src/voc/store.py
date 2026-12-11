@@ -1,7 +1,7 @@
 """SQLite-backed workspace store for VoC batches, items, auth, disclosure controls, and human review decisions."""
 from contextlib import contextmanager
 import csv
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import io
 import json
 from pathlib import Path
@@ -51,8 +51,27 @@ ALLOWED_REPORT_TRANSITIONS = {
 }
 
 
+ACTION_STATUSES = {"proposed", "accepted", "deferred", "rejected", "implemented", "outcome_reviewed", "completed"}
+# INS 06: an owner decision (accept / defer / reject) must carry a reason.
+ACTION_DECISION_STATUSES = {"accepted", "deferred", "rejected"}
+MIN_DECISION_REASON_CHARS = 5
+# Actions in these states no longer need a review reminder.
+ACTION_CLOSED_STATUSES = {"rejected", "outcome_reviewed", "completed"}
+
+
 def _utc_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _normalize_review_date(value):
+    """Return an ISO date string (YYYY-MM-DD), '' when empty; raise ValueError when malformed."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise ValueError("Ngày review phải theo định dạng YYYY-MM-DD.") from None
 
 
 def _can_view_restricted(role):
@@ -301,7 +320,11 @@ class VocStore:
                     status TEXT NOT NULL DEFAULT 'proposed',
                     created_at TEXT NOT NULL,
                     outcome_note TEXT NOT NULL DEFAULT '',
-                    completed_at TEXT NOT NULL DEFAULT ''
+                    completed_at TEXT NOT NULL DEFAULT '',
+                    review_date TEXT NOT NULL DEFAULT '',
+                    decision_reason TEXT NOT NULL DEFAULT '',
+                    decided_by TEXT NOT NULL DEFAULT '',
+                    decided_at TEXT NOT NULL DEFAULT ''
                 );
                 """
             )
@@ -360,6 +383,10 @@ class VocStore:
                 [
                     ("outcome_note", "TEXT NOT NULL DEFAULT ''"),
                     ("completed_at", "TEXT NOT NULL DEFAULT ''"),
+                    ("review_date", "TEXT NOT NULL DEFAULT ''"),
+                    ("decision_reason", "TEXT NOT NULL DEFAULT ''"),
+                    ("decided_by", "TEXT NOT NULL DEFAULT ''"),
+                    ("decided_at", "TEXT NOT NULL DEFAULT ''"),
                 ],
             )
             conn.executescript(
@@ -1786,17 +1813,43 @@ class VocStore:
             rows = conn.execute("SELECT * FROM action_proposals ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
 
-    def create_action(self, title, theme_name, owner, due_date="", evidence_ref=""):
+    def action_review_summary(self, today=None, due_soon_days=7):
+        """Count open actions whose review date has passed or is coming up (INS 06 follow-up)."""
+        today = today or date.today()
+        open_actions = [a for a in self.list_actions() if a["status"] not in ACTION_CLOSED_STATUSES]
+        overdue, due_soon = [], []
+        for a in open_actions:
+            try:
+                review_day = date.fromisoformat(a.get("review_date") or "")
+            except ValueError:
+                continue
+            days_left = (review_day - today).days
+            if days_left < 0:
+                overdue.append(a["id"])
+            elif days_left <= due_soon_days:
+                due_soon.append(a["id"])
+        return {
+            "open_actions": len(open_actions),
+            "deferred_actions": sum(1 for a in open_actions if a["status"] == "deferred"),
+            "overdue_review": len(overdue),
+            "due_soon_review": len(due_soon),
+            "overdue_ids": overdue,
+            "due_soon_days": due_soon_days,
+            "as_of": today.isoformat(),
+        }
+
+    def create_action(self, title, theme_name, owner, due_date="", evidence_ref="", review_date=""):
         title = (title or "").strip()
         if not title:
             raise ValueError("Tiêu đề đề xuất hành động không được trống.")
+        review_date = _normalize_review_date(review_date)
         now = _utc_now()
         with self._connect() as conn:
             cur = conn.execute(
                 """
                 INSERT INTO action_proposals (
-                    title, theme_name, owner, due_date, evidence_ref, status, created_at
-                ) VALUES (?, ?, ?, ?, ?, 'proposed', ?)
+                    title, theme_name, owner, due_date, evidence_ref, status, created_at, review_date
+                ) VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?)
                 """,
                 (
                     title,
@@ -1805,14 +1858,23 @@ class VocStore:
                     (due_date or "").strip(),
                     (evidence_ref or "").strip(),
                     now,
+                    review_date,
                 ),
             )
             row = conn.execute("SELECT * FROM action_proposals WHERE id = ?", (cur.lastrowid,)).fetchone()
         return dict(row)
 
-    def update_action_status(self, action_id, status, outcome_note=None):
-        if status not in {"proposed", "accepted", "deferred", "rejected", "implemented", "outcome_reviewed", "completed"}:
+    def update_action_status(self, action_id, status, outcome_note=None, reason=None, review_date=None, actor=""):
+        """Move an action through its lifecycle.
+
+        INS 06: accepting, deferring or rejecting requires a written reason, and a
+        deferred action must carry the date it will be reviewed again.
+        INS 07: outcome_reviewed requires outcome evidence.
+        """
+        if status not in ACTION_STATUSES:
             raise ValueError(f"Trạng thái hành động không hợp lệ: {status}")
+        reason = (reason or "").strip()
+        new_review_date = _normalize_review_date(review_date) if review_date is not None else None
         with self._connect() as conn:
             existing = conn.execute("SELECT * FROM action_proposals WHERE id = ?", (int(action_id),)).fetchone()
             if not existing:
@@ -1820,14 +1882,29 @@ class VocStore:
             next_outcome = existing["outcome_note"] if outcome_note is None else (outcome_note or "").strip()
             if status == "outcome_reviewed" and not next_outcome:
                 raise ValueError("Trạng thái outcome_reviewed bắt buộc phải có bằng chứng kết quả (INS 07).")
+            next_review_date = existing["review_date"] if new_review_date is None else new_review_date
+            next_reason = existing["decision_reason"]
+            decided_by = existing["decided_by"]
+            decided_at = existing["decided_at"]
+            if status in ACTION_DECISION_STATUSES:
+                if len(reason) < MIN_DECISION_REASON_CHARS:
+                    raise ValueError(
+                        f"Cần ghi lý do (tối thiểu {MIN_DECISION_REASON_CHARS} ký tự) khi chấp nhận, hoãn hoặc từ chối hành động (INS 06)."
+                    )
+                if status == "deferred" and not next_review_date:
+                    raise ValueError("Hành động bị hoãn phải có ngày review lại (INS 06).")
+                next_reason = reason
+                decided_by = (actor or "").strip()
+                decided_at = _utc_now()
             completed_at = _utc_now() if status in {"completed", "implemented", "outcome_reviewed"} else ""
             conn.execute(
                 """
                 UPDATE action_proposals
-                SET status = ?, outcome_note = ?, completed_at = ?
+                SET status = ?, outcome_note = ?, completed_at = ?, review_date = ?,
+                    decision_reason = ?, decided_by = ?, decided_at = ?
                 WHERE id = ?
                 """,
-                (status, next_outcome, completed_at, int(action_id)),
+                (status, next_outcome, completed_at, next_review_date, next_reason, decided_by, decided_at, int(action_id)),
             )
             row = conn.execute("SELECT * FROM action_proposals WHERE id = ?", (int(action_id),)).fetchone()
         return dict(row)

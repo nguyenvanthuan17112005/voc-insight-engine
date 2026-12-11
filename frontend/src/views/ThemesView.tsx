@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { WS_EASE } from "@/components/motion/WorkspaceMotion";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AnalysisReplay } from "@/components/AnalysisReplay";
 import { Button } from "@/components/ui/button";
 import { apiRequest, formatKw, sentVariant } from "@/lib/api";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
@@ -21,6 +22,43 @@ interface ThemesViewProps {
 const cardShell =
   "rounded-xl border border-slate-200/80 bg-white transition-colors dark:border-zinc-800/80 dark:bg-[#181B22]";
 
+// Example sentences taken from the RFP (ANL 03, Annex B) so a demo can show each case in one click.
+const SANDBOX_EXAMPLES = [
+  "Báo giá rõ ràng nhưng phản hồi chậm",
+  "Giao hàng không hề trễ",
+  "Không có gì phàn nàn",
+  "Ừ, giao nhanh thật, đợi 2 tuần mới tới",
+  "Biến tần bốc khói khi chạy tải cao",
+];
+
+// Typical SongNhat sales and service feedback (products and services listed on songnhat.com.vn).
+const SANDBOX_INDUSTRY_EXAMPLES = [
+  "Motor M2BAX 15kW quấn dây lại xong vẫn rung mạnh",
+  "Biến tần ACS580 báo lỗi quá dòng liên tục",
+  "Chưa nhận được CO/CQ cho lô motor ABB",
+  "Báo giá quấn lại motor chưa ghi rõ thời gian bảo hành",
+  "Bạc đạn Dodge thay được 2 tháng đã kêu",
+];
+
+const REVIEW_REASON_VI: Record<string, string> = {
+  no_complaint_statement: "Câu \"không phàn nàn\" không có nghĩa là tích cực, cần người duyệt",
+  possible_sarcasm_or_contradiction: "Tín hiệu trái ngược, có thể là mỉa mai, cần người duyệt",
+};
+
+/** /api/ai/analyze returns aspects as {theme_id: sentiment}; older paths returned a list. Accept both. */
+function normalizeSandboxAspects(res: any, themeLabels: Record<string, string>) {
+  const raw = res?.aspects;
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") {
+    return Object.entries(raw).map(([themeId, sentiment]) => ({
+      theme_id: themeId,
+      theme_label: themeLabels[themeId] || themeId,
+      sentiment,
+    }));
+  }
+  return [];
+}
+
 export function ThemesView({
   role,
   overview,
@@ -28,7 +66,7 @@ export function ThemesView({
   onDrillTheme,
   onError,
 }: ThemesViewProps) {
-  const [sandboxOpen, setSandboxOpen] = useState(false);
+  const [sandboxOpen, setSandboxOpen] = useState(true);
   const [sandboxText, setSandboxText] = useState(
     "Motor ABB bị nóng bất thường và có mùi khét nhưng đội kỹ thuật hỗ trợ rất nhiệt tình, giao hàng không chậm."
   );
@@ -36,6 +74,10 @@ export function ThemesView({
   const [sandboxRes, setSandboxRes] = useState<any>(null);
   const [running, setRunning] = useState(false);
   const reducedMotion = Boolean(useReducedMotion());
+  const themeLabels: Record<string, string> = Object.fromEntries(
+    (overview.theme_metrics || []).map((t) => [t.theme_id, t.theme_label])
+  );
+  const sandboxAspects = normalizeSandboxAspects(sandboxRes, themeLabels);
 
   const runSandbox = async () => {
     setRunning(true);
@@ -45,7 +87,8 @@ export function ThemesView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: sandboxText, provider_id: sandboxProvider }),
       });
-      setSandboxRes(res);
+      // Keep the exact text that was analysed: highlight offsets refer to it.
+      setSandboxRes({ ...res, _text: sandboxText });
     } catch (e: any) {
       onError(e?.message || "Không thể phân tích văn bản mẫu");
     } finally {
@@ -82,7 +125,7 @@ export function ThemesView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
           <table className="w-full border-collapse text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-[#1E222B] dark:text-zinc-400">
               <tr>
@@ -95,10 +138,14 @@ export function ThemesView({
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
               {overview.theme_metrics.map((t, idx) => {
-                const pos = t.sentiment_breakdown.positive || 0;
-                const neu = t.sentiment_breakdown.neutral || 0;
-                const mix = t.sentiment_breakdown.mixed || 0;
-                const neg = t.sentiment_breakdown.negative || 0;
+                // SEC 04: themes with fewer than 5 customers come back suppressed (counts and
+                // sentiment breakdown are null) — show that instead of reading the missing numbers.
+                const suppressed = Boolean(t.suppressed) || !t.sentiment_breakdown;
+                const sb = t.sentiment_breakdown || {};
+                const pos = sb.positive || 0;
+                const neu = sb.neutral || 0;
+                const mix = sb.mixed || 0;
+                const neg = sb.negative || 0;
                 const sum = Math.max(1, pos + neu + mix + neg);
 
                 return (
@@ -107,11 +154,16 @@ export function ThemesView({
                       {t.theme_label}
                     </td>
                     <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-zinc-300">
-                      {formatNumberVi(t.item_count)} ({t.item_share_pct}%)
+                      {suppressed ? "—" : `${formatNumberVi(t.item_count)} (${t.item_share_pct}%)`}
                     </td>
                     <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-zinc-300">
-                      {formatNumberVi(t.case_count)}
+                      {suppressed ? "—" : formatNumberVi(t.case_count)}
                     </td>
+                    {suppressed ? (
+                      <td className="px-4 py-3.5 text-xs text-slate-500 dark:text-zinc-400" title="SEC 04: ẩn số liệu nhóm dưới 5 khách hàng">
+                        Đã ẩn số liệu (dưới 5 khách hàng)
+                      </td>
+                    ) : (
                     <td className="px-4 py-3.5">
                       <motion.div
                         initial={reducedMotion ? undefined : { scaleX: 0 }}
@@ -131,6 +183,7 @@ export function ThemesView({
                         <span className="text-rose-600 dark:text-rose-400">· {neg} tiêu cực</span>
                       </div>
                     </td>
+                    )}
                     <td className="px-4 py-3.5 text-right">
                       <Button
                         size="sm"
@@ -158,7 +211,7 @@ export function ThemesView({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <span className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-              Kiểm thử phân tích nhanh một câu phản hồi (Tùy chọn)
+              Thử phân tích một câu phản hồi
             </span>
           </div>
           {sandboxOpen ? (
@@ -170,14 +223,34 @@ export function ThemesView({
 
         {sandboxOpen && (
           <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-zinc-800">
+            {[
+              { title: "Câu mẫu theo RFP:", items: SANDBOX_EXAMPLES },
+              { title: "Câu ngành Song Nhật:", items: SANDBOX_INDUSTRY_EXAMPLES },
+            ].map((group) => (
+            <div key={group.title} className="flex flex-wrap items-center gap-2">
+              <span className="w-36 shrink-0 text-xs text-slate-500 dark:text-zinc-400">{group.title}</span>
+              {group.items.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => setSandboxText(ex)}
+                  className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-500"
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+            ))}
             <textarea
               rows={2}
+              aria-label="Câu phản hồi cần phân tích"
               value={sandboxText}
               onChange={(e) => setSandboxText(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm text-slate-800 outline-none focus:border-emerald-600 dark:border-zinc-700 dark:bg-[#13161D] dark:text-zinc-100"
             />
             <div className="flex flex-wrap items-center gap-2.5">
               <select
+                aria-label="Bộ phân tích"
                 value={sandboxProvider}
                 onChange={(e) => setSandboxProvider(e.target.value)}
                 className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 dark:border-zinc-700 dark:bg-[#1B1F27] dark:text-zinc-100"
@@ -192,31 +265,23 @@ export function ThemesView({
                 variant="primary"
                 disabled={running}
                 onClick={runSandbox}
-                className="rounded-lg border-emerald-600 bg-emerald-600 font-sans text-xs font-semibold normal-case text-white shadow-none dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+                className="rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case text-white shadow-none dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
               >
                 {running ? "Đang phân tích..." : "Phân tích thử"}
               </Button>
             </div>
 
             {sandboxRes && (
-              <div className="space-y-2 rounded-xl border border-slate-100 bg-slate-50/70 p-4 text-xs dark:border-zinc-800 dark:bg-[#13161D]">
-                {sandboxRes.priority_flag && (
-                  <div className="font-semibold text-rose-600 dark:text-rose-400">
-                    Cảnh báo ưu tiên: {formatKw(sandboxRes.priority_keywords)}
-                  </div>
-                )}
-                {(sandboxRes.aspects || []).map((a: any, i: number) => (
-                  <div key={i} className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{a.theme_label}</span>
-                    <Badge variant={sentVariant(a.sentiment)} className="rounded-full px-2 py-0.5 text-xs">
-                      {sentimentLabelVi(a.sentiment)}
-                    </Badge>
-                    <span className="text-slate-500 dark:text-zinc-400">
-                      ({Math.round((a.confidence || 0) * 100)}% tin cậy)
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <AnalysisReplay
+                text={sandboxRes._text || ""}
+                result={sandboxRes}
+                aspects={sandboxAspects}
+                reviewReason={
+                  sandboxRes.uncertainty_reason
+                    ? REVIEW_REASON_VI[sandboxRes.uncertainty_reason] || sandboxRes.uncertainty_reason
+                    : ""
+                }
+              />
             )}
           </div>
         )}

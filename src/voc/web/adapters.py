@@ -278,6 +278,7 @@ def build_overview_payload(store, role, params=None):
             "detractors": int((summary.get("nps_breakdown") or {}).get("detractors") or 0),
         },
         "csat": csat_info,
+        "action_review": store.action_review_summary(),
         "trends": trends_raw,
         "trend_series": trend_series,
         "trend_unit": (trends_raw.get("granularity") if isinstance(trends_raw, dict) else None) or "month",

@@ -34,3 +34,7 @@ frontend/dist/
 videos/
 docs/reference/**/output/
 docs/reference/**/artifacts/
+models/
+configs/ai_config.json
+data/external/
+data/demo/*.db*

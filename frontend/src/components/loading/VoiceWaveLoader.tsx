@@ -37,7 +37,7 @@ export function VoiceWaveLoader({
       {cfg.logo > 0 && (
         <span
           style={{ width: cfg.logo, height: cfg.logo }}
-          className="inline-flex items-center justify-center rounded-xl bg-emerald-600 font-display text-xs font-bold tracking-tight text-white shadow-xs dark:bg-emerald-500 dark:text-zinc-950"
+          className="inline-flex items-center justify-center rounded-xl bg-emerald-700 font-display text-xs font-bold tracking-tight text-white shadow-xs dark:bg-emerald-500 dark:text-zinc-950"
         >
           SN
         </span>

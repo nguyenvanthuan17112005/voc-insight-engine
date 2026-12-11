@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { auditActionVi, formatDateTimeVn, THEME_LABELS } from "@/lib/api";
 import { formatActorLabel, formatAuditTarget, humanizeBackendText } from "@/lib/labels";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
+import { LocalModelCard } from "@/components/LocalModelCard";
+import type { RoleType } from "@/types/voc";
 
 const DEFAULT_EXCLUSIONS = [
   { code: "EX-01", title: "Không tự động gửi tin nhắn hoặc email trả lời khách hàng" },
@@ -14,11 +16,13 @@ const DEFAULT_EXCLUSIONS = [
   { code: "EX-06", title: "Không chấm điểm, xếp hạng hay đánh giá KPI nhân viên" },
 ];
 
-export function GovernanceView({ data }: { data: any }) {
+export function GovernanceView({ data, role, onToast }: { data: any; role?: RoleType; onToast?: (msg: string) => void }) {
   const exclusions = (data?.exclusions && data.exclusions.length > 0) ? data.exclusions : DEFAULT_EXCLUSIONS;
   const auditRows = data?.audit_trail || [];
   return (
     <div className="animate-view-in space-y-4">
+      {role && <LocalModelCard role={role} onToast={onToast} />}
+
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -109,7 +113,7 @@ export function GovernanceView({ data }: { data: any }) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">

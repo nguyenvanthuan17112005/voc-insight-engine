@@ -45,14 +45,27 @@ export interface FeedbackItem {
 export interface ThemeMetric {
   theme_id: string;
   theme_label: string;
-  item_count: number;
-  case_count: number;
-  item_share_pct: number;
-  sentiment_breakdown: Record<string, number>;
+  item_count: number | null;
+  case_count: number | null;
+  item_share_pct: number | null;
+  /** null when the theme is suppressed (SEC 04: fewer than 5 customers) */
+  sentiment_breakdown: Record<string, number> | null;
+  suppressed?: boolean;
+}
+
+export interface ActionReviewSummary {
+  open_actions: number;
+  deferred_actions: number;
+  overdue_review: number;
+  due_soon_review: number;
+  overdue_ids: number[];
+  due_soon_days: number;
+  as_of: string;
 }
 
 export interface OverviewData {
   role: string;
+  action_review?: ActionReviewSummary;
   batch_meta: {
     batch_id: string;
     source_version: string;

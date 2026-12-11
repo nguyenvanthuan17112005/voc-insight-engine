@@ -24,7 +24,7 @@ export function SentimentDonut({ data }: { data: Record<string, number> }) {
 
   return (
     <div className="flex flex-col items-center">
-      <svg viewBox="0 0 220 192" className="h-48 w-full" aria-label={VI_WORKSPACE.charts.donutAria}>
+      <svg viewBox="0 0 220 192" className="h-48 w-full" role="img" aria-label={VI_WORKSPACE.charts.donutAria}>
         {entries
           .filter((e) => e.val > 0)
           .map((e) => {
@@ -112,7 +112,7 @@ export function TrendLineChart({
       : "";
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" aria-label={VI_WORKSPACE.charts.trendAria}>
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" role="img" aria-label={VI_WORKSPACE.charts.trendAria}>
       <defs>
         <linearGradient id="trendAreaBlue" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#3B5BDB" stopOpacity="0.18" />
@@ -161,7 +161,7 @@ export function ChannelBarChart({ counts }: { counts: Record<string, number> }) 
   const barW = Math.min(44, slotW * 0.58);
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" aria-label={VI_WORKSPACE.charts.channelAria}>
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" role="img" aria-label={VI_WORKSPACE.charts.channelAria}>
       <line x1={padL} y1={padT + plotH} x2={w - padR} y2={padT + plotH} className="stroke-slate-200 dark:stroke-slate-700" />
       {entries.map(([name, val], i) => {
         const bh = (val / maxVal) * plotH;
@@ -217,7 +217,7 @@ export function StackedSentimentChart({
   const barW = Math.min(44, slotW * 0.62);
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" aria-label={VI_WORKSPACE.charts.stackedAria}>
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-48 w-full" role="img" aria-label={VI_WORKSPACE.charts.stackedAria}>
       <text x="28" y={padT + 8} textAnchor="end" fontSize="10" className="fill-slate-400">100%</text>
       <text x="28" y={padT + plotH / 2 + 4} textAnchor="end" fontSize="10" className="fill-slate-400">50%</text>
       <text x="28" y={padT + plotH} textAnchor="end" fontSize="10" className="fill-slate-400">0%</text>

@@ -1,0 +1,4 @@
+record_id,record_version,source_system,event_time,extraction_time,import_time,channel,author_role,customer_key,case_key,text,access_label,thread_id,audience,is_forwarded,quoted_history_flag
+DEMO-M01,1,mail_demo,2026-11-10T08:00:00,2026-11-15T00:00:00,2026-11-15T01:00:00,email,customer,KH-120,VV-120,"Giao hàng trễ hai tuần, không ai báo trước cho bên tôi.",internal,TH-120,sales,false,false
+DEMO-M02,1,mail_demo,2026-11-10T09:30:00,2026-11-15T00:00:00,2026-11-15T01:00:00,email,staff,KH-120,VV-120,"Fwd: Giao hàng trễ hai tuần, không ai báo trước cho bên tôi.",internal,TH-120,sales,true,true
+DEMO-M03,1,mail_demo,2026-11-24T10:00:00,2026-11-28T00:00:00,2026-11-28T01:00:00,email,customer,KH-120,VV-121,"Lô hàng mới lại giao hàng thiếu phụ kiện.",internal,TH-121,sales,false,false

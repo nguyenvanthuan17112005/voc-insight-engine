@@ -131,7 +131,7 @@ export function Topbar({
           <Button
             variant="primary"
             onClick={onGoReports}
-            className={`${calmBtn} border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+            className={`${calmBtn} border-emerald-600 bg-emerald-700 font-semibold text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
           >
             Báo cáo tổng hợp
           </Button>
@@ -140,7 +140,7 @@ export function Topbar({
           <Button
             variant="primary"
             onClick={onGoExplorer}
-            className={`${calmBtn} border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+            className={`${calmBtn} border-emerald-600 bg-emerald-700 font-semibold text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
           >
             {VI_WORKSPACE.topbar.openExplorer} <ArrowUpRight className="h-3.5 w-3.5" />
           </Button>
@@ -187,7 +187,7 @@ export function Topbar({
             variant="primary"
             size="sm"
             onClick={onGoReports}
-            className={`${calmBtn} border-emerald-600 bg-emerald-600 font-semibold text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+            className={`${calmBtn} border-emerald-600 bg-emerald-700 font-semibold text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
           >
             Báo cáo
           </Button>
@@ -197,7 +197,7 @@ export function Topbar({
             variant="primary"
             size="sm"
             onClick={onGoExplorer}
-            className={`${calmBtn} border-emerald-600 bg-emerald-600 font-semibold text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
+            className={`${calmBtn} border-emerald-600 bg-emerald-700 font-semibold text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950`}
           >
             Tra cứu
           </Button>

@@ -460,7 +460,7 @@ export default function App() {
         />
         <WorkspaceProgressBar loading={loading} />
 
-        <main aria-busy={loading} className="w-full px-4 py-5 lg:px-7">
+        <main aria-busy={loading} className="ws-readable w-full px-4 py-5 lg:px-7">
           <div role="status" aria-live="polite" className="sr-only">
             {loading ? `Đang tải ${VI_VN.nav[view]}…` : ""}
           </div>
@@ -496,6 +496,7 @@ export default function App() {
                 onGoExplorer={() => setView("explorer")}
                 onGoReview={() => setView("review")}
                 onGoPriority={() => setView("priority")}
+                onGoReports={() => setView("reports")}
               />
             )}
 
@@ -553,7 +554,7 @@ export default function App() {
           )}
 
           {view === "governance" && (govData ? (
-            <GovernanceView data={govData} />
+            <GovernanceView data={govData} role={role} onToast={showToast} />
           ) : (
             <TableSkeleton />
           ))}
@@ -580,12 +581,17 @@ export default function App() {
         }}
       />
 
-      <div className="pointer-events-none fixed top-20 right-6 z-50 flex flex-col items-end gap-2">
+      {/* Bottom corner, away from the top bar and the filter bar's Apply/Reset buttons. The live region
+          is the container, so it exists before a message arrives and screen readers announce it. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+      >
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
               key={t.id}
-              aria-live="polite"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}

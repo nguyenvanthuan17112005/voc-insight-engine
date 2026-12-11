@@ -17,7 +17,7 @@ import { HighlightSpan } from "@/components/HighlightSpan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiRequest, channelLabelVi, displayOrUnknown, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
-import { humanizeBackendText, label, ROLE_LABEL } from "@/lib/labels";
+import { feedbackTextOrPlaceholder, humanizeBackendText, label, ROLE_LABEL } from "@/lib/labels";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { FeedbackItem, RoleType } from "@/types/voc";
@@ -296,13 +296,13 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                         transition={{ duration: 0.18, ease: WS_EASE }}
                         className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-emerald-500/15 backdrop-blur-[1px]"
                       >
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md">
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md">
                           <CheckCircle2 className="h-6 w-6" />
                         </span>
                       </motion.div>
                     )}
                     <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
-                      {humanizeBackendText(asp?.evidence_span || it.full_text)}
+                      {feedbackTextOrPlaceholder(asp?.evidence_span || it.full_text)}
                     </p>
 
                     {asp && (
@@ -514,7 +514,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                     size="sm"
                     disabled={isReadOnly || submitting !== null}
                     onClick={() => submitDecision(activeItem, "approve")}
-                    className={`${saasBtn} border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500`}
+                    className={`${saasBtn} border-emerald-600 bg-emerald-700 text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-700 dark:hover:bg-emerald-500`}
                   >
                     {submitting === "approve" ? (
                       <VoiceWaveLoader size="sm" label="Đang phê duyệt" />

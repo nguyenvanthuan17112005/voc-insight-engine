@@ -1,0 +1,1174 @@
+{
+  "data": {
+    "train_records": 564,
+    "human_review_records": 0,
+    "human_review_weight": 2,
+    "self_labeled_train_records": 120,
+    "self_labeled_test_records": 59,
+    "self_labeled_unreviewed": 0,
+    "self_labeled_human_reviewed": 0,
+    "self_labeled_ai_checked": 179,
+    "external_sentiment_records": 0,
+    "augmented_multi_aspect_records": 402,
+    "val_records": 123,
+    "test_records": 204
+  },
+  "thresholds": {
+    "response_time": 0.4,
+    "quotation_clarity": 0.35,
+    "delivery_communication": 0.35,
+    "product_documentation": 0.5,
+    "service_coordination": 0.65,
+    "reported_product_concern": 0.35
+  },
+  "test": {
+    "rules_only": {
+      "records": 204,
+      "abstentions": 68,
+      "theme_macro_f1": 0.459,
+      "theme_min_f1": 0.08,
+      "aspect_sentiment_e2e_macro_f1": 0.2669,
+      "per_theme": {
+        "response_time": {
+          "tp": 2,
+          "fp": 45,
+          "fn": 1,
+          "support": 3,
+          "precision": 0.0426,
+          "recall": 0.6667,
+          "f1": 0.08
+        },
+        "quotation_clarity": {
+          "tp": 37,
+          "fp": 2,
+          "fn": 8,
+          "support": 45,
+          "precision": 0.9487,
+          "recall": 0.8222,
+          "f1": 0.881
+        },
+        "delivery_communication": {
+          "tp": 6,
+          "fp": 11,
+          "fn": 4,
+          "support": 10,
+          "precision": 0.3529,
+          "recall": 0.6,
+          "f1": 0.4444
+        },
+        "product_documentation": {
+          "tp": 0,
+          "fp": 12,
+          "fn": 0,
+          "support": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "service_coordination": {
+          "tp": 41,
+          "fp": 30,
+          "fn": 58,
+          "support": 99,
+          "precision": 0.5775,
+          "recall": 0.4141,
+          "f1": 0.4824
+        },
+        "reported_product_concern": {
+          "tp": 23,
+          "fp": 43,
+          "fn": 24,
+          "support": 47,
+          "precision": 0.3485,
+          "recall": 0.4894,
+          "f1": 0.4071
+        }
+      },
+      "per_sentiment": {
+        "positive": {
+          "tp": 35,
+          "fp": 73,
+          "fn": 16,
+          "support": 51,
+          "f1": 0.4403
+        },
+        "negative": {
+          "tp": 27,
+          "fp": 33,
+          "fn": 71,
+          "support": 98,
+          "f1": 0.3418
+        },
+        "mixed": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 38,
+          "support": 38,
+          "f1": 0.0
+        },
+        "neutral": {
+          "tp": 14,
+          "fp": 67,
+          "fn": 3,
+          "support": 17,
+          "f1": 0.2857
+        }
+      }
+    },
+    "model_only": {
+      "records": 204,
+      "abstentions": 0,
+      "theme_macro_f1": 0.8162,
+      "theme_min_f1": 0.6528,
+      "aspect_sentiment_e2e_macro_f1": 0.8579,
+      "per_theme": {
+        "response_time": {
+          "tp": 3,
+          "fp": 1,
+          "fn": 0,
+          "support": 3,
+          "precision": 0.75,
+          "recall": 1.0,
+          "f1": 0.8571
+        },
+        "quotation_clarity": {
+          "tp": 45,
+          "fp": 0,
+          "fn": 0,
+          "support": 45,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "delivery_communication": {
+          "tp": 10,
+          "fp": 2,
+          "fn": 0,
+          "support": 10,
+          "precision": 0.8333,
+          "recall": 1.0,
+          "f1": 0.9091
+        },
+        "product_documentation": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "support": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "service_coordination": {
+          "tp": 49,
+          "fp": 0,
+          "fn": 50,
+          "support": 99,
+          "precision": 1.0,
+          "recall": 0.4949,
+          "f1": 0.6622
+        },
+        "reported_product_concern": {
+          "tp": 47,
+          "fp": 50,
+          "fn": 0,
+          "support": 47,
+          "precision": 0.4845,
+          "recall": 1.0,
+          "f1": 0.6528
+        }
+      },
+      "per_sentiment": {
+        "positive": {
+          "tp": 51,
+          "fp": 0,
+          "fn": 0,
+          "support": 51,
+          "f1": 1.0
+        },
+        "negative": {
+          "tp": 48,
+          "fp": 51,
+          "fn": 50,
+          "support": 98,
+          "f1": 0.4873
+        },
+        "mixed": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 0,
+          "support": 38,
+          "f1": 1.0
+        },
+        "neutral": {
+          "tp": 17,
+          "fp": 2,
+          "fn": 0,
+          "support": 17,
+          "f1": 0.9444
+        }
+      }
+    },
+    "hybrid": {
+      "records": 204,
+      "abstentions": 0,
+      "theme_macro_f1": 0.5589,
+      "theme_min_f1": 0.1176,
+      "aspect_sentiment_e2e_macro_f1": 0.5675,
+      "per_theme": {
+        "response_time": {
+          "tp": 3,
+          "fp": 45,
+          "fn": 0,
+          "support": 3,
+          "precision": 0.0625,
+          "recall": 1.0,
+          "f1": 0.1176
+        },
+        "quotation_clarity": {
+          "tp": 45,
+          "fp": 2,
+          "fn": 0,
+          "support": 45,
+          "precision": 0.9574,
+          "recall": 1.0,
+          "f1": 0.9783
+        },
+        "delivery_communication": {
+          "tp": 10,
+          "fp": 11,
+          "fn": 0,
+          "support": 10,
+          "precision": 0.4762,
+          "recall": 1.0,
+          "f1": 0.6452
+        },
+        "product_documentation": {
+          "tp": 0,
+          "fp": 12,
+          "fn": 0,
+          "support": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "service_coordination": {
+          "tp": 49,
+          "fp": 30,
+          "fn": 50,
+          "support": 99,
+          "precision": 0.6203,
+          "recall": 0.4949,
+          "f1": 0.5506
+        },
+        "reported_product_concern": {
+          "tp": 47,
+          "fp": 93,
+          "fn": 0,
+          "support": 47,
+          "precision": 0.3357,
+          "recall": 1.0,
+          "f1": 0.5027
+        }
+      },
+      "per_sentiment": {
+        "positive": {
+          "tp": 48,
+          "fp": 71,
+          "fn": 3,
+          "support": 51,
+          "f1": 0.5647
+        },
+        "negative": {
+          "tp": 48,
+          "fp": 83,
+          "fn": 50,
+          "support": 98,
+          "f1": 0.4192
+        },
+        "mixed": {
+          "tp": 31,
+          "fp": 3,
+          "fn": 7,
+          "support": 38,
+          "f1": 0.8611
+        },
+        "neutral": {
+          "tp": 17,
+          "fp": 46,
+          "fn": 0,
+          "support": 17,
+          "f1": 0.425
+        }
+      }
+    }
+  },
+  "independent": {
+    "self_labeled": {
+      "rules_only": {
+        "records": 59,
+        "abstentions": 22,
+        "theme_macro_f1": 0.6323,
+        "theme_min_f1": 0.2353,
+        "aspect_sentiment_e2e_macro_f1": 0.2379,
+        "per_theme": {
+          "response_time": {
+            "tp": 7,
+            "fp": 2,
+            "fn": 4,
+            "support": 11,
+            "precision": 0.7778,
+            "recall": 0.6364,
+            "f1": 0.7
+          },
+          "quotation_clarity": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 0,
+            "support": 11,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "delivery_communication": {
+            "tp": 7,
+            "fp": 0,
+            "fn": 8,
+            "support": 15,
+            "precision": 1.0,
+            "recall": 0.4667,
+            "f1": 0.6364
+          },
+          "product_documentation": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 6,
+            "support": 12,
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667
+          },
+          "service_coordination": {
+            "tp": 2,
+            "fp": 4,
+            "fn": 9,
+            "support": 11,
+            "precision": 0.3333,
+            "recall": 0.1818,
+            "f1": 0.2353
+          },
+          "reported_product_concern": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 7,
+            "support": 12,
+            "precision": 0.8333,
+            "recall": 0.4167,
+            "f1": 0.5556
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 8,
+            "fp": 2,
+            "fn": 16,
+            "support": 24,
+            "f1": 0.4706
+          },
+          "negative": {
+            "tp": 8,
+            "fp": 6,
+            "fn": 24,
+            "support": 32,
+            "f1": 0.3478
+          },
+          "mixed": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 7,
+            "support": 7,
+            "f1": 0.0
+          },
+          "neutral": {
+            "tp": 2,
+            "fp": 19,
+            "fn": 7,
+            "support": 9,
+            "f1": 0.1333
+          }
+        }
+      },
+      "model_only": {
+        "records": 59,
+        "abstentions": 2,
+        "theme_macro_f1": 0.7942,
+        "theme_min_f1": 0.7273,
+        "aspect_sentiment_e2e_macro_f1": 0.3295,
+        "per_theme": {
+          "response_time": {
+            "tp": 10,
+            "fp": 6,
+            "fn": 1,
+            "support": 11,
+            "precision": 0.625,
+            "recall": 0.9091,
+            "f1": 0.7407
+          },
+          "quotation_clarity": {
+            "tp": 10,
+            "fp": 1,
+            "fn": 1,
+            "support": 11,
+            "precision": 0.9091,
+            "recall": 0.9091,
+            "f1": 0.9091
+          },
+          "delivery_communication": {
+            "tp": 12,
+            "fp": 2,
+            "fn": 3,
+            "support": 15,
+            "precision": 0.8571,
+            "recall": 0.8,
+            "f1": 0.8276
+          },
+          "product_documentation": {
+            "tp": 8,
+            "fp": 2,
+            "fn": 4,
+            "support": 12,
+            "precision": 0.8,
+            "recall": 0.6667,
+            "f1": 0.7273
+          },
+          "service_coordination": {
+            "tp": 7,
+            "fp": 0,
+            "fn": 4,
+            "support": 11,
+            "precision": 1.0,
+            "recall": 0.6364,
+            "f1": 0.7778
+          },
+          "reported_product_concern": {
+            "tp": 9,
+            "fp": 2,
+            "fn": 3,
+            "support": 12,
+            "precision": 0.8182,
+            "recall": 0.75,
+            "f1": 0.7826
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 10,
+            "fp": 8,
+            "fn": 14,
+            "support": 24,
+            "f1": 0.4762
+          },
+          "negative": {
+            "tp": 16,
+            "fp": 18,
+            "fn": 16,
+            "support": 32,
+            "f1": 0.4848
+          },
+          "mixed": {
+            "tp": 2,
+            "fp": 12,
+            "fn": 5,
+            "support": 7,
+            "f1": 0.1905
+          },
+          "neutral": {
+            "tp": 1,
+            "fp": 2,
+            "fn": 8,
+            "support": 9,
+            "f1": 0.1667
+          }
+        }
+      },
+      "hybrid": {
+        "records": 59,
+        "abstentions": 1,
+        "theme_macro_f1": 0.8196,
+        "theme_min_f1": 0.6364,
+        "aspect_sentiment_e2e_macro_f1": 0.332,
+        "per_theme": {
+          "response_time": {
+            "tp": 10,
+            "fp": 6,
+            "fn": 1,
+            "support": 11,
+            "precision": 0.625,
+            "recall": 0.9091,
+            "f1": 0.7407
+          },
+          "quotation_clarity": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 0,
+            "support": 11,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "delivery_communication": {
+            "tp": 13,
+            "fp": 1,
+            "fn": 2,
+            "support": 15,
+            "precision": 0.9286,
+            "recall": 0.8667,
+            "f1": 0.8966
+          },
+          "product_documentation": {
+            "tp": 8,
+            "fp": 2,
+            "fn": 4,
+            "support": 12,
+            "precision": 0.8,
+            "recall": 0.6667,
+            "f1": 0.7273
+          },
+          "service_coordination": {
+            "tp": 7,
+            "fp": 4,
+            "fn": 4,
+            "support": 11,
+            "precision": 0.6364,
+            "recall": 0.6364,
+            "f1": 0.6364
+          },
+          "reported_product_concern": {
+            "tp": 11,
+            "fp": 1,
+            "fn": 1,
+            "support": 12,
+            "precision": 0.9167,
+            "recall": 0.9167,
+            "f1": 0.9167
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 14,
+            "fp": 5,
+            "fn": 10,
+            "support": 24,
+            "f1": 0.6512
+          },
+          "negative": {
+            "tp": 15,
+            "fp": 19,
+            "fn": 17,
+            "support": 32,
+            "f1": 0.4545
+          },
+          "mixed": {
+            "tp": 0,
+            "fp": 3,
+            "fn": 7,
+            "support": 7,
+            "f1": 0.0
+          },
+          "neutral": {
+            "tp": 3,
+            "fp": 15,
+            "fn": 6,
+            "support": 9,
+            "f1": 0.2222
+          }
+        }
+      }
+    },
+    "unseen_independent": {
+      "rules_only": {
+        "records": 12,
+        "abstentions": 4,
+        "theme_macro_f1": 0.5,
+        "theme_min_f1": 0.0,
+        "aspect_sentiment_e2e_macro_f1": 0.3472,
+        "per_theme": {
+          "response_time": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "quotation_clarity": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "delivery_communication": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "support": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "product_documentation": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "support": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "service_coordination": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "support": 2,
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5
+          },
+          "reported_product_concern": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "support": 4,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 1,
+            "fp": 4,
+            "fn": 3,
+            "support": 4,
+            "f1": 0.2222
+          },
+          "negative": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 2,
+            "support": 4,
+            "f1": 0.6667
+          },
+          "mixed": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 3,
+            "support": 3,
+            "f1": 0.0
+          },
+          "neutral": {
+            "tp": 1,
+            "fp": 2,
+            "fn": 0,
+            "support": 1,
+            "f1": 0.5
+          }
+        }
+      },
+      "model_only": {
+        "records": 12,
+        "abstentions": 0,
+        "theme_macro_f1": 0.92,
+        "theme_min_f1": 0.8,
+        "aspect_sentiment_e2e_macro_f1": 0.3881,
+        "per_theme": {
+          "response_time": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "quotation_clarity": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "delivery_communication": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "product_documentation": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0,
+            "support": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "service_coordination": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "reported_product_concern": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "support": 4,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 3,
+            "fp": 2,
+            "fn": 1,
+            "support": 4,
+            "f1": 0.6667
+          },
+          "negative": {
+            "tp": 3,
+            "fp": 3,
+            "fn": 1,
+            "support": 4,
+            "f1": 0.6
+          },
+          "mixed": {
+            "tp": 1,
+            "fp": 3,
+            "fn": 2,
+            "support": 3,
+            "f1": 0.2857
+          },
+          "neutral": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 1,
+            "support": 1,
+            "f1": 0.0
+          }
+        }
+      },
+      "hybrid": {
+        "records": 12,
+        "abstentions": 0,
+        "theme_macro_f1": 0.88,
+        "theme_min_f1": 0.8,
+        "aspect_sentiment_e2e_macro_f1": 0.4197,
+        "per_theme": {
+          "response_time": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "quotation_clarity": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "delivery_communication": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "product_documentation": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0,
+            "support": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "service_coordination": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "support": 2,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "reported_product_concern": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "support": 4,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 3,
+            "fp": 4,
+            "fn": 1,
+            "support": 4,
+            "f1": 0.5455
+          },
+          "negative": {
+            "tp": 4,
+            "fp": 2,
+            "fn": 0,
+            "support": 4,
+            "f1": 0.8
+          },
+          "mixed": {
+            "tp": 1,
+            "fp": 2,
+            "fn": 2,
+            "support": 3,
+            "f1": 0.3333
+          },
+          "neutral": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 1,
+            "support": 1,
+            "f1": 0.0
+          }
+        }
+      }
+    },
+    "vn02_language": {
+      "rules_only": {
+        "records": 9,
+        "abstentions": 1,
+        "theme_macro_f1": 1.0,
+        "theme_min_f1": 1.0,
+        "aspect_sentiment_e2e_macro_f1": 0.8215,
+        "per_theme": {
+          "response_time": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "quotation_clarity": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "delivery_communication": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "product_documentation": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "support": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "service_coordination": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "support": 4,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "reported_product_concern": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0,
+            "support": 4,
+            "f1": 0.8889
+          },
+          "negative": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 0,
+            "support": 5,
+            "f1": 0.9091
+          },
+          "mixed": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "support": 0,
+            "f1": 0.0
+          },
+          "neutral": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0,
+            "support": 1,
+            "f1": 0.6667
+          }
+        }
+      },
+      "model_only": {
+        "records": 9,
+        "abstentions": 1,
+        "theme_macro_f1": 0.8611,
+        "theme_min_f1": 0.5,
+        "aspect_sentiment_e2e_macro_f1": 0.4722,
+        "per_theme": {
+          "response_time": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "quotation_clarity": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "delivery_communication": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "product_documentation": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "support": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "service_coordination": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 2,
+            "support": 4,
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667
+          },
+          "reported_product_concern": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "support": 2,
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "support": 4,
+            "f1": 0.75
+          },
+          "negative": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 2,
+            "support": 5,
+            "f1": 0.6667
+          },
+          "mixed": {
+            "tp": 0,
+            "fp": 3,
+            "fn": 0,
+            "support": 0,
+            "f1": 0.0
+          },
+          "neutral": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "support": 1,
+            "f1": 0.0
+          }
+        }
+      },
+      "hybrid": {
+        "records": 9,
+        "abstentions": 1,
+        "theme_macro_f1": 1.0,
+        "theme_min_f1": 1.0,
+        "aspect_sentiment_e2e_macro_f1": 0.8215,
+        "per_theme": {
+          "response_time": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "quotation_clarity": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "delivery_communication": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "product_documentation": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "support": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "service_coordination": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "support": 4,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "reported_product_concern": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "per_sentiment": {
+          "positive": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0,
+            "support": 4,
+            "f1": 0.8889
+          },
+          "negative": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 0,
+            "support": 5,
+            "f1": 0.9091
+          },
+          "mixed": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "support": 0,
+            "f1": 0.0
+          },
+          "neutral": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 0,
+            "support": 1,
+            "f1": 0.6667
+          }
+        }
+      }
+    }
+  },
+  "train_seconds": 6.2,
+  "predict_ms": 0.33,
+  "meta": {
+    "format": "voc-local-logreg-v1",
+    "trained_at": "2026-12-11T06:08:45+00:00",
+    "train_records": 1206,
+    "sentiment_only_records": 0,
+    "val_records": 123,
+    "theme_support": {
+      "response_time": 183,
+      "quotation_clarity": 319,
+      "delivery_communication": 381,
+      "product_documentation": 80,
+      "service_coordination": 351,
+      "reported_product_concern": 346
+    },
+    "sentiment_support": {
+      "positive": 700,
+      "negative": 649,
+      "mixed": 722,
+      "neutral": 231
+    },
+    "vocab_size": 10708
+  }
+}

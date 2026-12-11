@@ -18,7 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { FilterState } from "@/components/layout/FilterBar";
 import { channelLabelVi, displayOrUnknown, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
-import { formatCustomerLabel, humanizeBackendText } from "@/lib/labels";
+import { HighlightSpan } from "@/components/HighlightSpan";
+import { formatCustomerLabel, feedbackTextOrPlaceholder, humanizeBackendText } from "@/lib/labels";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { FeedbackItem, RoleType } from "@/types/voc";
@@ -87,6 +88,8 @@ export function ExplorerView({
 }: ExplorerViewProps) {
   const items = data.items || [];
   const [selectedId, setSelectedId] = useState<string>("");
+  const [activeAspectIdx, setActiveAspectIdx] = useState(0);
+  useEffect(() => setActiveAspectIdx(0), [selectedId]);
   const reducedMotion = Boolean(useReducedMotion());
   const initialStaggerDoneRef = useRef(false);
   useEffect(() => {
@@ -178,7 +181,7 @@ export function ExplorerView({
             <Button
               variant="primary"
               onClick={onSearch}
-              className="rounded-lg border-emerald-600 bg-emerald-600 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+              className="rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
             >
               Tìm kiếm
             </Button>
@@ -224,7 +227,7 @@ export function ExplorerView({
                     }`}
                   >
                     <p className="line-clamp-3 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
-                      {humanizeBackendText(primaryAspect?.evidence_span || it.text_preview)}
+                      {feedbackTextOrPlaceholder(primaryAspect?.evidence_span || it.text_preview)}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                       <span className="font-medium text-slate-700 dark:text-zinc-200">
@@ -253,7 +256,7 @@ export function ExplorerView({
             </div>
 
             {/* Desktop Table (>=640px) */}
-            <div className="hidden max-h-[640px] overflow-x-auto overflow-y-auto sm:block">
+            <div className="hidden max-h-[640px] overflow-x-auto overflow-y-auto sm:block" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-xs font-semibold text-slate-500 backdrop-blur-xs dark:border-zinc-800 dark:bg-[#1E222B]/95 dark:text-zinc-400">
                   <tr>
@@ -270,9 +273,11 @@ export function ExplorerView({
                     return (
                       <motion.tr
                         key={it.record_id}
-                        initial={shouldStagger ? { opacity: 0, y: 6 } : undefined}
-                        animate={shouldStagger ? { opacity: 1, y: 0 } : undefined}
-                        transition={shouldStagger ? { duration: 0.18, delay: idx * 0.025, ease: WS_EASE } : undefined}
+                        // The target stays fixed: the row re-renders right after mount (selection),
+                        // and dropping `animate` mid-way used to freeze rows at partial opacity.
+                        initial={shouldStagger ? { opacity: 0, y: 6 } : false}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.18, delay: idx < 8 ? idx * 0.025 : 0, ease: WS_EASE }}
                         onClick={() => setSelectedId(it.record_id)}
                         className={`relative cursor-pointer transition-colors ${
                           isSelected
@@ -282,16 +287,23 @@ export function ExplorerView({
                       >
                         <td className="max-w-[340px] px-4 py-3 align-top">
                           <p className="line-clamp-2 text-sm font-medium text-slate-900 dark:text-zinc-100">
-                            {humanizeBackendText(primaryAspect?.evidence_span || it.text_preview)}
+                            {feedbackTextOrPlaceholder(primaryAspect?.evidence_span || it.text_preview)}
                           </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-medium text-slate-700 dark:text-zinc-200">
-                              {primaryAspect?.theme_label || "Chưa phân loại"}
-                            </span>
-                            {primaryAspect && (
-                              <Badge variant={sentVariant(primaryAspect.sentiment)} className={pillBadge}>
-                                {sentimentLabelVi(primaryAspect.sentiment)}
-                              </Badge>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                            {!primaryAspect && (
+                              <span className="font-medium text-slate-700 dark:text-zinc-200">Chưa phân loại</span>
+                            )}
+                            {/* Every aspect counts (one item can carry several themes), so show up to two and a count. */}
+                            {(it.aspects || []).slice(0, 2).map((asp, ai) => (
+                              <span key={`${asp.theme_id}-${ai}`} className="inline-flex items-center gap-1.5">
+                                <span className="font-medium text-slate-700 dark:text-zinc-200">{asp.theme_label}</span>
+                                <Badge variant={sentVariant(asp.sentiment)} className={pillBadge}>
+                                  {sentimentLabelVi(asp.sentiment)}
+                                </Badge>
+                              </span>
+                            ))}
+                            {(it.aspects?.length || 0) > 2 && (
+                              <span className="text-slate-500 dark:text-zinc-400">+{(it.aspects?.length || 0) - 2} chủ đề</span>
                             )}
                             {it.priority_flag && (
                               <span className="voc-priority-ping-once inline-flex items-center gap-0.5 text-xs font-medium text-rose-600 dark:text-rose-400">
@@ -392,9 +404,21 @@ export function ExplorerView({
                 <div className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-zinc-400">
                   Văn bản phản hồi (đã che thông tin cá nhân)
                 </div>
-                <p className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-[14px] leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-[#13161D] dark:text-zinc-200">
-                  {humanizeBackendText(selected.text_preview || selected.aspects?.[0]?.evidence_span)}
+                <p
+                  // Re-keyed per record and aspect so the highlight sweeps in again on every change.
+                  key={`${selected.record_id}-${activeAspectIdx}`}
+                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-[14px] leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-[#13161D] dark:text-zinc-200"
+                >
+                  <HighlightSpan
+                    text={feedbackTextOrPlaceholder(selected.text_preview || selected.aspects?.[0]?.evidence_span)}
+                    span={selected.aspects?.[activeAspectIdx]?.evidence_span}
+                  />
                 </p>
+                {(selected.aspects?.length || 0) > 1 && (selected.aspects || []).some((a) => a.evidence_span) && (
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                    Rê chuột hoặc bấm vào từng khía cạnh bên dưới để xem đoạn bằng chứng tương ứng.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -403,9 +427,20 @@ export function ExplorerView({
                 </div>
                 <div className="space-y-2">
                   {(selected.aspects || []).map((a, idx) => (
-                    <div
+                    <motion.div
                       key={idx}
-                      className="rounded-lg border border-slate-100 bg-slate-50/50 p-3 text-xs dark:border-zinc-800 dark:bg-[#13161D]"
+                      onMouseEnter={() => setActiveAspectIdx(idx)}
+                      onFocus={() => setActiveAspectIdx(idx)}
+                      onClick={() => setActiveAspectIdx(idx)}
+                      tabIndex={0}
+                      initial={false}
+                      animate={{ x: idx === activeAspectIdx && !reducedMotion ? 3 : 0 }}
+                      transition={{ duration: 0.2, ease: WS_EASE }}
+                      className={`cursor-pointer rounded-lg border p-3 text-xs outline-none transition-colors ${
+                        idx === activeAspectIdx
+                          ? "border-emerald-400 bg-emerald-50/60 dark:border-emerald-500/50 dark:bg-emerald-500/10"
+                          : "border-slate-100 bg-slate-50/50 dark:border-zinc-800 dark:bg-[#13161D]"
+                      }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-800 dark:text-zinc-200">
@@ -429,7 +464,7 @@ export function ExplorerView({
                           Áp dụng cho toàn bộ phản hồi
                         </p>
                       )}
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               </div>
@@ -437,7 +472,7 @@ export function ExplorerView({
               <Button
                 variant="primary"
                 onClick={() => onInspect(selected.record_id)}
-                className="w-full rounded-lg border-emerald-600 bg-emerald-600 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+                className="w-full rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
               >
                 <Eye className="h-3.5 w-3.5" />
                 Mở toàn bộ bằng chứng nguồn

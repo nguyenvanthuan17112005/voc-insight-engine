@@ -201,7 +201,7 @@ export function Sidebar({
                           layoutId="sidebar-active-pill"
                           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                           aria-hidden="true"
-                          className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-emerald-600 dark:bg-emerald-400"
+                          className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-emerald-700 dark:bg-emerald-400"
                         />
                       )}
                       <span className={`flex items-center gap-2.5 ${collapsed ? "" : "truncate"}`}>

@@ -76,12 +76,15 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
     }
     setSubmitting(mode);
     setLastError("");
-    const fd = new FormData();
-    fd.append("schema", schema);
-    fd.append("file", file);
     try {
-      const res = await apiRequest(endpoint, role, { method: "POST", body: fd });
-      setLastResult(res);
+      // The backend reads JSON bodies only, so send the file's text rather than multipart form data.
+      const csvText = await file.text();
+      const res = await apiRequest(endpoint, role, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schema_name: schema, csv_text: csvText, filename: file.name }),
+      });
+      setLastResult({ ...res, report: res?.report ?? res?.manifest });
       onToast(okMsg);
     } catch (e: any) {
       const msg = e?.message || "Không thể xử lý tệp CSV";
@@ -287,7 +290,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                 onClick={() =>
                   runAction("ingest", "/api/intake/ingest", "Đã nạp lô dữ liệu qua quy trình xử lý 5 lớp.")
                 }
-                className={`${saasBtn} border-emerald-600 bg-emerald-600 font-semibold text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400`}
+                className={`${saasBtn} border-emerald-600 bg-emerald-700 font-semibold text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400`}
               >
                 {submitting === "ingest" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {submitting === "ingest" ? "Đang nạp dữ liệu..." : "Nạp & Xử lý dữ liệu"}
@@ -360,7 +363,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
               Thống kê số dòng dự kiến, hợp lệ và cách ly theo từng tệp nguồn.
             </p>
           </div>
-          <div className="overflow-x-auto p-4">
+          <div className="overflow-x-auto p-4" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
             {reconciliation.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400">
                 Chưa có dữ liệu đối soát cho lô hiện tại.
@@ -418,7 +421,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">

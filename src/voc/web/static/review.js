@@ -66,13 +66,17 @@ async function refreshReviewPage() {
           <div class="badge-row">
             <span class="badge">Owner: ${escapeHtml(a.owner)}</span>
             <span class="badge">Due: ${escapeHtml(a.due_date || "chưa đặt")}</span>
+            <span class="badge">Review: ${escapeHtml(a.review_date || "chưa đặt")}</span>
             <span class="badge">Ref: ${escapeHtml(a.evidence_ref || "N/A")}</span>
             <span class="badge ${a.status === "accepted" || a.status === "completed" ? "badge-status-approved" : a.status === "rejected" ? "badge-status-rejected" : "badge-quarantine"}">
               ${escapeHtml(a.status.toUpperCase())}
             </span>
           </div>
+          ${a.decision_reason ? `<div class="override-meta">Lý do quyết định (INS 06): ${escapeHtml(a.decision_reason)}${a.decided_by ? ` — ${escapeHtml(a.decided_by)}` : ""}</div>` : ""}
           ${a.outcome_note ? `<div class="override-meta">Bằng chứng kết quả (INS 07): ${escapeHtml(a.outcome_note)}${a.completed_at ? ` (${escapeHtml(a.completed_at)})` : ""}</div>` : ""}
           <div class="review-bar" style="flex-wrap:wrap;">
+            <input class="review-note-input" type="text" data-reason-for="${a.id}" placeholder="Lý do khi Accept / Defer / Reject (INS 06)...">
+            <input class="review-note-input" type="date" data-review-for="${a.id}" value="${escapeHtml(a.review_date || "")}" title="Ngày review lại (bắt buộc khi Defer)">
             <input class="review-note-input" type="text" data-outcome-for="${a.id}" value="${escapeHtml(a.outcome_note || "")}" placeholder="Bằng chứng kết quả thực hiện (INS 07)...">
             <button class="btn btn-ok btn-sm" data-astatus="accepted" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Accept</button>
             <button class="btn btn-primary btn-sm" data-astatus="completed" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Hoàn tất</button>
@@ -85,10 +89,12 @@ async function refreshReviewPage() {
       actionsBox.querySelectorAll("[data-astatus]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const outcomeNote = actionsBox.querySelector(`[data-outcome-for="${btn.dataset.aid}"]`).value;
+          const reason = actionsBox.querySelector(`[data-reason-for="${btn.dataset.aid}"]`).value;
+          const reviewDate = actionsBox.querySelector(`[data-review-for="${btn.dataset.aid}"]`).value;
           try {
             await api(`/api/actions/${btn.dataset.aid}/status`, {
               method: "POST",
-              body: JSON.stringify({ status: btn.dataset.astatus, outcome_note: outcomeNote }),
+              body: JSON.stringify({ status: btn.dataset.astatus, outcome_note: outcomeNote, reason, review_date: reviewDate }),
             });
             showToast(`Đã cập nhật hành động #${btn.dataset.aid} -> ${btn.dataset.astatus}.`);
             await refreshReviewPage();

@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarClock,
   Clock,
   Layers,
   MessageSquareText,
@@ -30,6 +31,7 @@ interface OverviewViewProps {
   onGoExplorer: () => void;
   onGoReview?: () => void;
   onGoPriority?: () => void;
+  onGoReports?: () => void;
 }
 
 const cardShell =
@@ -42,7 +44,9 @@ export function OverviewView({
   onGoExplorer,
   onGoReview,
   onGoPriority,
+  onGoReports,
 }: OverviewViewProps) {
+  const actionReview = overview.action_review;
   const reducedMotion = Boolean(useReducedMotion());
   const nps = overview.survey_nps;
   const totalNps = Math.max(1, nps.valid_responses || 0);
@@ -112,6 +116,10 @@ export function OverviewView({
   ];
 
   const topThemes = (overview.theme_metrics || []).slice(0, 6);
+  // The branch chart only helps when at least one record names a real branch.
+  const hasRegional = (overview.regional_sentiment || []).some(
+    (r) => r.site && r.site !== "Chưa rõ" && r.site.toLowerCase() !== "unknown"
+  );
 
   return (
     <WorkspacePageShell className="space-y-6">
@@ -164,7 +172,7 @@ export function OverviewView({
               {kpi.progressPct !== undefined && (
                 <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                   <div
-                    className="h-full rounded-full bg-emerald-600 transition-all duration-300 dark:bg-emerald-400"
+                    className="h-full rounded-full bg-emerald-700 transition-all duration-300 dark:bg-emerald-400"
                     style={{ width: `${kpi.progressPct}%` }}
                   />
                 </div>
@@ -179,7 +187,7 @@ export function OverviewView({
         <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
           Công việc cần xử lý
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className={`grid grid-cols-1 gap-4 ${actionReview ? "lg:grid-cols-2 2xl:grid-cols-3" : "lg:grid-cols-2"}`}>
           {/* Review Queue Action Card */}
           <div className={`${cardShell} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center`}>
             <div className="min-w-0">
@@ -237,6 +245,45 @@ export function OverviewView({
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
+
+          {/* Action Review Reminder Card (INS 06) */}
+          {actionReview && (
+            <div
+              className={`${cardShell} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center ${
+                actionReview.overdue_review > 0 ? "border-rose-300/80 dark:border-rose-900/70" : ""
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                    <CalendarClock className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Hành động cần review lại</h2>
+                </div>
+                <div className="mt-2.5 flex min-h-[40px] items-baseline gap-2">
+                  <span
+                    className={`min-w-[44px] font-display text-3xl font-semibold tabular-nums ${
+                      actionReview.overdue_review > 0
+                        ? "text-rose-700 dark:text-rose-400"
+                        : "text-slate-900 dark:text-zinc-50"
+                    }`}
+                  >
+                    <AnimatedNumber value={actionReview.overdue_review} />
+                  </span>
+                  <span className="text-xs leading-5 text-slate-500 dark:text-zinc-400">
+                    quá hạn review · {formatNumberVi(actionReview.due_soon_review)} đến hạn trong {actionReview.due_soon_days} ngày
+                  </span>
+                </div>
+              </div>
+              <Button
+                onClick={onGoReports || onGoExplorer}
+                className="shrink-0 rounded-lg font-sans text-xs font-semibold normal-case tracking-normal shadow-none"
+              >
+                Mở sổ hành động
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -346,28 +393,21 @@ export function OverviewView({
           <OverviewSentimentDonut data={sentimentMap} dark={dark} />
         </div>
 
-        <div className={`${cardShell} p-5 lg:col-span-6`}>
-          <div className="mb-3">
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-              Cảm xúc theo chi nhánh
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              So sánh mức độ tích cực và tiêu cực giữa các khu vực vận hành
-            </p>
-          </div>
-          {!overview.regional_sentiment?.length ||
-          overview.regional_sentiment.every(
-            (r) => !r.site || r.site === "Chưa rõ" || r.site.toLowerCase() === "unknown"
-          ) ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-xs text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-              Chưa có dữ liệu chi nhánh
+        {hasRegional && (
+          <div className={`${cardShell} p-5 lg:col-span-6`}>
+            <div className="mb-3">
+              <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
+                Cảm xúc theo chi nhánh
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                So sánh mức độ tích cực và tiêu cực giữa các khu vực vận hành
+              </p>
             </div>
-          ) : (
             <OverviewStackedSentimentChart items={overview.regional_sentiment || []} dark={dark} />
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className={`${cardShell} p-5 lg:col-span-6`}>
+        <div className={`${cardShell} p-5 ${hasRegional ? "lg:col-span-6" : "lg:col-span-12"}`}>
           <div className="mb-3">
             <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
               Phân bổ theo kênh tiếp nhận
@@ -404,7 +444,8 @@ export function OverviewView({
             {topThemes.map((t) => {
               const negCount = t.sentiment_breakdown?.negative || 0;
               const negPct =
-                t.item_count > 0 ? Math.round((negCount / Math.max(1, t.item_count)) * 100) : 0;
+                (t.item_count ?? 0) > 0 ? Math.round((negCount / Math.max(1, t.item_count ?? 0)) * 100) : 0;
+              const hidden = Boolean(t.suppressed) || t.item_count == null;
               return (
                 <button
                   key={t.theme_id}
@@ -417,19 +458,37 @@ export function OverviewView({
                       {t.theme_label}
                     </div>
                     <div className="mt-1 flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400">
-                      <span>{formatNumberVi(t.item_count)} mục</span>
-                      <span>·</span>
-                      <span>{formatNumberVi(t.case_count)} vụ việc</span>
+                      {hidden ? (
+                        <span>Đã ẩn số liệu (dưới 5 khách hàng)</span>
+                      ) : (
+                        <>
+                          <span>{formatNumberVi(t.item_count)} mục</span>
+                          <span>·</span>
+                          <span>{formatNumberVi(t.case_count)} vụ việc</span>
+                        </>
+                      )}
                     </div>
+                    {!hidden && (
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800">
+                        <motion.div
+                          className="h-full rounded-full bg-rose-500"
+                          initial={reducedMotion ? false : { width: 0 }}
+                          animate={{ width: `${negPct}%` }}
+                          transition={{ duration: 0.8, ease: WS_EASE, delay: 0.15 }}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                      {negPct}% tiêu cực
+                  {!hidden && (
+                    <div className="shrink-0 text-right">
+                      <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                        {negPct}% tiêu cực
+                      </div>
+                      <div className="text-xs text-slate-400 dark:text-zinc-500">
+                        {t.item_share_pct}% tỷ trọng
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-400 dark:text-zinc-500">
-                      {t.item_share_pct}% tỷ trọng
-                    </div>
-                  </div>
+                  )}
                 </button>
               );
             })}
@@ -458,7 +517,16 @@ export function OverviewView({
             {nps.available ? (
               <div className="mt-6 flex items-baseline gap-3">
                 <span className={`font-display text-4xl font-semibold tabular-nums ${npsColorClass}`}>
-                  {nps.nps_score !== null && nps.nps_score !== undefined ? nps.nps_score : "—"}
+                  {nps.nps_score !== null && nps.nps_score !== undefined ? (
+                    // Count up in tenths so a score like 33.3 keeps its decimal.
+                    <AnimatedNumber
+                      value={Math.round(Number(nps.nps_score) * 10)}
+                      format={(n) => (n / 10).toFixed(1).replace(/\.0$/, "")}
+                      durationMs={900}
+                    />
+                  ) : (
+                    "—"
+                  )}
                 </span>
                 <span className="text-xs text-slate-500 dark:text-zinc-400">
                   trên {formatNumberVi(nps.valid_responses || 0)} lượt đánh giá hợp lệ

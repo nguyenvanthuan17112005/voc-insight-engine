@@ -235,3 +235,38 @@
 .animate-cursor {
   animation: blinkCursor 1s steps(1) infinite;
 }
+
+/* Readability in the workspace only (landing pages keep their own type scale).
+   Small helper text was 10–12px in light grey, hard to read on laptops and projectors. */
+.ws-readable .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.2rem;
+}
+.ws-readable .text-\[10px\],
+.ws-readable .text-\[11px\] {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+html:not(.dark) .ws-readable .text-slate-400 {
+  color: var(--color-slate-500);
+}
+html:not(.dark) .ws-readable .text-slate-500 {
+  color: var(--color-slate-600);
+}
+/* Grey text that has no dark: colour of its own would be too dim on the dark background. */
+.dark .ws-readable .text-slate-400:not([class*="dark:text-"]),
+.dark .ws-readable .text-slate-500:not([class*="dark:text-"]) {
+  color: var(--color-zinc-400);
+}
+.dark .ws-readable .dark\:text-zinc-500 {
+  color: var(--color-zinc-400);
+}
+.dark .ws-readable .dark\:text-zinc-400 {
+  color: var(--color-zinc-300);
+}
+
+/* Small red text: rose-600 on the light workspace background is about 4.4:1, just under WCAG AA.
+   One step darker in light mode only; dark mode keeps its own dark:text-rose-* colours. */
+html:not(.dark) .ws-readable .text-rose-600 {
+  color: var(--color-rose-700);
+}
