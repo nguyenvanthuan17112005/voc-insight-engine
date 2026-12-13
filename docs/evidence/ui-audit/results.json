@@ -70,6 +70,26 @@
     "violations": []
   },
   {
+    "mode": "desktop-light",
+    "screen": "copilot",
+    "label": "Trợ lý phân tích AI",
+    "screenshot": "desktop-light-copilot.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-light",
+    "screen": "copilot-alerts",
+    "label": "Cảnh báo Trợ lý AI",
+    "screenshot": "desktop-light-copilot-alerts.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
     "mode": "desktop-dark",
     "screen": "overview",
     "label": "Tổng quan",
@@ -140,6 +160,76 @@
     "violations": []
   },
   {
+    "mode": "desktop-dark",
+    "screen": "copilot",
+    "label": "Trợ lý phân tích AI",
+    "screenshot": "desktop-dark-copilot.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-1080-dark",
+    "screen": "copilot-empty",
+    "label": "Trợ lý AI (trống)",
+    "screenshot": "desktop-1080-dark-copilot-empty.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-1080-dark",
+    "screen": "copilot",
+    "label": "Trợ lý phân tích AI",
+    "screenshot": "desktop-1080-dark-copilot.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-768-dark",
+    "screen": "copilot-empty",
+    "label": "Trợ lý AI (trống)",
+    "screenshot": "desktop-768-dark-copilot-empty.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "desktop-768-dark",
+    "screen": "copilot",
+    "label": "Trợ lý phân tích AI",
+    "screenshot": "desktop-768-dark-copilot.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "tablet-light",
+    "screen": "overview",
+    "label": "Tổng quan",
+    "screenshot": "tablet-light-overview.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "tablet-light",
+    "screen": "copilot",
+    "label": "Trợ lý phân tích AI",
+    "screenshot": "tablet-light-copilot.png",
+    "error": null,
+    "overflowPx": -15,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
     "mode": "phone-light",
     "screen": "overview",
     "label": "Tổng quan",
@@ -204,6 +294,46 @@
     "screen": "reports",
     "label": "Báo cáo và xuất dữ liệu",
     "screenshot": "phone-light-reports.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "copilot-empty",
+    "label": "Trợ lý AI (trống)",
+    "screenshot": "phone-light-copilot-empty.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "copilot",
+    "label": "Trợ lý phân tích AI",
+    "screenshot": "phone-light-copilot.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "copilot-alerts",
+    "label": "Cảnh báo Trợ lý AI",
+    "screenshot": "phone-light-copilot-alerts.png",
+    "error": null,
+    "overflowPx": 0,
+    "consoleErrors": [],
+    "violations": []
+  },
+  {
+    "mode": "phone-light",
+    "screen": "menu",
+    "label": "Menu điều hướng",
+    "screenshot": "phone-light-menu.png",
     "error": null,
     "overflowPx": 0,
     "consoleErrors": [],

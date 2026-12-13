@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
@@ -62,6 +62,21 @@ export function Sidebar({
   onBackToSite,
   onSignOut,
 }: SidebarProps) {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setIsDesktop(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const iconOnly = collapsed && isDesktop;
+
   const navGroups: Array<{ groupLabel: string; items: NavItem[] }> = [
     {
       groupLabel: "Phân tích & Theo dõi",
@@ -127,15 +142,15 @@ export function Sidebar({
       </AnimatePresence>
       <aside
         aria-label="Điều hướng không gian làm việc"
-        className={`fixed inset-y-0 left-0 z-50 h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:translate-x-0 dark:border-zinc-800/80 dark:bg-[#161920] ${
+        className={`fixed inset-y-0 left-0 z-50 h-dvh shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:translate-x-0 dark:border-zinc-800/80 dark:bg-[#161920] ${
           collapsed ? "w-64 lg:w-[72px]" : "w-64 lg:w-[252px]"
         } ${mobileOpen ? "flex translate-x-0" : "hidden -translate-x-full"}`}
       >
         {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between border-b border-slate-200/75 px-3.5 dark:border-zinc-800/80">
-          <div className={`flex items-center gap-3 ${collapsed ? "lg:mx-auto" : ""}`}>
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/75 px-3.5 dark:border-zinc-800/80">
+          <div className={`flex items-center gap-3 ${iconOnly ? "lg:mx-auto" : ""}`}>
             <SongNhatMark size={36} variant="emerald" />
-            {!collapsed && (
+            {!iconOnly && (
               <div className="min-w-0">
                 <div className="font-display text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-zinc-50">
                   {VI_WORKSPACE.sidebar.brandName}
@@ -167,10 +182,10 @@ export function Sidebar({
         </div>
 
         {/* Grouped Navigation */}
-        <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
+        <nav className="scroll-thin min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
           {navGroups.map((group) => (
             <div key={group.groupLabel}>
-              {!collapsed && (
+              {!iconOnly && (
                 <div className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-slate-600 dark:text-zinc-300">
                   {group.groupLabel}
                 </div>
@@ -189,7 +204,7 @@ export function Sidebar({
                         onCloseMobile();
                       }}
                       className={`group relative flex w-full cursor-pointer items-center rounded-lg py-2 text-left text-[13.5px] transition-colors duration-150 ${
-                        collapsed ? "justify-center px-2" : "justify-between px-3"
+                        iconOnly ? "justify-center px-2" : "justify-between px-3"
                       } ${
                         active
                           ? "bg-emerald-50/95 font-semibold text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300"
@@ -204,7 +219,7 @@ export function Sidebar({
                           className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-emerald-700 dark:bg-emerald-400"
                         />
                       )}
-                      <span className={`flex items-center gap-2.5 ${collapsed ? "" : "truncate"}`}>
+                      <span className={`flex items-center gap-2.5 ${iconOnly ? "" : "truncate"}`}>
                         <span
                           className={
                             active
@@ -214,12 +229,12 @@ export function Sidebar({
                         >
                           {n.icon}
                         </span>
-                        {!collapsed && <span className="truncate">{n.label}</span>}
+                        {!iconOnly && <span className="truncate">{n.label}</span>}
                       </span>
-                      {!collapsed && loadingView === n.id ? (
+                      {!iconOnly && loadingView === n.id ? (
                         <VoiceWaveLoader size="sm" label={`Đang tải ${n.label}`} />
                       ) : (
-                        !collapsed &&
+                        !iconOnly &&
                         n.badge !== undefined && (
                           <Badge
                             variant={n.badgeVariant}
@@ -252,8 +267,8 @@ export function Sidebar({
         </nav>
 
         {/* Footer: Read-Only Server-Authenticated Role & Session Actions */}
-        <div className="border-t border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800/80 dark:bg-[#13161D]">
-          {!collapsed ? (
+        <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800/80 dark:bg-[#13161D]">
+          {!iconOnly ? (
             <div className="mb-2.5 rounded-xl border border-slate-200/80 bg-white p-2.5 dark:border-zinc-800 dark:bg-[#1B1F27]">
               <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -277,7 +292,7 @@ export function Sidebar({
           )}
 
           {(onBackToSite || onSignOut) && (
-            <div className={`flex gap-2 ${collapsed ? "flex-col" : ""}`}>
+            <div className={`flex gap-2 ${iconOnly ? "flex-col" : ""}`}>
               {onBackToSite && (
                 <button
                   type="button"
@@ -286,7 +301,7 @@ export function Sidebar({
                   className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  {!collapsed && <span>{VI_WORKSPACE.sidebar.backToSite}</span>}
+                  {!iconOnly && <span>{VI_WORKSPACE.sidebar.backToSite}</span>}
                 </button>
               )}
               {onSignOut && (
@@ -297,7 +312,7 @@ export function Sidebar({
                   className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  {!collapsed && <span>{VI_WORKSPACE.sidebar.signOut}</span>}
+                  {!iconOnly && <span>{VI_WORKSPACE.sidebar.signOut}</span>}
                 </button>
               )}
             </div>

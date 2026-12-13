@@ -374,5 +374,23 @@ class MergedRfpComplianceTests(unittest.TestCase):
         )
 
 
+
+# Trợ lý có thể dùng mô hình Ollama nếu máy đang chạy Ollama; các test này kiểm tra câu trả lời
+# theo mẫu nên tắt mô hình cục bộ để kết quả không phụ thuộc máy chạy test.
+_LOCAL_LLM_OFF = None
+
+
+def setUpModule():
+    global _LOCAL_LLM_OFF
+    from unittest import mock as _mock
+
+    _LOCAL_LLM_OFF = _mock.patch.dict("os.environ", {"VOC_LOCAL_LLM": "off"})
+    _LOCAL_LLM_OFF.start()
+
+
+def tearDownModule():
+    if _LOCAL_LLM_OFF is not None:
+        _LOCAL_LLM_OFF.stop()
+
 if __name__ == "__main__":
     unittest.main()

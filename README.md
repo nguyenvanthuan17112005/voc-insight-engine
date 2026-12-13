@@ -46,6 +46,7 @@ python -m voc.web.app --host 127.0.0.1 --port 8000
 - `VOC_CORE_STRICT=true`: Khóa các route ngoài phạm vi Core (`OPT`) gồm `/customer` và `/api/webhook` (trả `403`).
 - `VOC_ENV=production` + `VOC_SECRET_KEY=<>=16_chars>`: Bắt buộc có secret mạnh khi chạy production (fail-closed theo `SEC 07`).
 - `VOC_AI_API_URL`: Tùy chọn cấu hình endpoint LLM cục bộ/ngoài (ví dụ Ollama tại chỗ; mặc định tắt/offline và luôn chỉ gửi văn bản đã ẩn PII).
+- Tính sẵn vector tìm kiếm ngữ nghĩa cho Trợ lý (chạy 1 lần với Ollama `bge-m3`): `$env:PYTHONPATH="src"; python scripts/warm_embeddings.py` (tùy chọn `--db <đường_dẫn_db>`).
 
 ## 4. Giao diện, Tiếng Việt hóa & Hệ thống chuyển động
 

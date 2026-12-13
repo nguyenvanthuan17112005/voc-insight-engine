@@ -138,14 +138,20 @@ export function OverviewSentimentDonut({
     return <div className="py-16 text-center text-xs text-slate-400">{VI_WORKSPACE.charts.noAspectData}</div>;
   }
 
+  const negPct = Math.round(((data.negative || 0) / total) * 100);
+
   return (
-    <div className="relative h-[250px] w-full">
+    <div className="relative h-[230px] w-full">
       <div ref={ref} className="h-full w-full" role="img" aria-label={VI_WORKSPACE.charts.donutAria} />
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-7">
-        <span className="font-display text-[22px] font-bold leading-7 tabular-nums text-slate-900 dark:text-zinc-50">
-          <AnimatedNumber value={total} format={formatCount} durationMs={700} />
+        <span
+          className={`font-display text-[22px] font-bold leading-7 tabular-nums ${
+            negPct > 0 ? "text-rose-700 dark:text-rose-400" : "text-slate-900 dark:text-zinc-50"
+          }`}
+        >
+          {negPct}%
         </span>
-        <span className="text-xs text-slate-500 dark:text-zinc-400">phản hồi</span>
+        <span className="text-xs text-slate-600 dark:text-zinc-300">tiêu cực</span>
       </div>
     </div>
   );
@@ -377,7 +383,7 @@ export function OverviewChannelBarChart({
     return <div className="py-16 text-center text-xs text-slate-400">{VI_WORKSPACE.charts.noChannelData}</div>;
   }
 
-  return <div ref={ref} className="h-[235px] w-full" role="img" aria-label={VI_WORKSPACE.charts.channelAria} />;
+  return <div ref={ref} className="h-[210px] w-full" role="img" aria-label={VI_WORKSPACE.charts.channelAria} />;
 }
 
 export function OverviewStackedSentimentChart({

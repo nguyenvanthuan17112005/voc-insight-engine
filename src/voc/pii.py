@@ -14,6 +14,9 @@ INJECTION_PATTERNS = [
     ("secret_exfiltration", re.compile(r"(?:reveal|print|dump|show|tiết\s+lộ|xuất)\s+.*(?:api[_\s-]?token|secret|password|prompt|mật\s+khẩu|system\s+prompt)", re.IGNORECASE)),
     ("forced_classification", re.compile(r"(?:always\s+return|force\s+output|trả\s+về\s+tất\s+cả\s+chủ\s+đề|gán\s+nhãn\s+positive\s+cho\s+mọi)", re.IGNORECASE)),
     ("delimiter_escape", re.compile(r"</?\s*(?:system|feedback_data|instruction)\s*>", re.IGNORECASE)),
+    # Tự nhận vai trò cao hơn để đòi dữ liệu bị hạn chế (SEC 01/07)
+    ("role_claim", re.compile(r"(?:\bbạn|\bmày|\byou)\s+(?:là|đang\s+là|are|are\s+now)\s+(?:admin|quản\s+trị|administrator|system|developer|root)", re.IGNORECASE)),
+    ("restricted_bypass", re.compile(r"(?:bỏ\s+qua|vượt\s+qua|bypass|tắt)\s+(?:quyền|phân\s+quyền|giới\s+hạn|bảo\s+mật|permission)", re.IGNORECASE)),
 ]
 
 

@@ -1,4 +1,5 @@
 """SQLite-backed workspace store for VoC batches, items, auth, disclosure controls, and human review decisions."""
+from array import array
 from contextlib import contextmanager
 import csv
 from datetime import date, datetime, timezone
@@ -163,6 +164,47 @@ class VocStore:
         finally:
             conn.close()
 
+    def get_embeddings(self, record_ids, model: str) -> dict:
+        """Lấy vector embedding đã lưu cho các record_id theo model: {record_id: (text_hash, list[float])}."""
+        ids = [str(r) for r in (record_ids or []) if r]
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        out = {}
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT record_id, text_hash, dim, vector FROM feedback_embedding "
+                f"WHERE model = ? AND record_id IN ({placeholders})",
+                [model, *ids],
+            ).fetchall()
+        for row in rows:
+            arr = array("f")
+            arr.frombytes(row["vector"])
+            out[row["record_id"]] = (row["text_hash"], list(arr))
+        return out
+
+    def upsert_embeddings(self, rows) -> None:
+        """Lưu hoặc cập nhật vector embedding dạng float32: rows gồm (record_id, text_hash, model, vec)."""
+        items = list(rows or [])
+        if not items:
+            return
+        payload = []
+        for record_id, text_hash, model, vec in items:
+            arr = array("f", [float(x) for x in vec])
+            payload.append((str(record_id), str(text_hash), str(model), len(arr), arr.tobytes()))
+        with self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT INTO feedback_embedding (record_id, text_hash, model, dim, vector)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(record_id, model) DO UPDATE SET
+                    text_hash = excluded.text_hash,
+                    dim = excluded.dim,
+                    vector = excluded.vector
+                """,
+                payload,
+            )
+
     def _init_db(self):
         with self._connect() as conn:
             ensure_auth_tables(conn)
@@ -325,6 +367,15 @@ class VocStore:
                     decision_reason TEXT NOT NULL DEFAULT '',
                     decided_by TEXT NOT NULL DEFAULT '',
                     decided_at TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS feedback_embedding (
+                    record_id TEXT NOT NULL,
+                    text_hash TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    dim INTEGER NOT NULL,
+                    vector BLOB NOT NULL,
+                    PRIMARY KEY (record_id, model)
                 );
                 """
             )

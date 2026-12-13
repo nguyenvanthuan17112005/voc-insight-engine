@@ -875,7 +875,9 @@ def make_handler(store):
                     body = self._read_json()
                     try:
                         from ..ai.guarded_adapter import answer_copilot_safe
-                        res = answer_copilot_safe(store, role=role, question=body.get("question") or "")
+                        res = answer_copilot_safe(
+                            store, role=role, question=body.get("question") or "", history=body.get("history")
+                        )
                     except ImportError:
                         res = {
                             "answer": "Trợ lý AI đang ngoại tuyến. Vui lòng xem số liệu xác định từ bảng Tổng quan.",

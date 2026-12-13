@@ -39,6 +39,11 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export const ANSWER_KIND_LABEL: Record<string, string> = {
   grounded_summary: "Tổng hợp có trích nguồn",
+  llm_grounded: "Trả lời theo câu hỏi",
+  small_talk: "Trò chuyện",
+  blocked_injection: "Bị chặn vì không an toàn",
+  blocked_rfp: "Ngoài ranh giới RFP",
+  clarify: "Cần làm rõ yêu cầu",
   summary: "Tổng hợp điều hành",
   chart_themes: "Biểu đồ phân bố chủ đề",
   product_intelligence: "Phân tích sản phẩm",

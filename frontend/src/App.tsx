@@ -417,7 +417,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     <div
       data-density={density}
-      className="flex min-h-screen bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#111318] dark:text-zinc-100"
+      className={`flex ${
+        view === "copilot" ? "h-dvh overflow-hidden" : "min-h-screen"
+      } bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#111318] dark:text-zinc-100`}
     >
       <div>
         <Sidebar
@@ -444,7 +446,7 @@ export default function App() {
         />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={`flex min-w-0 flex-1 flex-col ${view === "copilot" ? "min-h-0 overflow-hidden" : ""}`}>
         <Topbar
           view={view}
           overview={overview}
@@ -460,7 +462,14 @@ export default function App() {
         />
         <WorkspaceProgressBar loading={loading} />
 
-        <main aria-busy={loading} className="ws-readable w-full px-4 py-5 lg:px-7">
+        <main
+          aria-busy={loading}
+          className={
+            view === "copilot"
+              ? "ws-readable flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+              : "ws-readable w-full px-4 py-5 lg:px-7"
+          }
+        >
           <div role="status" aria-live="polite" className="sr-only">
             {loading ? `Đang tải ${VI_VN.nav[view]}…` : ""}
           </div>
@@ -483,7 +492,11 @@ export default function App() {
 
           {view === "overview" && !overview && <OverviewSkeleton />}
 
-          <div className={delayedContentDim ? "opacity-60 transition-opacity duration-150" : "transition-opacity duration-150"}>
+          <div
+            className={`${
+              view === "copilot" ? "flex min-h-0 flex-1 flex-col " : ""
+            }${delayedContentDim ? "opacity-60 transition-opacity duration-150" : "transition-opacity duration-150"}`}
+          >
           <Suspense fallback={<ViewSkeleton view={view} />}>
             {view === "overview" && overview && (
               <OverviewView

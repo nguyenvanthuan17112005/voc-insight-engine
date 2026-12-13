@@ -110,7 +110,7 @@ export function ExplorerView({
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil((data.total || 0) / pageSize));
   const selectCls =
-    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100";
+    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:focus:bg-[#1B1F27]";
 
   return (
     <WorkspacePageShell className="space-y-4">
@@ -137,7 +137,7 @@ export function ExplorerView({
                   if (e.key === "Enter") onSearch();
                 }}
                 placeholder="Tìm mã bản ghi, nội dung..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pr-8 pl-8 text-xs text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pr-8 pl-8 text-xs text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:focus:bg-[#1B1F27]"
               />
               {filters.q && (
                 <button
