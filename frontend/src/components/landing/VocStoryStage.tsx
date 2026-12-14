@@ -1,41 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
-import { CheckCircle2, Pause, Play } from "lucide-react";
+import { motion, useInView, useReducedMotion } from "motion/react";
+import { CheckCircle2, Pause, Play, RotateCcw } from "lucide-react";
 import { HERO_FEEDBACKS, TOPIC_BASE_COUNTS } from "@/data/landingSample";
-import { SENTIMENT_COLORS } from "@/lib/sentimentTokens";
+import { PUB_EASE } from "./GridShell";
 
 const STEPS = [
-  "1. Tiếng nói đến",
+  "1. Tiếp nhận",
   "2. Che thông tin",
   "3. AI gắn nhãn",
-  "4. Cộng số chủ đề",
+  "4. Cộng sổ chủ đề",
   "5. Đã kiểm duyệt",
-] as const;
+];
 
-const TONE_STYLE: Record<string, string> = {
-  negative: "border-rose-400/35 bg-rose-500/15 text-rose-200",
-  mixed: "border-amber-400/35 bg-amber-500/15 text-amber-200",
-  positive: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
-  neutral: "border-zinc-500/35 bg-zinc-500/15 text-zinc-200",
-};
+const WORKSPACE_LINKS = [
+  "Tổng quan",
+  "Phản hồi khách hàng",
+  "Chủ đề và cảm xúc",
+  "Kiểm duyệt AI",
+  "Trợ lý phân tích AI",
+];
 
-const BAR_COLOR: Record<string, string> = {
-  negative: SENTIMENT_COLORS.negative,
-  mixed: SENTIMENT_COLORS.mixed,
-  positive: SENTIMENT_COLORS.positive,
-  neutral: SENTIMENT_COLORS.neutral,
-};
-
-/**
- * ① Hero story stage: shows one real customer feedback flowing through 5 transparent steps
- * alongside the 6-topic integer bar chart. Loops across 3 real samples, pauses off-screen or on user toggle.
- */
 export function VocStoryStage() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const inView = useInView(rootRef, { amount: 0.2 });
   const reducedMotion = Boolean(useReducedMotion());
 
   const [paused, setPaused] = useState(false);
+  const [finished, setFinished] = useState(reducedMotion);
   const [sampleIdx, setSampleIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState<number>(reducedMotion ? 4 : 0);
   const [tabVisible, setTabVisible] = useState(
@@ -51,30 +42,27 @@ export function VocStoryStage() {
   useEffect(() => {
     if (reducedMotion) {
       setStepIdx(4);
+      setFinished(true);
       return;
     }
-    if (paused || !inView || !tabVisible) return;
+    if (paused || finished || !inView || !tabVisible) return;
 
-    const delay = stepIdx === 4 ? 1900 : 1050;
     const timer = window.setTimeout(() => {
       if (stepIdx < 4) {
         setStepIdx((s) => s + 1);
       } else {
-        setSampleIdx((i) => (i + 1) % HERO_FEEDBACKS.length);
-        setStepIdx(0);
+        setFinished(true);
       }
-    }, delay);
+    }, 950);
 
     return () => window.clearTimeout(timer);
-  }, [reducedMotion, paused, inView, tabVisible, stepIdx]);
+  }, [reducedMotion, paused, finished, inView, tabVisible, stepIdx]);
 
   const item = HERO_FEEDBACKS[sampleIdx];
   const isMasked = reducedMotion || stepIdx >= 1;
   const isTagged = reducedMotion || stepIdx >= 2;
   const isCounted = reducedMotion || stepIdx >= 3;
   const isApproved = reducedMotion || stepIdx >= 4;
-
-  const maxCount = Math.max(...TOPIC_BASE_COUNTS.map((t) => t.count)) + 2;
 
   const renderBodyText = () => {
     const idx = item.rawSuffix.indexOf(item.evidenceSpan);
@@ -86,7 +74,7 @@ export function VocStoryStage() {
     return (
       <>
         <span>{before}</span>
-        <mark className="rounded bg-amber-400/25 px-1.5 py-0.5 font-medium text-amber-200 ring-1 ring-amber-400/40">
+        <mark className="rounded bg-[#FFF3BF] px-1.5 py-0.5 font-medium text-[#7C4A03]">
           {item.evidenceSpan}
         </mark>
         <span>{after}</span>
@@ -95,196 +83,209 @@ export function VocStoryStage() {
   };
 
   return (
-    <div
+    <motion.div
       ref={rootRef}
-      className="w-full rounded-2xl border border-white/15 bg-[#070B09]/95 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-6"
+      initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: PUB_EASE }}
+      className="overflow-hidden rounded-xl border border-[#E8E8EA] bg-white shadow-[0_12px_40px_rgba(28,29,31,0.06)]"
     >
-      {/* Top 5-step progress bar + Pause control */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div className="flex flex-wrap items-center gap-1.5" role="list" aria-label="5 bước xử lý tiếng nói">
-          {STEPS.map((label, idx) => {
-            const active = idx === stepIdx;
-            const done = idx < stepIdx || reducedMotion;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  setStepIdx(idx);
-                  setPaused(true);
-                }}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                  active
-                    ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
-                    : done
-                    ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-300/80"
-                    : "border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+      {/* Window Chrome (3 dots + controls) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E8EA] bg-[#FAFAFA] px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D4D4D8]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D4D4D8]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D4D4D8]" aria-hidden="true" />
+          <span className="ml-2 text-[13px] font-medium text-[#5A5D65]">
+            Song Nhật · Không gian làm việc (Minh họa)
+          </span>
         </div>
 
         {!reducedMotion && (
-          <button
-            type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? "Tiếp tục" : "Tạm dừng"}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-emerald-400/40 hover:text-white"
-          >
-            {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            {paused ? "Tiếp tục" : "Tạm dừng"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (finished) {
+                  setSampleIdx((i) => (i + 1) % HERO_FEEDBACKS.length);
+                  setStepIdx(0);
+                  setFinished(false);
+                  setPaused(false);
+                } else {
+                  setPaused((p) => !p);
+                }
+              }}
+              aria-label={finished ? "Xem lại" : paused ? "Tiếp tục" : "Tạm dừng"}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EA] bg-white px-3 py-1 text-[13px] font-medium text-[#1C1D1F] transition duration-150 hover:bg-[#FAFAFA] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+            >
+              {finished ? (
+                <RotateCcw className="h-3.5 w-3.5" />
+              ) : paused ? (
+                <Play className="h-3.5 w-3.5" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              {finished ? "Xem lại" : paused ? "Tiếp tục" : "Tạm dừng"}
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Main split: Live feedback card (left) + 6-topic chart (right) */}
-      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-12">
-        {/* Feedback card */}
-        <div className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#0B120F] p-4 md:col-span-7 sm:p-5">
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-zinc-300">
-                {item.channel} · {item.id}
-              </span>
-              <span className="font-mono text-xs font-semibold text-emerald-300">
-                {item.deviceCode}
-              </span>
-            </div>
-
-            <AnimatePresence mode="wait">
-              <motion.p
-                key={item.id}
-                initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
-                animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.25 }}
-                className="mt-4 text-[15px] leading-relaxed text-zinc-100 sm:text-base"
+      {/* App Shell: Slim Left Sidebar + Main Stage */}
+      <div className="grid grid-cols-1 lg:grid-cols-12">
+        <aside className="hidden border-r border-[#E8E8EA] bg-[#FAFAFA] p-4 lg:col-span-3 lg:block">
+          <div className="mb-3 text-[13px] font-semibold text-[#1C1D1F]">
+            Phân tích phản hồi
+          </div>
+          <div className="space-y-1 text-[13px]">
+            {WORKSPACE_LINKS.map((label, i) => (
+              <div
+                key={label}
+                className={`rounded-lg px-2.5 py-1.5 ${
+                  i === 3
+                    ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
+                    : "text-[#5A5D65]"
+                }`}
               >
-                <span>{item.rawPrefix}</span>
-                <span
-                  className={
-                    isMasked
-                      ? "rounded bg-zinc-700/80 px-1.5 py-0.5 font-mono text-sm tracking-wider text-zinc-300"
-                      : "rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-200"
-                  }
-                >
-                  {isMasked ? "███████████" : item.piiName}
-                </span>
-                <span> · </span>
-                <span
-                  className={
-                    isMasked
-                      ? "rounded bg-zinc-700/80 px-1.5 py-0.5 font-mono text-sm tracking-wider text-zinc-300"
-                      : "rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-sm text-rose-200"
-                  }
-                >
-                  {isMasked ? "████████████" : item.piiPhone}
-                </span>
-                {renderBodyText()}
-              </motion.p>
-            </AnimatePresence>
-
-            {/* Step 3: AI topic / sentiment / priority chips */}
-            <div className="mt-4 flex min-h-[34px] flex-wrap items-center gap-2">
-              {isTagged ? (
-                <>
-                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">
-                    Chủ đề: {item.theme}
-                  </span>
-                  <span
-                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                      TONE_STYLE[item.sentimentTone]
-                    }`}
-                  >
-                    {item.sentiment}
-                  </span>
-                  {item.priority && (
-                    <span className="rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-200">
-                      Cần ưu tiên
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="text-xs text-zinc-400">
-                  {isMasked
-                    ? "Đã che thông tin cá nhân trước khi phân loại..."
-                    : "Đang tiếp nhận phản hồi nguyên văn..."}
-                </span>
-              )}
-            </div>
+                {label}
+              </div>
+            ))}
           </div>
+        </aside>
 
-          {/* Step 5: Verified stamp */}
-          <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3">
-            <span className="text-xs text-zinc-400">
-              Mẫu {sampleIdx + 1}/{HERO_FEEDBACKS.length}
-            </span>
-            {isApproved ? (
-              <motion.div
-                initial={reducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
-                animate={reducedMotion ? undefined : { opacity: 1, scale: 1 }}
-                transition={{ duration: 0.25 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-                Đã kiểm duyệt · có trích nguồn gốc
-              </motion.div>
-            ) : (
-              <span className="text-xs text-zinc-500">Chờ kiểm duyệt & đối soát nguồn</span>
-            )}
-          </div>
-        </div>
-
-        {/* Right: 6-topic bar chart */}
-        <div className="rounded-xl border border-white/10 bg-[#0B120F] p-4 md:col-span-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-              6 nhóm chủ đề
-            </span>
-            <span className="text-xs text-zinc-400 tabular-nums">Số phản ánh</span>
-          </div>
-
-          <div className="mt-3.5 space-y-3">
-            {TOPIC_BASE_COUNTS.map((topic, idx) => {
-              const isTarget = idx === item.themeIndex && isCounted;
-              const displayCount = topic.count + (isTarget ? 1 : 0);
-              const pct = Math.round((displayCount / maxCount) * 100);
+        <div className="p-4 sm:p-6 lg:col-span-9">
+          {/* 5-step progress pills */}
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E8E8EA] pb-4" role="group" aria-label="5 bước xử lý phản hồi">
+            {STEPS.map((label, idx) => {
+              const active = idx === stepIdx;
+              const done = idx < stepIdx || reducedMotion;
               return (
-                <div key={topic.id}>
-                  <div className="flex items-center justify-between text-xs">
-                    <span
-                      className={`truncate pr-2 ${
-                        isTarget ? "font-semibold text-emerald-200" : "text-zinc-300"
-                      }`}
-                    >
-                      {topic.label}
-                    </span>
-                    <span className="flex items-center gap-1.5 font-mono font-semibold tabular-nums text-white">
-                      {isTarget && (
-                        <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-xs text-emerald-300">
-                          +1
-                        </span>
-                      )}
-                      {displayCount}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                    <motion.div
-                      className="h-full rounded-full"
-                      style={{ backgroundColor: BAR_COLOR[topic.tone] }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  </div>
-                </div>
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setStepIdx(idx);
+                    setPaused(true);
+                  }}
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ${
+                    active
+                      ? "bg-[#EEF2FF] text-[#3B5BDB]"
+                      : done
+                        ? "bg-[#EBFBEE] text-[#1F6B30]"
+                        : "bg-[#F4F4F6] text-[#5A5D65] hover:text-[#1C1D1F]"
+                  }`}
+                >
+                  {label}
+                </button>
               );
             })}
           </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12">
+            {/* Feedback Card */}
+            <div className="flex flex-col justify-between rounded-xl border border-[#E8E8EA] bg-[#FAFAFA] p-4 md:col-span-7">
+              <div>
+                <div className="flex items-center justify-between gap-2 text-[13px]">
+                  <span className="font-medium text-[#5A5D65]">
+                    {item.channel} · {item.id}
+                  </span>
+                  <span className="rounded-md border border-[#E8E8EA] bg-white px-2 py-0.5 text-[12px] font-medium text-[#1C1D1F]">
+                    {item.deviceCode}
+                  </span>
+                </div>
+
+                <p className="mt-3 text-base leading-relaxed text-[#1C1D1F]">
+                  <span>{item.rawPrefix}</span>
+                  <span className="rounded bg-[#E8E8EA] px-1.5 py-0.5 font-mono text-[13px] font-medium text-[#1C1D1F]">
+                    {isMasked ? "[KHÁCH HÀNG]" : item.piiName}
+                  </span>
+                  <span> · </span>
+                  <span className="rounded bg-[#E8E8EA] px-1.5 py-0.5 font-mono text-[13px] font-medium text-[#1C1D1F]">
+                    {isMasked ? "[PHONE]" : item.piiPhone}
+                  </span>
+                  {renderBodyText()}
+                </p>
+
+                {isTagged && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[13px] font-medium text-[#3B5BDB]">
+                      {item.theme}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[13px] font-medium ${
+                        item.sentimentTone === "positive"
+                          ? "bg-[#EBFBEE] text-[#1F6B30]"
+                          : item.sentimentTone === "negative"
+                            ? "bg-[#FFF5F5] text-[#C92A2A]"
+                            : "bg-[#FFF9DB] text-[#9C4221]"
+                      }`}
+                    >
+                      {item.sentiment}
+                    </span>
+                    {item.priority && (
+                      <span className="rounded-full bg-[#FFF4E6] px-2.5 py-1 text-[13px] font-medium text-[#B45309]">
+                        Ưu tiên
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-[#E8E8EA] pt-3 text-[13px]">
+                <span className="text-[#5A5D65]">Minh họa ({sampleIdx + 1}/3)</span>
+                {isApproved ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1F6B30]">
+                    <CheckCircle2 className="h-4 w-4" /> Đã kiểm duyệt
+                  </span>
+                ) : (
+                  <span className="text-[#5A5D65]">Chờ kiểm duyệt &amp; đối soát</span>
+                )}
+              </div>
+            </div>
+
+            {/* 6 Fixed Topic Bars */}
+            <div className="rounded-xl border border-[#E8E8EA] bg-[#FAFAFA] p-4 md:col-span-5">
+              <div className="mb-3 flex items-center justify-between text-[13px]">
+                <span className="font-semibold text-[#1C1D1F]">6 chủ đề cố định</span>
+                <span className="text-[#5A5D65]">Minh họa</span>
+              </div>
+
+              <div className="space-y-2.5">
+                {TOPIC_BASE_COUNTS.map((topic, idx) => {
+                  const highlighted = isCounted && idx === item.themeIndex;
+                  return (
+                    <div key={topic.id} className="space-y-1">
+                      <div
+                        className={`truncate text-[13px] ${
+                          highlighted ? "font-semibold text-[#3B5BDB]" : "text-[#5A5D65]"
+                        }`}
+                      >
+                        {topic.label}
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#E8E8EA]">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${topic.barPct}%`,
+                            backgroundColor:
+                              topic.tone === "positive"
+                                ? "#2F9E44"
+                                : topic.tone === "negative"
+                                  ? "#E03131"
+                                  : topic.tone === "mixed"
+                                    ? "#F08C00"
+                                    : "#8A8D94",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

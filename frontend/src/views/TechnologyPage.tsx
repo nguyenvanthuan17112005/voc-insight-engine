@@ -1,10 +1,40 @@
-import React from "react";
-import { motion } from "motion/react";
-import { Cpu, Database, Lock, Sparkles } from "lucide-react";
-import * as songnhatPipeline from "@/components/landing/songnhatPipelineAscii";
-import * as circuitTrace from "ascii-magic-art/pieces/circuit-trace.js";
-import { AsciiMagicPlayer } from "@/components/landing/AsciiMagicPlayer";
+﻿import { CheckCircle2, Cpu, Database, Lock, ShieldCheck } from "lucide-react";
+import { PublicPageFrame, SectionPill } from "@/components/landing/GridShell";
 import { PublicFooter, PublicHeader, type PublicRoute } from "@/components/landing/PublicNav";
+
+const STACK_ITEMS = [
+  {
+    icon: Cpu,
+    title: "Máy chủ Python chuẩn (stdlib)",
+    sub: "Cổng API & xác thực nội bộ",
+    desc: "Phục vụ giao diện web, truy vấn cơ sở dữ liệu trực tiếp và kiểm soát phân quyền 3 vai trò phía máy chủ.",
+  },
+  {
+    icon: Database,
+    title: "Kho dữ liệu SQLite xác định",
+    sub: "Nguồn sự thật duy nhất",
+    desc: "Lưu trữ bản ghi gốc, nhãn đã kiểm duyệt, nhật ký thao tác và tính toán thống kê không qua ước lượng AI.",
+  },
+  {
+    icon: Lock,
+    title: "AI cục bộ (Ollama) & lớp kiểm tra",
+    sub: "Không gọi API bên ngoài",
+    desc: "Mô hình ngôn ngữ chạy cục bộ trên máy chủ nội bộ; mọi câu trả lời đều qua bước đối chiếu mã nguồn và số liệu.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Kiểm toán & bảo mật nhiều lớp",
+    sub: "Lưu vết đầy đủ",
+    desc: "Tự động che thông tin cá nhân, phát hiện prompt injection và ghi nhận mọi thay đổi nhãn theo vai trò.",
+  },
+];
+
+const VERIFICATION_POINTS = [
+  "Không gửi dữ liệu khách hàng ra dịch vụ đám mây bên ngoài.",
+  "Không tự động huấn luyện lại mô hình từ thao tác sửa nhãn.",
+  "Giữ nguyên văn bản gốc để kiểm duyệt viên mở đối chiếu bất cứ lúc nào.",
+  "Ẩn số liệu các nhóm dưới 5 khách hàng đối với vai trò phân tích.",
+];
 
 export function TechnologyPage({
   onNavigate,
@@ -16,7 +46,7 @@ export function TechnologyPage({
   onEnterWorkspace: () => void;
 }) {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#040406] text-zinc-100">
+    <div className="min-h-screen overflow-x-clip bg-white text-[#1C1D1F]">
       <PublicHeader
         active="technology"
         onNavigate={onNavigate}
@@ -24,90 +54,63 @@ export function TechnologyPage({
         onEnterWorkspace={onEnterWorkspace}
       />
 
-      <motion.main
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6"
-      >
-        <div className="border-b border-white/10 pb-10">
-          <div className="font-mono text-xs uppercase tracking-widest text-emerald-400">
-            Công nghệ · Kiến trúc nội bộ
-          </div>
-          <h1 className="mt-3 max-w-3xl text-balance font-display text-3xl font-bold leading-tight text-white sm:text-5xl">
-            Hạ tầng tách lớp ổn định, không khóa chặt vào API trả phí
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-            Hệ thống kết hợp máy chủ HTTP Python chuẩn (stdlib), lõi dữ liệu xác định SQLite và lớp phân loại tiếng Việt
-            có kiểm soát giúp vận hành gọn nhẹ, minh bạch và dễ kiểm toán.
-          </p>
-        </div>
-
-        {/* Stack Breakdown + Live Topology */}
-        <section className="grid grid-cols-1 gap-8 border-b border-white/10 py-12 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-5">
-            {[
-              {
-                icon: <Cpu className="h-4 w-4 text-emerald-400" />,
-                title: "Máy chủ Python chuẩn (stdlib)",
-                sub: "Cổng API & Xác thực nội bộ (không phụ thuộc thư viện nặng)",
-                desc: "Phục vụ giao diện web, truy vấn cơ sở dữ liệu trực tiếp và kiểm soát phân quyền 3 vai trò phía máy chủ.",
-              },
-              {
-                icon: <Database className="h-4 w-4 text-blue-400" />,
-                title: "Cơ sở dữ liệu SQLite",
-                sub: "Lưu trữ gọn nhẹ tại chỗ (Phản hồi, Nhãn & Nhật ký)",
-                desc: "Lưu trữ toàn bộ phản hồi đã chuẩn hóa, lịch sử duyệt nhãn và dấu vết kiểm toán không thể sửa xóa.",
-              },
-              {
-                icon: <Sparkles className="h-4 w-4 text-amber-400" />,
-                title: "Phân loại tiếng Việt có kiểm soát",
-                sub: "Vận hành nội bộ & Tùy chọn AI mở rộng",
-                desc: "Phân tích theo bộ chủ đề 6 nhóm đã phê duyệt với từ điển nghiệp vụ; có thể bật thêm bộ máy AI có rào chắn khi cần.",
-              },
-              {
-                icon: <Lock className="h-4 w-4 text-zinc-200" />,
-                title: "React 19 + TypeScript + ECharts",
-                sub: "Giao diện tách biệt qua /api/*",
-                desc: "Sẵn sàng để nâng cấp hoặc thay thế từng mô-đun phân tích mà không phải viết lại giao diện.",
-              },
-            ].map((item) => (
-              <div key={item.title} className="rounded-2xl border border-white/10 bg-[#070B09] p-4">
-                <div className="flex items-center gap-2 font-mono text-xs text-white">
-                  {item.icon}
-                  <span className="font-bold">{item.title}</span>
-                </div>
-                <div className="mt-1 font-mono text-xs text-emerald-400">{item.sub}</div>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-5 lg:col-span-7">
-            <div className="rounded-2xl border border-white/10 bg-[#070B09] p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-zinc-400">
-                <span>LUỒNG XỬ LÝ NỘI BỘ</span>
-                <span className="text-emerald-400">CSV → Kiểm định → Phân loại có kiểm soát → SQLite → Giao diện</span>
-              </div>
-              <div className="flex justify-center rounded-xl border border-white/10 bg-[#040706] p-4">
-                <AsciiMagicPlayer piece={songnhatPipeline} look="ascii" fontSize={10} />
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-[#070B09] p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-zinc-400">
-                <span>CHU TRÌNH KIỂM ĐỊNH &amp; LƯU VẾT</span>
-                <span className="text-emerald-400">KHÔNG TỰ HUẤN LUYỆN LẠI</span>
-              </div>
-              <div className="flex justify-center rounded-xl border border-white/10 bg-[#040706] p-4">
-                <AsciiMagicPlayer piece={circuitTrace} look="dither" fontSize={10} />
-              </div>
-            </div>
-          </div>
+      <main>
+        <section className="bg-white">
+          <PublicPageFrame className="px-5 py-16 sm:px-8 sm:py-20">
+            <SectionPill>Công nghệ · Kiến trúc nội bộ</SectionPill>
+            <h1 className="mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.02em] sm:text-5xl sm:leading-[1.1]">
+              <span className="text-[#1C1D1F]">Hạ tầng tách lớp ổn định, </span>
+              <span className="text-[#6E717A]">không khóa chặt vào API trả phí</span>
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#5A5D65] sm:text-lg">
+              Hệ thống kết hợp máy chủ HTTP Python chuẩn (stdlib), lõi dữ liệu xác định SQLite và lớp phân loại tiếng Việt có kiểm soát giúp vận hành gọn nhẹ, minh bạch và dễ kiểm toán.
+            </p>
+          </PublicPageFrame>
         </section>
-      </motion.main>
+
+        <section className="border-t border-[#E8E8EA] bg-[#FAFAFA]">
+          <PublicPageFrame className="px-5 py-14 sm:px-8 sm:py-20">
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[#E8E8EA] bg-[#E8E8EA] md:grid-cols-2">
+              {STACK_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <article key={item.title} className="bg-white p-6 sm:p-8">
+                    <div className="flex items-center gap-3">
+                      <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] text-[#3B5BDB]">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h2 className="text-lg font-semibold text-[#1C1D1F]">{item.title}</h2>
+                        <div className="text-[13px] text-[#5A5D65]">{item.sub}</div>
+                      </div>
+                    </div>
+                    <p className="mt-4 text-base leading-relaxed text-[#5A5D65]">
+                      {item.desc}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="mt-10 rounded-xl border border-[#E8E8EA] bg-white p-6 sm:p-8">
+              <h2 className="text-lg font-semibold text-[#1C1D1F]">
+                Chu trình kiểm định &amp; lưu vết
+              </h2>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {VERIFICATION_POINTS.map((point) => (
+                  <div key={point} className="flex items-start gap-2.5 text-sm text-[#5A5D65]">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2B8A3E]" />
+                    <span>{point}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </PublicPageFrame>
+        </section>
+      </main>
 
       <PublicFooter
+        active="technology"
         onNavigate={onNavigate}
         onOpenLogin={onOpenLogin}
         onEnterWorkspace={onEnterWorkspace}

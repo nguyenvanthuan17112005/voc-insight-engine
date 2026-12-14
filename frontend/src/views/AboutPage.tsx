@@ -1,6 +1,5 @@
-import React from "react";
-import { motion } from "motion/react";
-import { ArrowRight, CheckCircle2, Shield } from "lucide-react";
+﻿import { CheckCircle2 } from "lucide-react";
+import { PublicPageFrame, SectionPill } from "@/components/landing/GridShell";
 import { PublicFooter, PublicHeader, type PublicRoute } from "@/components/landing/PublicNav";
 
 const BOUNDARIES = [
@@ -22,7 +21,7 @@ export function AboutPage({
   onEnterWorkspace: () => void;
 }) {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#040406] text-zinc-100">
+    <div className="min-h-screen overflow-x-clip bg-white text-[#1C1D1F]">
       <PublicHeader
         active="about"
         onNavigate={onNavigate}
@@ -30,80 +29,80 @@ export function AboutPage({
         onEnterWorkspace={onEnterWorkspace}
       />
 
-      <motion.main
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6"
-      >
-        <div className="grid grid-cols-1 gap-10 border-b border-white/10 pb-12 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <div className="font-mono text-xs uppercase tracking-widest text-emerald-400">
-              Giới thiệu · Song Nhật Việt Nam
-            </div>
-            <h1 className="mt-3 text-balance font-display text-3xl font-bold leading-tight text-white sm:text-5xl">
-              Trí tuệ Khách hàng minh bạch cho doanh nghiệp B2B Việt Nam
-            </h1>
-          </div>
-          <div className="space-y-4 text-sm leading-relaxed text-zinc-300 lg:col-span-6">
-            <p>
-              SongNhat VoC Insight Engine (AI-12) được xây dựng để giải quyết bài toán thực tế của doanh nghiệp B2B:
-              phản hồi khách hàng nằm rải rác ở nhiều kênh văn bản (ticket bảo hành, email trao đổi, khảo sát sau dịch
-              vụ, ghi chú hiện trường) và cần được tổng hợp trung thực.
-            </p>
-            <p>
-              Thay vì để AI tự tạo báo cáo thiếu căn cứ, SongNhat đặt con người ở trung tâm (Human-in-the-Loop), giữ
-              nguyên dữ liệu gốc và đảm bảo mọi chỉ số đều kiểm chứng được.
-            </p>
-          </div>
-        </div>
-
-        {/* RFP Boundaries */}
-        <section className="py-12">
-          <div className="mb-6 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-emerald-400">
-            <Shield className="h-4 w-4" /> Nguyên tắc Tuân thủ &amp; Giới hạn Phạm vi
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {BOUNDARIES.map(([code, text]) => (
-              <div key={code} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-[#070B09] p-5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                <div>
-                  <div className="font-mono text-xs font-bold text-emerald-400">{code}</div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">{text}</p>
-                </div>
+      <main>
+        <section className="bg-white">
+          <PublicPageFrame className="px-5 py-16 sm:px-8 sm:py-20">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-6">
+                <SectionPill>Giới thiệu · Song Nhật Việt Nam</SectionPill>
+                <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] sm:text-5xl sm:leading-[1.1]">
+                  <span className="text-[#1C1D1F]">Trí tuệ Khách hàng minh bạch </span>
+                  <span className="text-[#6E717A]">cho doanh nghiệp B2B Việt Nam</span>
+                </h1>
               </div>
-            ))}
-          </div>
+
+              <div className="space-y-4 text-base leading-relaxed text-[#5A5D65] lg:col-span-6">
+                <p>
+                  SongNhat VoC Insight Engine (AI-12) được xây dựng để giải quyết bài toán thực tế của doanh nghiệp B2B: phản hồi khách hàng nằm rải rác ở nhiều kênh văn bản (ticket bảo hành, email trao đổi, khảo sát sau dịch vụ, ghi chú hiện trường) và cần được tổng hợp trung thực.
+                </p>
+                <p>
+                  Thay vì để AI tự tạo báo cáo thiếu căn cứ, SongNhat đặt con người ở trung tâm (Human-in-the-Loop), giữ nguyên dữ liệu gốc và đảm bảo mọi chỉ số đều kiểm chứng được.
+                </p>
+              </div>
+            </div>
+          </PublicPageFrame>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#070B09] p-6 sm:p-8">
-          <div>
-            <h2 className="font-display text-xl font-bold text-white">Bắt đầu làm việc trên Hệ thống Song Nhật</h2>
-            <p className="mt-1 text-sm text-zinc-300">
-              Đăng nhập để xem Tổng quan, kiểm duyệt hàng đợi nhân sự hoặc thử nghiệm Trợ lý AI.
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="cursor-pointer rounded-xl border border-white/20 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/40 hover:bg-white/5 hover:text-white"
-            >
-              Đăng nhập
-            </button>
-            <button
-              type="button"
-              onClick={onEnterWorkspace}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
-            >
-              Vào hệ thống <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </motion.main>
+        <section className="border-t border-[#E8E8EA] bg-[#FAFAFA]">
+          <PublicPageFrame className="px-5 py-14 sm:px-8 sm:py-20">
+            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[#1C1D1F]">
+              Nguyên tắc tuân thủ &amp; giới hạn phạm vi
+            </h2>
+
+            <div className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[#E8E8EA] bg-[#E8E8EA] md:grid-cols-2">
+              {BOUNDARIES.map(([code, text]) => (
+                <div key={code} className="flex items-start gap-3 bg-white p-6">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2B8A3E]" />
+                  <div>
+                    <div className="text-[13px] font-semibold text-[#3B5BDB]">{code}</div>
+                    <p className="mt-1.5 text-base leading-relaxed text-[#5A5D65]">{text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E8E8EA] bg-white p-6 sm:p-8">
+              <div>
+                <h2 className="text-xl font-semibold text-[#1C1D1F]">
+                  Bắt đầu làm việc trên Hệ thống Song Nhật
+                </h2>
+                <p className="mt-1 text-base text-[#5A5D65]">
+                  Đăng nhập để xem Tổng quan, kiểm duyệt hàng đợi nhân sự hoặc thử nghiệm Trợ lý AI.
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="cursor-pointer rounded-lg border border-[#E8E8EA] bg-white px-4 py-2.5 text-sm font-medium text-[#1C1D1F] transition hover:bg-[#FAFAFA]"
+                >
+                  Đăng nhập
+                </button>
+                <button
+                  type="button"
+                  onClick={onEnterWorkspace}
+                  className="cursor-pointer rounded-lg bg-[#1C1D1F] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#323438]"
+                >
+                  Vào hệ thống →
+                </button>
+              </div>
+            </div>
+          </PublicPageFrame>
+        </section>
+      </main>
 
       <PublicFooter
+        active="about"
         onNavigate={onNavigate}
         onOpenLogin={onOpenLogin}
         onEnterWorkspace={onEnterWorkspace}

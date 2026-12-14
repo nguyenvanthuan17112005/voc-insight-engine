@@ -1,58 +1,43 @@
-import React from "react";
-import { motion } from "motion/react";
-import {
-  AlertTriangle,
-  ArrowRight,
-  BarChart3,
-  CheckSquare,
-  FileSearch,
-  MessageSquareText,
-  ShieldCheck,
-} from "lucide-react";
+﻿import { BarChart3, CheckCircle2, ClipboardCheck, FileText, Lock, ShieldCheck, Sparkles, Upload } from "lucide-react";
+import { PublicPageFrame, SectionPill } from "@/components/landing/GridShell";
 import { PublicFooter, PublicHeader, type PublicRoute } from "@/components/landing/PublicNav";
 
-const FEATURE_BLOCKS = [
+const MODULES = [
   {
-    code: "ĐA KHÍA CẠNH · TIẾNG VIỆT",
-    title: "Phân loại Cảm xúc Đa khía cạnh",
-    desc: "Một phản hồi có thể đồng thời khen đội hỗ trợ kỹ thuật và phàn nàn tiến độ giao hàng. Hệ thống tách riêng từng khía cạnh thay vì gán một nhãn chung.",
-    icon: <BarChart3 className="h-5 w-5 text-emerald-400" />,
-    bullets: ["6 nhóm chủ đề công nghiệp B2B", "4 trạng thái: Tích cực, Tiêu cực, Trung tính, Hỗn hợp"],
+    icon: BarChart3,
+    title: "Tổng quan & Đo lường",
+    desc: "Theo dõi số phản hồi hợp lệ, số vụ việc và khách hàng định danh trên các biểu đồ phân tách rõ theo chủ đề và cảm xúc.",
+    bullets: ["6 chủ đề vận hành cố định", "Tính theo kỳ & phân bổ cảm xúc"],
   },
   {
-    code: "AN TOÀN · ƯU TIÊN",
-    title: "Radar Cảnh báo Sự cố Ưu tiên",
-    desc: "Phát hiện tự động các từ khóa rủi ro cao như quá nhiệt, chập điện, rò rỉ dầu hoặc dừng dây chuyền để đưa lên hàng đầu cho đội kỹ thuật.",
-    icon: <AlertTriangle className="h-5 w-5 text-red-400" />,
-    bullets: ["Ưu tiên hiển thị trong Phản ánh ưu tiên", "Đưa lên đầu hàng đợi Kiểm duyệt"],
+    icon: ClipboardCheck,
+    title: "Kiểm duyệt AI (Human-in-the-Loop)",
+    desc: "Mỗi gợi ý phân loại của AI đều kèm bằng chứng từ câu gốc. Kiểm duyệt viên có thể chấp nhận, chỉnh sửa nhãn hoặc từ chối kèm lý do.",
+    bullets: ["Lưu lịch sử sửa nhãn & nhật ký", "Đặt cờ ưu tiên cho sự cố thiết bị"],
   },
   {
-    code: "NGUYÊN VĂN · TRÍCH NGUỒN",
-    title: "Ngăn bằng chứng dẫn chiếu nguồn",
-    desc: "Bấm vào bất kỳ con số hay trích dẫn nào để mở nguyên văn phản hồi gốc, đoạn văn bản được tô sáng và thông tin vụ việc liên quan.",
-    icon: <FileSearch className="h-5 w-5 text-blue-400" />,
-    bullets: ["Không có số liệu mồ côi thiếu nguồn", "Sao chép nhanh mã bản ghi để xử lý nội bộ"],
+    icon: Sparkles,
+    title: "Trợ lý phân tích AI có kiểm chứng",
+    desc: "Hỏi đáp bằng tiếng Việt tự nhiên ngay trên dữ liệu phản hồi. Mọi con số trả về đều qua kiểm tra khớp với cơ sở dữ liệu.",
+    bullets: ["Gắn kèm mã trích dẫn bản ghi gốc", "Hoạt động cục bộ, không gọi API ngoài"],
   },
   {
-    code: "KIỂM DUYỆT NHÂN SỰ",
-    title: "Bàn làm việc Kiểm duyệt Nhân sự",
-    desc: "Thiết kế cho nhân viên đọc nhanh, lọc theo kênh/chủ đề/cảm xúc và phê duyệt, chỉnh sửa hoặc từ chối nhãn AI kèm lý do bắt buộc.",
-    icon: <CheckSquare className="h-5 w-5 text-amber-400" />,
-    bullets: ["Ghi nhận lịch sử người duyệt & lý do", "Đồng bộ tức thì với báo cáo và Trợ lý AI"],
+    icon: Upload,
+    title: "Tiếp nhận CSV & Khu cách ly lỗi",
+    desc: "Kiểm tra cấu trúc, mã bản ghi và ngày phát sinh khi nhập tệp mới. Bản ghi thiếu trường được cách ly để xử lý riêng.",
+    bullets: ["Phát hiện trùng lặp & thiếu trường", "Không làm sai lệch thống kê tổng"],
   },
   {
-    code: "TRỢ LÝ AI · NỘI BỘ",
-    title: "Trợ lý Hỏi đáp Tiếng Việt & Biểu đồ",
-    desc: "Tìm kiếm kết hợp ngữ nghĩa và từ khóa trên dữ liệu đã nhập, trả lời kèm minh chứng và tự động hỏi lại làm rõ khi câu hỏi mơ hồ.",
-    icon: <MessageSquareText className="h-5 w-5 text-emerald-400" />,
-    bullets: ["Cập nhật ngay khi Nhập, Sửa hoặc Xóa", "Tạo biểu đồ trực quan ngay trong hội thoại"],
+    icon: FileText,
+    title: "Báo cáo điều hành & Sổ hành động",
+    desc: "Tổng hợp báo cáo định kỳ phân tách sự kiện quan sát, phản ánh khách hàng và giả thuyết nội bộ; quản lý đầu việc khắc phục.",
+    bullets: ["Quy trình duyệt báo cáo rõ ràng", "Tự đánh dấu báo cáo cũ khi dữ liệu đổi"],
   },
   {
-    code: "PHÂN QUYỀN 3 VAI TRÒ",
-    title: "Kiểm soát Quyền truy cập 3 vai trò",
-    desc: "Phân tách 3 vai trò Quản trị viên, Người kiểm duyệt và Chuyên viên phân tích; xác thực token phía máy chủ và chặn thao tác vượt quyền.",
-    icon: <ShieldCheck className="h-5 w-5 text-zinc-200" />,
-    bullets: ["Chuyên viên phân tích bị giới hạn kênh nội bộ nhạy cảm", "Không tin tưởng quyền do trình duyệt tự khai báo"],
+    icon: Lock,
+    title: "Phân quyền & Che thông tin cá nhân",
+    desc: "Tự động che số điện thoại, email trước khi đưa vào phân tích. Phân quyền theo 3 vai trò ngay tại máy chủ.",
+    bullets: ["Ẩn số liệu nhóm dưới 5 khách hàng", "Quản trị viên, Kiểm duyệt viên, Phân tích viên"],
   },
 ];
 
@@ -66,7 +51,7 @@ export function FeaturesPage({
   onEnterWorkspace: () => void;
 }) {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#040406] text-zinc-100">
+    <div className="min-h-screen overflow-x-clip bg-white text-[#1C1D1F]">
       <PublicHeader
         active="features"
         onNavigate={onNavigate}
@@ -74,69 +59,68 @@ export function FeaturesPage({
         onEnterWorkspace={onEnterWorkspace}
       />
 
-      <motion.main
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6"
-      >
-        <div className="border-b border-white/10 pb-10">
-          <div className="font-mono text-xs uppercase tracking-widest text-emerald-400">
-            Tính năng · Nghiệp vụ Voice of Customer
-          </div>
-          <h1 className="mt-3 max-w-3xl text-balance font-display text-3xl font-bold leading-tight text-white sm:text-5xl">
-            Công cụ phân tích &amp; kiểm duyệt dành riêng cho nhân viên doanh nghiệp
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-            Mỗi tính năng được thiết kế xoay quanh thao tác thực tế của đội ngũ CSKH, Kỹ thuật và Quản lý chất lượng —
-            đọc nhanh, lọc chuẩn, đối chiếu minh chứng và ra quyết định nội bộ.
-          </p>
-        </div>
-
-        <section className="grid grid-cols-1 gap-5 py-12 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURE_BLOCKS.map((f) => (
-            <article
-              key={f.code}
-              className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#070B09] p-6 transition hover:border-emerald-400/50"
-            >
-              <div>
-                <div className="flex items-center justify-between font-mono text-xs text-zinc-400">
-                  <span>{f.code}</span>
-                  {f.icon}
-                </div>
-                <h2 className="mt-4 font-display text-lg font-bold text-white">{f.title}</h2>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-300 sm:text-sm">{f.desc}</p>
-              </div>
-
-              <ul className="mt-5 space-y-1.5 border-t border-white/10 pt-4 font-mono text-xs text-zinc-400">
-                {f.bullets.map((b) => (
-                  <li key={b}>· {b}</li>
-                ))}
-              </ul>
-            </article>
-          ))}
+      <main>
+        <section className="bg-white">
+          <PublicPageFrame className="px-5 py-16 sm:px-8 sm:py-20">
+            <SectionPill>Tính năng · Phân tích phản hồi khách hàng</SectionPill>
+            <h1 className="mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.02em] sm:text-5xl sm:leading-[1.1]">
+              <span className="text-[#1C1D1F]">Công cụ phân tích &amp; kiểm duyệt </span>
+              <span className="text-[#6E717A]">dành cho nhân viên doanh nghiệp</span>
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#5A5D65] sm:text-lg">
+              Mỗi tính năng được thiết kế xoay quanh thao tác thực tế của đội ngũ CSKH, Kỹ thuật và Quản lý chất lượng — đọc nhanh, lọc chuẩn, đối chiếu minh chứng và ra quyết định nội bộ.
+            </p>
+          </PublicPageFrame>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/30 bg-[#070B09] p-6 sm:p-8">
-          <div>
-            <div className="font-display text-xl font-bold text-white">
-              Sẵn sàng kiểm thử trực tiếp trên dữ liệu mẫu?
+        <section className="border-t border-[#E8E8EA] bg-[#FAFAFA]">
+          <PublicPageFrame className="px-5 py-14 sm:px-8 sm:py-20">
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[#E8E8EA] bg-[#E8E8EA] md:grid-cols-2 lg:grid-cols-3">
+              {MODULES.map((m) => {
+                const Icon = m.icon;
+                return (
+                  <article key={m.title} className="flex flex-col justify-between bg-white p-6">
+                    <div>
+                      <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] text-[#3B5BDB]">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <h2 className="mt-4 text-lg font-semibold text-[#1C1D1F]">{m.title}</h2>
+                      <p className="mt-2 text-sm leading-relaxed text-[#5A5D65]">{m.desc}</p>
+                    </div>
+                    <ul className="mt-5 space-y-1.5 border-t border-[#E8E8EA] pt-4 text-[13px] text-[#5A5D65]">
+                      {m.bullets.map((b) => (
+                        <li key={b} className="flex items-center gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#2B8A3E]" />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                );
+              })}
             </div>
-            <p className="mt-1 text-xs text-zinc-300 sm:text-sm">
-              Đăng nhập theo vai trò nhân sự để trải nghiệm đầy đủ Tra cứu phản hồi, Kiểm duyệt và Trợ lý AI.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onEnterWorkspace}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
-          >
-            Vào hệ thống <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </motion.main>
+
+            <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-xl border border-[#E8E8EA] bg-white p-6 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="h-5 w-5 shrink-0 text-[#3B5BDB]" />
+                <span className="text-sm font-medium text-[#1C1D1F]">
+                  Phân quyền 3 vai trò: Quản trị viên · Kiểm duyệt viên · Phân tích viên
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onEnterWorkspace}
+                className="cursor-pointer rounded-lg bg-[#1C1D1F] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#323438]"
+              >
+                Vào hệ thống →
+              </button>
+            </div>
+          </PublicPageFrame>
+        </section>
+      </main>
 
       <PublicFooter
+        active="features"
         onNavigate={onNavigate}
         onOpenLogin={onOpenLogin}
         onEnterWorkspace={onEnterWorkspace}

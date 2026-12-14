@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SongNhatMark } from "@/components/brand/SongNhatLogo";
-import { MagneticButton, SPRING_UI } from "./MotionPrimitives";
+import { PUB_EASE } from "./GridShell";
 
 export type PublicRoute = "landing" | "platform" | "features" | "technology" | "about";
 
@@ -13,7 +13,6 @@ interface PublicNavProps {
 }
 
 const NAV_ITEMS: { id: PublicRoute; label: string }[] = [
-  { id: "landing", label: "Tổng quan" },
   { id: "platform", label: "Nền tảng" },
   { id: "features", label: "Tính năng" },
   { id: "technology", label: "Công nghệ" },
@@ -27,139 +26,148 @@ export function PublicHeader({
   onEnterWorkspace,
 }: PublicNavProps) {
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const { scrollY } = useScroll();
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const reduced = Boolean(useReducedMotion());
 
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    const next = latest > 24;
-    if (next !== scrolled) setScrolled(next);
-  });
+  useEffect(() => {
+    if (!mobileMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileMenu(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenu]);
 
   return (
-    <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "border-b border-white/10 bg-[#040605]/85 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl"
-          : "border-b border-white/[0.06] bg-[#040605]/65 backdrop-blur-md"
-      }`}
-    >
-      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        {/* Brand */}
-        <button
-          type="button"
-          onClick={() => onNavigate("landing")}
-          className="group flex cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        >
-          <SongNhatMark
-            size={28}
-            variant="emerald"
-            className="transition-transform duration-300 group-hover:scale-105"
-          />
-          <span className="font-display text-sm font-semibold tracking-tight text-white transition-colors group-hover:text-emerald-300">
-            Song Nhật
-          </span>
-          <span className="hidden rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-medium text-emerald-300 sm:inline-block">
-            VoC
-          </span>
-        </button>
-
-        {/* Desktop Pill Navigation with shared layoutId */}
-        <nav
-          aria-label="Điều hướng công khai"
-          className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 lg:flex"
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = active === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                className={`relative cursor-pointer rounded-full px-3.5 py-1.5 font-mono text-xs transition-colors ${
-                  isActive ? "text-emerald-300" : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="public-nav-pill"
-                    transition={SPRING_UI}
-                    className="absolute inset-0 rounded-full border border-emerald-400/35 bg-emerald-500/15"
-                  />
-                )}
-                <span className="relative z-10">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenLogin}
-            className="hidden cursor-pointer rounded-lg border border-white/15 px-3.5 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-white/40 hover:text-white sm:inline-flex"
-          >
-            Đăng nhập
-          </button>
-          <MagneticButton
-            onClick={onEnterWorkspace}
-            className="rounded-lg px-4 py-1.5 font-sans text-xs font-semibold normal-case tracking-normal"
-          >
-            Vào hệ thống →
-          </MagneticButton>
-          <button
-            type="button"
-            onClick={() => setMobileMenu((v) => !v)}
-            aria-label="Mở menu điều hướng"
-            aria-expanded={mobileMenu}
-            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 px-2.5 py-1.5 font-mono text-xs text-zinc-200 lg:hidden"
-          >
-            {mobileMenu ? "✕" : "☰"}
-          </button>
-        </div>
+    <header className="sticky top-0 z-50 border-b border-[#E8E8EA] bg-white/95 backdrop-blur-md">
+      {/* 1. Top announcement bar */}
+      <div className="bg-[#0F0F10] px-4 py-2 text-center text-[13px] font-medium text-[#E4E4E7]">
+        Hệ thống nội bộ — dự án Học kỳ doanh nghiệp tại Song Nhật
       </div>
 
-      <AnimatePresence>
-        {mobileMenu && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22 }}
-            className="overflow-hidden border-t border-white/10 bg-[#050807] px-4 py-3 font-mono text-xs text-zinc-200 lg:hidden"
+      {/* 2. Sticky white header */}
+      <div>
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 border-x border-[#E8E8EA] px-5 py-3.5 sm:px-8">
+          {/* Left: Brand */}
+          <button
+            type="button"
+            onClick={() => onNavigate("landing")}
+            className="flex cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
           >
-            <div className="flex flex-col gap-2">
-              {NAV_ITEMS.map((item) => (
+            <SongNhatMark size={24} variant="emerald" />
+            <span className="text-base font-semibold tracking-tight text-[#1C1D1F]">
+              Song Nhật
+            </span>
+          </button>
+
+          {/* Center: 4 Page Links */}
+          <nav aria-label="Điều hướng công khai" className="hidden items-center gap-7 lg:flex">
+            {NAV_ITEMS.map((item) => {
+              const isActive = active === item.id;
+              return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    setMobileMenu(false);
-                    onNavigate(item.id);
-                  }}
-                  className={`rounded-lg px-3 py-2 text-left transition ${
-                    active === item.id
-                      ? "border border-emerald-400/30 bg-emerald-500/10 font-semibold text-emerald-300"
-                      : "hover:bg-white/5"
+                  onClick={() => onNavigate(item.id)}
+                  className={`cursor-pointer text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB] ${
+                    isActive
+                      ? "text-[#3B5BDB]"
+                      : "text-[#5A5D65] hover:text-[#1C1D1F]"
                   }`}
                 >
                   {item.label}
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenu(false);
-                  onOpenLogin();
-                }}
-                className="mt-1 rounded-lg border border-white/20 px-3 py-2 text-left text-emerald-300"
-              >
-                → Đăng nhập hệ thống
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              );
+            })}
+          </nav>
+
+          {/* Right: Login (text) + Enter Workspace (dark #1C1D1F button) */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="hidden cursor-pointer px-2.5 py-1.5 text-sm font-medium text-[#1C1D1F] transition-colors duration-150 hover:text-[#3B5BDB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB] sm:inline-flex"
+            >
+              Đăng nhập
+            </button>
+            <button
+              type="button"
+              onClick={onEnterWorkspace}
+              className="hidden cursor-pointer rounded-lg bg-[#1C1D1F] px-4 py-2 text-sm font-medium text-white transition duration-150 hover:bg-[#323438] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB] focus-visible:ring-offset-2 sm:inline-flex"
+            >
+              Vào hệ thống
+            </button>
+
+            <button
+              ref={menuBtnRef}
+              type="button"
+              onClick={() => setMobileMenu((v) => !v)}
+              aria-label="Mở menu điều hướng"
+              aria-expanded={mobileMenu}
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#E8E8EA] bg-white px-3 py-1.5 text-sm text-[#1C1D1F] transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB] lg:hidden"
+            >
+              {mobileMenu ? "✕" : "☰"}
+            </button>
+          </div>
+        </div>
+
+        <AnimatePresence>
+          {mobileMenu && (
+            <motion.div
+              initial={reduced ? false : { height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={reduced ? undefined : { height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: PUB_EASE }}
+              className="overflow-hidden border-t border-[#E8E8EA] bg-white px-5 py-4 text-sm lg:hidden"
+            >
+              <div className="flex flex-col gap-1.5">
+                {NAV_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenu(false);
+                      onNavigate(item.id);
+                    }}
+                    className={`cursor-pointer rounded-lg px-3 py-2.5 text-left font-medium transition-colors ${
+                      active === item.id
+                        ? "bg-[#EEF2FF] text-[#3B5BDB]"
+                        : "text-[#1C1D1F] hover:bg-[#FAFAFA]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#E8E8EA] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenu(false);
+                      onOpenLogin();
+                    }}
+                    className="cursor-pointer rounded-lg border border-[#E8E8EA] bg-white px-3 py-2 text-center font-medium text-[#1C1D1F]"
+                  >
+                    Đăng nhập
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenu(false);
+                      onEnterWorkspace();
+                    }}
+                    className="cursor-pointer rounded-lg bg-[#1C1D1F] px-3 py-2 text-center font-medium text-white"
+                  >
+                    Vào hệ thống
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </header>
   );
 }
@@ -168,58 +176,81 @@ export function PublicFooter({
   onNavigate,
   onOpenLogin,
   onEnterWorkspace,
-}: {
-  onNavigate: (route: PublicRoute) => void;
-  onOpenLogin: () => void;
-  onEnterWorkspace: () => void;
-}) {
+}: PublicNavProps) {
   return (
-    <footer className="border-t border-white/10 bg-[#030504] px-4 py-10 sm:px-6">
-      <div className="mx-auto max-w-[1320px]">
-        <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-6">
+    <footer className="border-t border-[#E8E8EA] bg-white">
+      <div className="mx-auto max-w-[1200px] border-x border-[#E8E8EA] px-5 py-12 sm:px-8">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Col 1: Brand */}
           <div>
-            <div className="flex items-center gap-2.5">
-              <SongNhatMark size={24} variant="emerald" />
-              <span className="font-display text-sm font-semibold tracking-tight text-white">
-                Song Nhật
-              </span>
-            </div>
-            <p className="mt-1.5 font-mono text-xs text-zinc-400">
-              Voice of Customer Intelligence · Dữ liệu nội bộ · Tuân thủ kiểm toán
+            <button
+              type="button"
+              onClick={() => onNavigate("landing")}
+              className="flex cursor-pointer items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+            >
+              <SongNhatMark size={22} variant="emerald" />
+              <span className="text-base font-semibold text-[#1C1D1F]">Song Nhật</span>
+            </button>
+            <p className="mt-3 text-sm leading-relaxed text-[#5A5D65]">
+              Hệ thống phân tích phản hồi khách hàng nội bộ — minh bạch dữ liệu, giữ nguyên bằng chứng gốc.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-zinc-400">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                className="cursor-pointer transition hover:text-emerald-400"
-              >
-                {item.label}
-              </button>
-            ))}
+
+          {/* Col 2: Sản phẩm */}
+          <div>
+            <div className="text-sm font-semibold text-[#1C1D1F]">Sản phẩm</div>
+            <ul className="mt-3 space-y-2 text-sm text-[#5A5D65]">
+              {NAV_ITEMS.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(item.id)}
+                    className="cursor-pointer transition-colors hover:text-[#3B5BDB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="cursor-pointer rounded-lg border border-white/20 px-4 py-2 font-mono text-xs text-zinc-200 transition hover:border-white hover:text-white"
-            >
-              Đăng nhập
-            </button>
-            <button
-              type="button"
-              onClick={onEnterWorkspace}
-              className="cursor-pointer rounded-lg border border-emerald-400 bg-emerald-500 px-4 py-2 font-sans text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
-            >
-              Vào hệ thống →
-            </button>
+
+          {/* Col 3: Hệ thống */}
+          <div>
+            <div className="text-sm font-semibold text-[#1C1D1F]">Hệ thống</div>
+            <ul className="mt-3 space-y-2 text-sm text-[#5A5D65]">
+              <li>
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="cursor-pointer transition-colors hover:text-[#3B5BDB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+                >
+                  Đăng nhập
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={onEnterWorkspace}
+                  className="cursor-pointer transition-colors hover:text-[#3B5BDB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+                >
+                  Vào hệ thống
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          {/* Col 4: Dự án */}
+          <div>
+            <div className="text-sm font-semibold text-[#1C1D1F]">Dự án</div>
+            <p className="mt-3 text-sm leading-relaxed text-[#5A5D65]">
+              Học kỳ doanh nghiệp tại Song Nhật · Vận hành nội bộ, dữ liệu được che thông tin cá nhân trước khi phân tích.
+            </p>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-          <span>Dữ liệu nội bộ · Phân tích có kiểm chứng</span>
-          <span>Xử lý nội bộ · Kiểm soát con người</span>
+
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E8EA] pt-6 text-[13px] text-[#5A5D65]">
+          <span>Song Nhật · Phân tích phản hồi khách hàng</span>
+          <span>Xử lý trên máy chủ nội bộ · Kiểm duyệt con người</span>
         </div>
       </div>
     </footer>

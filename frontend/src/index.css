@@ -6,6 +6,18 @@
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-display: "Space Grotesk", "Inter", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Public site light editorial grid tokens (see docs/design/public-tokens.md) */
+    --pub-bg: #ffffff;
+    --pub-surface: #fafafa;
+    --pub-border: #e8e8ea;
+    --pub-text: #1c1d1f;
+    --pub-text-secondary: #5a5d65;
+    --pub-text-muted: #8a8d94;
+    --pub-accent: #3b5bdb;
+    --pub-accent-soft: #eef2ff;
+    --pub-dark-band: #0f0f10;
+    --pub-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   html {
