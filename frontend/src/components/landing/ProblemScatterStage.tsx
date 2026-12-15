@@ -37,9 +37,12 @@ export function ProblemScatterStage() {
   const isConverged = reducedMotion || phase === "converged";
 
   return (
-    <div ref={rootRef} className="mt-10 w-full rounded-xl border border-[#E8E8EA] bg-[#FAFAFA] p-5 sm:p-6">
+    <div
+      ref={rootRef}
+      className="mt-10 w-full rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-5 sm:p-6"
+    >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-base font-medium text-[#1C1D1F]">
+        <p className="text-base font-medium text-[var(--pub-text)]">
           {isConverged
             ? "Gom thành một tín hiệu: Biến tần · Phản ánh về sản phẩm / thiết bị."
             : "Phản hồi nằm rời rạc ở nhiều kênh và thời điểm khác nhau…"}
@@ -50,7 +53,7 @@ export function ProblemScatterStage() {
             type="button"
             onClick={() => setRunId((n) => n + 1)}
             aria-label="Xem lại minh họa gom tín hiệu"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EA] bg-white px-3 py-1.5 text-[13px] font-medium text-[#1C1D1F] transition duration-150 hover:bg-[#FAFAFA] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--pub-text)] transition duration-150 hover:bg-[var(--pub-surface-2)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Xem lại
@@ -64,32 +67,34 @@ export function ProblemScatterStage() {
           <motion.div
             key={card.id}
             initial={false}
-            animate={
-              isConverged
-                ? { opacity: 1, y: 0 }
-                : { opacity: 1, y: 4 }
-            }
+            animate={isConverged ? { opacity: 1, y: 0 } : { opacity: 1, y: 4 }}
             transition={{ duration: 0.3, delay: i * 0.06, ease: PUB_EASE }}
-            className="rounded-xl border border-[#E8E8EA] bg-white p-4"
+            className="rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface)] p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[#1C1D1F]">{card.code}</span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
-                  card.badgeTone === "negative"
-                    ? "bg-[#FFF5F5] text-[#C92A2A]"
-                    : card.badgeTone === "mixed"
-                      ? "bg-[#FFF4E6] text-[#B45309]"
-                      : "bg-[#EBFBEE] text-[#1F6B30]"
-                }`}
-              >
+              <span className="font-display text-sm font-semibold text-[var(--pub-text)]">
+                {card.code}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pub-border)] bg-[var(--pub-surface-2)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--pub-text)]">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor:
+                      card.badgeTone === "negative"
+                        ? "var(--pub-negative)"
+                        : card.badgeTone === "mixed"
+                          ? "var(--pub-priority)"
+                          : "var(--pub-positive)",
+                  }}
+                />
                 {card.badge}
               </span>
             </div>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#5A5D65]">
+            <p className="mt-2.5 text-sm leading-relaxed text-[var(--pub-text-secondary)]">
               {card.summary}
             </p>
-            <div className="mt-3 text-[13px] font-medium text-[#3B5BDB]">
+            <div className="mt-3 text-[13px] font-medium text-[var(--pub-accent)]">
               {card.note}
             </div>
           </motion.div>
@@ -103,11 +108,13 @@ export function ProblemScatterStage() {
           return (
             <div
               key={colName}
-              className="rounded-xl border border-[#E8E8EA] bg-white p-4"
+              className="rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface)] p-4"
             >
-              <div className="mb-3 flex items-center justify-between border-b border-[#E8E8EA] pb-2 text-[13px]">
-                <span className="font-semibold text-[#1C1D1F]">{colName}</span>
-                <span className="text-[#5A5D65]">Minh họa</span>
+              <div className="mb-3 flex items-center justify-between border-b border-[var(--pub-border)] pb-2 text-[13px]">
+                <span className="font-display font-semibold text-[var(--pub-text)]">
+                  {colName}
+                </span>
+                <span className="text-[var(--pub-text-secondary)]">Minh họa</span>
               </div>
               <div className="space-y-2.5">
                 {items.map((item) => {
@@ -123,10 +130,15 @@ export function ProblemScatterStage() {
                             : { rotate: item.tiltDeg, x: item.tiltDeg * 2, y: 2 }
                       }
                       transition={{ duration: 0.35, ease: PUB_EASE }}
+                      style={
+                        isConverged && isInverter
+                          ? { borderColor: "var(--pub-negative)" }
+                          : undefined
+                      }
                       className={`rounded-lg border p-3 text-sm leading-relaxed ${
                         isConverged && isInverter
-                          ? "border-[#E03131]/40 bg-[#FFF5F5]/60 text-[#1C1D1F]"
-                          : "border-[#E8E8EA] bg-[#FAFAFA] text-[#5A5D65]"
+                          ? "bg-[var(--pub-surface)] text-[var(--pub-text)]"
+                          : "border-[var(--pub-border)] bg-[var(--pub-surface-2)] text-[var(--pub-text-secondary)]"
                       }`}
                     >
                       {item.text}

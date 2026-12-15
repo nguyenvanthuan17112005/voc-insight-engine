@@ -116,7 +116,11 @@ export default function App() {
       ? "Vui lòng đăng nhập để truy cập Intelligence Workspace."
       : ""
   );
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem("voc-theme") === "dark");
+  const [dark, setDark] = useState<boolean>(() => {
+    const saved = localStorage.getItem("voc-theme");
+    if (saved === "dark" || saved === "light") return saved === "dark";
+    return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  });
   const [density, setDensity] = useState<DensityMode>(
     () => (localStorage.getItem("voc_density") === "compact" ? "compact" : "comfortable")
   );
@@ -343,6 +347,8 @@ export default function App() {
           <Suspense fallback={<DelayedPublicFallback label={PUBLIC_ROUTE_LABELS[surfaceMode]} />}>
             {surfaceMode === "landing" && (
               <LandingPage
+                dark={dark}
+                onToggleDark={toggleDarkTheme}
                 onNavigate={navigatePublic}
                 onOpenLogin={openLogin}
                 onEnterWorkspace={enterWorkspaceOrLogin}
@@ -350,6 +356,8 @@ export default function App() {
             )}
             {surfaceMode === "platform" && (
               <PlatformPage
+                dark={dark}
+                onToggleDark={toggleDarkTheme}
                 onNavigate={navigatePublic}
                 onOpenLogin={openLogin}
                 onEnterWorkspace={enterWorkspaceOrLogin}
@@ -357,6 +365,8 @@ export default function App() {
             )}
             {surfaceMode === "features" && (
               <FeaturesPage
+                dark={dark}
+                onToggleDark={toggleDarkTheme}
                 onNavigate={navigatePublic}
                 onOpenLogin={openLogin}
                 onEnterWorkspace={enterWorkspaceOrLogin}
@@ -364,6 +374,8 @@ export default function App() {
             )}
             {surfaceMode === "technology" && (
               <TechnologyPage
+                dark={dark}
+                onToggleDark={toggleDarkTheme}
                 onNavigate={navigatePublic}
                 onOpenLogin={openLogin}
                 onEnterWorkspace={enterWorkspaceOrLogin}
@@ -371,6 +383,8 @@ export default function App() {
             )}
             {surfaceMode === "about" && (
               <AboutPage
+                dark={dark}
+                onToggleDark={toggleDarkTheme}
                 onNavigate={navigatePublic}
                 onOpenLogin={openLogin}
                 onEnterWorkspace={enterWorkspaceOrLogin}
@@ -386,6 +400,8 @@ export default function App() {
     return (
       <MotionConfig reducedMotion="user">
         <LoginPage
+          dark={dark}
+          onToggleDark={toggleDarkTheme}
           sessionNotice={sessionNotice}
           onPrefetch={() => {
             prefetchWorkspace();

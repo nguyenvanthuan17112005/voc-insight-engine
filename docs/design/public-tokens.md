@@ -1,23 +1,29 @@
 # Public Site Design Tokens (`--pub-*`)
 
-Light editorial grid design tokens for the 6 public pages (`LandingPage`, `PlatformPage`, `FeaturesPage`, `TechnologyPage`, `AboutPage`, `LoginPage`) and `frontend/src/components/landing/*`, preserving the sanitized Vietnamese content from `b327784`.
+Public pages (`LandingPage`, `PlatformPage`, `FeaturesPage`, `TechnologyPage`, `AboutPage`, `LoginPage`) share the exact dashboard light & dark palette and typography, using `localStorage.getItem("voc-theme")` and `.dark` on `<html>`.
 
-## 1. Color Palette
+## 1. Color Palette (Light `:root` | Dark `.dark`)
 
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--pub-bg` | `#FFFFFF` | Primary page canvas |
-| `--pub-surface` | `#FAFAFA` | Subtle card / container surface |
-| `--pub-border` | `#E8E8EA` | 1px vertical rails, horizontal section dividers, card borders |
-| `--pub-text` | `#1C1D1F` | Headings, primary copy, primary CTA fill |
-| `--pub-text-secondary` | `#5A5D65` | Body descriptions, metadata (>= 4.5:1 AA on `#FFFFFF`/`#FAFAFA`) |
-| `--pub-text-muted` | `#6E717A` / `#8A8D94` | Two-tone large display second half (`>= 3:1` for large text) |
-| `--pub-accent` | `#3B5BDB` | Active links, sticky tab indicator, pill text |
-| `--pub-accent-soft` | `#EEF2FF` | Pill badge fill |
-| `--pub-dark-band` | `#0F0F10` | Top announcement bar and 5-column standards band |
+| Token | Light (`:root`) | Dark (`.dark`) | Usage |
+| --- | --- | --- | --- |
+| `--pub-bg` | `#FAF9F6` | `#111318` | Page canvas |
+| `--pub-surface` | `#FFFFFF` | `#1B1F27` | Cards, forms, white panels |
+| `--pub-surface-2` | `#F1F5F9` | `#161A21` | Secondary panels, announcement bar, standards band |
+| `--pub-border` | `#E2E8F0` | `#27272A` | 1px vertical rails, dividers, card borders |
+| `--pub-text` | `#0F172A` | `#F4F4F5` | Headings, primary copy |
+| `--pub-text-secondary` | `#475569` | `#A1A1AA` | Body descriptions, metadata |
+| `--pub-text-muted` | `#64748B` | `#71717A` | Large two-tone display second half |
+| `--pub-accent` | `#047857` | `#10B981` | Primary CTA fill, active links & tab bar |
+| `--pub-accent-hover` | `#059669` | `#34D399` | Primary CTA hover |
+| `--pub-accent-ink` | `#FFFFFF` | `#09090B` | Text on `--pub-accent` buttons |
+| `--pub-accent-soft` | `#ECFDF5` | `rgba(16,185,129,0.12)` | Pill badge background |
+| `--pub-positive` | `#059669` | `#34D399` | Positive sentiment indicator |
+| `--pub-negative` | `#E11D48` | `#FB7185` | Negative sentiment indicator |
+| `--pub-neutral` | `#64748B` | `#A1A1AA` | Neutral indicator |
+| `--pub-priority` | `#D97706` | `#FBBF24` | Priority indicator |
 
-## 2. Typography & Grid
+## 2. Typography & Theme Sync
 
-- **Font**: `Inter` (`@fontsource/inter`, SIL OFL-1.1, `vietnamese` + `latin`), `tracking-[-0.02em]` on large headings (`56–64px` hero, `36–44px` sections).
-- **Rails**: Continuous 1px vertical borders (`max-w-[1200px] border-x border-[#E8E8EA]`) + 1px horizontal section rules (`border-t border-[#E8E8EA]`).
-- **Motion (`emil-design-eng`)**: `cubic-bezier(0.23, 1, 0.32, 1)`, 150–300ms transitions, 600ms safety fallback on scroll reveals, full disable under `prefers-reduced-motion`.
+- **Display (`--font-display`, `font-display`)**: `Space Grotesk` (`@fontsource/space-grotesk`).
+- **Body (`--font-sans`)**: `Inter` (`@fontsource/inter`).
+- **Shared Theme**: `voc-theme` in `localStorage` (`"light"` | `"dark"`), defaulting to `prefers-color-scheme` when unset, applied inline in `index.html` before React renders, and toggled via `App.tsx`'s `toggleDarkTheme` with a 200ms transition (disabled under `prefers-reduced-motion`).

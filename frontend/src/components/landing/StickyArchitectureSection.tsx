@@ -7,7 +7,7 @@ import {
   SHOWCASE_SAMPLE,
   TOPIC_BASE_COUNTS,
 } from "@/data/landingSample";
-import { PUB_EASE, SectionPill } from "./GridShell";
+import { PUB_EASE } from "./GridShell";
 
 function LayerVisualPanel({ idx }: { idx: number }) {
   if (idx === 0) {
@@ -16,15 +16,17 @@ function LayerVisualPanel({ idx }: { idx: number }) {
         {SHOWCASE_SAMPLE.explorerRows.map((row) => (
           <div
             key={row.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] px-3.5 py-2.5 text-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface-2)] px-3.5 py-2.5 text-sm"
           >
-            <span className="font-medium text-[#1C1D1F]">
-              <span className="mr-2 font-mono text-[13px] text-[#3B5BDB]">{row.channel}</span>
+            <span className="font-medium text-[var(--pub-text)]">
+              <span className="mr-2 font-mono text-[13px] text-[var(--pub-accent)]">
+                {row.channel}
+              </span>
               {row.prefix}
               {row.highlight}
               {row.suffix}
             </span>
-            <span className="rounded-full bg-[#EBFBEE] px-2.5 py-0.5 text-[12px] font-medium text-[#1F6B30]">
+            <span className="rounded-full bg-[var(--pub-accent-soft)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--pub-accent)]">
               Hợp lệ
             </span>
           </div>
@@ -35,11 +37,11 @@ function LayerVisualPanel({ idx }: { idx: number }) {
 
   if (idx === 1) {
     return (
-      <div className="mt-5 space-y-3 rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] p-4">
-        <div className="text-[13px] font-medium text-[#5A5D65]">
+      <div className="mt-5 space-y-3 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4">
+        <div className="text-[13px] font-medium text-[var(--pub-text-secondary)]">
           {PILLARS_SAMPLE.privacy.label}
         </div>
-        <div className="rounded-lg border border-[#E8E8EA] bg-white px-3.5 py-2.5 font-mono text-sm text-[#1C1D1F]">
+        <div className="rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] px-3.5 py-2.5 font-mono text-sm text-[var(--pub-text)]">
           {PILLARS_SAMPLE.privacy.masked}
         </div>
       </div>
@@ -48,15 +50,15 @@ function LayerVisualPanel({ idx }: { idx: number }) {
 
   if (idx === 2) {
     return (
-      <div className="mt-5 rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] p-4">
-        <div className="text-sm font-medium text-[#1C1D1F]">
+      <div className="mt-5 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4">
+        <div className="text-sm font-medium text-[var(--pub-text)]">
           {SHOWCASE_SAMPLE.copilot.answer}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {SHOWCASE_SAMPLE.copilot.citations.map((cit) => (
             <span
               key={cit}
-              className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[13px] font-medium text-[#3B5BDB]"
+              className="rounded-full bg-[var(--pub-accent-soft)] px-2.5 py-1 text-[13px] font-medium text-[var(--pub-accent)]"
             >
               {cit}
             </span>
@@ -68,13 +70,13 @@ function LayerVisualPanel({ idx }: { idx: number }) {
 
   if (idx === 3) {
     return (
-      <div className="mt-5 space-y-2.5 rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] p-4">
+      <div className="mt-5 space-y-2.5 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4">
         {TOPIC_BASE_COUNTS.slice(0, 4).map((t) => (
           <div key={t.id} className="space-y-1">
-            <div className="text-[13px] font-medium text-[#1C1D1F]">{t.label}</div>
-            <div className="h-2 w-full rounded-full bg-[#E8E8EA]">
+            <div className="text-[13px] font-medium text-[var(--pub-text)]">{t.label}</div>
+            <div className="h-2 w-full rounded-full bg-[var(--pub-border)]">
               <div
-                className="h-full rounded-full bg-[#3B5BDB]"
+                className="h-full rounded-full bg-[var(--pub-accent)]"
                 style={{ width: `${t.barPct}%` }}
               />
             </div>
@@ -85,16 +87,16 @@ function LayerVisualPanel({ idx }: { idx: number }) {
   }
 
   return (
-    <div className="mt-5 rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] p-4">
+    <div className="mt-5 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-[#1C1D1F]">
+        <span className="font-display text-sm font-semibold text-[var(--pub-text)]">
           {SHOWCASE_SAMPLE.report.title}
         </span>
-        <span className="rounded-full bg-[#EBFBEE] px-2.5 py-0.5 text-[12px] font-medium text-[#1F6B30]">
+        <span className="rounded-full bg-[var(--pub-accent-soft)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--pub-accent)]">
           {SHOWCASE_SAMPLE.report.status}
         </span>
       </div>
-      <p className="mt-2 text-sm text-[#5A5D65]">
+      <p className="mt-2 text-sm text-[var(--pub-text-secondary)]">
         {SHOWCASE_SAMPLE.report.scopeLabel} · {SHOWCASE_SAMPLE.report.priorityLabel}
       </p>
     </div>
@@ -143,24 +145,20 @@ export function StickyArchitectureSection({
   return (
     <section
       id="pipeline-section"
-      className="border-t border-[#E8E8EA] bg-white py-16 sm:py-24"
+      className="border-t border-[var(--pub-border)] bg-[var(--pub-bg)] py-16 sm:py-24"
     >
-      <div className="mx-auto max-w-[1200px] border-x border-[#E8E8EA] px-5 sm:px-8">
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
         <div className="mb-12 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <SectionPill>Kiến trúc 5 tầng</SectionPill>
-            <h2 className="mt-4 text-3xl font-semibold tracking-[-0.02em] sm:text-[42px] sm:leading-[1.12]">
-              <span className="text-[#1C1D1F]">Năm tầng xử lý minh bạch. </span>
-              <span className="text-[#6E717A]">
-                Từ tiếp nhận đến kiểm duyệt.
-              </span>
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-[var(--pub-text)] [text-wrap:balance] sm:text-[42px] sm:leading-[1.12]">
+              Năm bước từ tiếp nhận đến kiểm duyệt
             </h2>
           </div>
           {onOpenTechnology && (
             <button
               type="button"
               onClick={onOpenTechnology}
-              className="cursor-pointer self-start rounded-lg border border-[#E8E8EA] bg-white px-4 py-2 text-sm font-medium text-[#1C1D1F] transition duration-150 hover:bg-[#FAFAFA] active:scale-[0.98]"
+              className="min-h-11 cursor-pointer self-start rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] px-4 py-2 text-sm font-medium text-[var(--pub-text)] transition duration-150 hover:bg-[var(--pub-surface-2)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:min-h-0"
             >
               Xem chi tiết công nghệ →
             </button>
@@ -170,7 +168,7 @@ export function StickyArchitectureSection({
         {/* Desktop: Left sticky tabs + Right scrolling panels */}
         <div className="hidden grid-cols-12 gap-10 lg:grid">
           <div className="lg:col-span-5">
-            <div className="sticky top-24 space-y-2 border-l border-[#E8E8EA] pl-4">
+            <div className="sticky top-24 space-y-2 border-l border-[var(--pub-border)] pl-4">
               {ARCHITECTURE_LAYERS.map((layer, idx) => {
                 const isActive = activeIdx === idx;
                 return (
@@ -178,24 +176,32 @@ export function StickyArchitectureSection({
                     key={layer.step}
                     type="button"
                     onClick={() => handleSelectDesktop(idx)}
-                    className={`relative block w-full cursor-pointer rounded-xl px-4 py-3.5 text-left transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB] ${
-                      isActive ? "bg-[#FAFAFA]" : "hover:bg-[#FAFAFA]/70"
+                    className={`relative block w-full cursor-pointer rounded-xl px-4 py-3.5 text-left transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] ${
+                      isActive ? "bg-[var(--pub-surface)]" : "hover:bg-[var(--pub-surface)]/70"
                     }`}
                   >
                     {isActive && (
                       <motion.span
                         layoutId="sticky-layer-bar"
                         transition={reduced ? { duration: 0 } : { duration: 0.25, ease: PUB_EASE }}
-                        className="absolute top-2 bottom-2 -left-[17px] w-0.5 rounded-full bg-[#3B5BDB]"
+                        className="absolute top-2 bottom-2 -left-[17px] w-0.5 rounded-full bg-[var(--pub-accent)]"
                       />
                     )}
                     <div className="flex items-center justify-between text-[13px]">
-                      <span className={isActive ? "font-semibold text-[#3B5BDB]" : "text-[#5A5D65]"}>
+                      <span
+                        className={
+                          isActive
+                            ? "font-semibold text-[var(--pub-accent)]"
+                            : "text-[var(--pub-text-secondary)]"
+                        }
+                      >
                         Tầng {layer.step}
                       </span>
-                      <span className="text-[#5A5D65]">{layer.shortLabel}</span>
+                      <span className="text-[var(--pub-text-secondary)]">
+                        {layer.shortLabel}
+                      </span>
                     </div>
-                    <div className="mt-1 text-base font-semibold text-[#1C1D1F]">
+                    <div className="font-display mt-1 text-base font-semibold text-[var(--pub-text)]">
                       {layer.title}
                     </div>
                   </button>
@@ -216,20 +222,25 @@ export function StickyArchitectureSection({
                   data-layer-idx={idx}
                   initial={false}
                   transition={{ duration: 0.25, ease: PUB_EASE }}
+                  style={isActive ? { borderColor: "var(--pub-accent)" } : undefined}
                   className={`rounded-xl border p-6 transition-colors duration-200 ${
                     isActive
-                      ? "border-[#3B5BDB]/50 bg-white shadow-[0_8px_30px_rgba(59,91,219,0.06)]"
-                      : "border-[#E8E8EA] bg-[#FAFAFA]"
+                      ? "bg-[var(--pub-surface)]"
+                      : "border-[var(--pub-border)] bg-[var(--pub-surface-2)]"
                   }`}
                 >
                   <div className="flex items-center justify-between text-[13px]">
-                    <span className="font-semibold text-[#3B5BDB]">Tầng {layer.step}</span>
-                    <span className="text-[#5A5D65]">{layer.shortLabel}</span>
+                    <span className="font-semibold text-[var(--pub-accent)]">
+                      Tầng {layer.step}
+                    </span>
+                    <span className="text-[var(--pub-text-secondary)]">
+                      {layer.shortLabel}
+                    </span>
                   </div>
-                  <h3 className="mt-2 text-xl font-semibold text-[#1C1D1F]">
+                  <h3 className="font-display mt-2 text-xl font-semibold text-[var(--pub-text)]">
                     {layer.title}
                   </h3>
-                  <p className="mt-2 text-base leading-relaxed text-[#5A5D65]">
+                  <p className="mt-2 text-base leading-relaxed text-[var(--pub-text-secondary)]">
                     {layer.description}
                   </p>
                   <LayerVisualPanel idx={idx} />
@@ -246,32 +257,35 @@ export function StickyArchitectureSection({
             return (
               <div
                 key={layer.step}
-                className="overflow-hidden rounded-xl border border-[#E8E8EA] bg-white"
+                className="overflow-hidden rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface)]"
               >
                 <button
                   type="button"
                   aria-expanded={open}
                   aria-controls={`layer-acc-${layer.step}`}
                   onClick={() => setMobileOpenIdx(open ? null : idx)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left"
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pub-accent)]"
                 >
                   <div>
-                    <div className="text-[13px] font-medium text-[#3B5BDB]">
+                    <div className="text-[13px] font-medium text-[var(--pub-accent)]">
                       Tầng {layer.step} · {layer.shortLabel}
                     </div>
-                    <div className="mt-0.5 text-base font-semibold text-[#1C1D1F]">
+                    <div className="font-display mt-0.5 text-base font-semibold text-[var(--pub-text)]">
                       {layer.title}
                     </div>
                   </div>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[#5A5D65] transition-transform duration-200 ${
+                    className={`h-4 w-4 shrink-0 text-[var(--pub-text-secondary)] transition-transform duration-200 ${
                       open ? "rotate-180" : ""
                     }`}
                   />
                 </button>
                 {open && (
-                  <div id={`layer-acc-${layer.step}`} className="border-t border-[#E8E8EA] px-4 pb-4 pt-3">
-                    <p className="text-sm leading-relaxed text-[#5A5D65]">
+                  <div
+                    id={`layer-acc-${layer.step}`}
+                    className="border-t border-[var(--pub-border)] px-4 pb-4 pt-3"
+                  >
+                    <p className="text-sm leading-relaxed text-[var(--pub-text-secondary)]">
                       {layer.description}
                     </p>
                     <LayerVisualPanel idx={idx} />

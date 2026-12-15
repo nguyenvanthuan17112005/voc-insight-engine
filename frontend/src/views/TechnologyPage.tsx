@@ -1,109 +1,163 @@
-﻿import { CheckCircle2, Cpu, Database, Lock, ShieldCheck } from "lucide-react";
-import { PublicPageFrame, SectionPill } from "@/components/landing/GridShell";
+﻿import { ArrowRight, Cpu, Database, EyeOff, Globe, History, Quote, Server, WifiOff } from "lucide-react";
+import { PublicPageFrame } from "@/components/landing/GridShell";
 import { PublicFooter, PublicHeader, type PublicRoute } from "@/components/landing/PublicNav";
 
-const STACK_ITEMS = [
+const ARCHITECTURE_FLOW = [
   {
-    icon: Cpu,
-    title: "Máy chủ Python chuẩn (stdlib)",
-    sub: "Cổng API & xác thực nội bộ",
-    desc: "Phục vụ giao diện web, truy vấn cơ sở dữ liệu trực tiếp và kiểm soát phân quyền 3 vai trò phía máy chủ.",
+    icon: Globe,
+    title: "Trình duyệt",
+    sub: "Giao diện nội bộ",
+    desc: "Phân quyền 3 vai trò, gửi truy vấn và nhận dữ liệu đã che thông tin cá nhân.",
+  },
+  {
+    icon: Server,
+    title: "Máy chủ nội bộ",
+    sub: "Thư viện chuẩn Python",
+    desc: "Xử lý xác thực, kiểm tra đầu vào, che [PHONE]/[EMAIL]/[NAME] và đối chiếu số liệu.",
   },
   {
     icon: Database,
-    title: "Kho dữ liệu SQLite xác định",
+    title: "SQLite",
     sub: "Nguồn sự thật duy nhất",
-    desc: "Lưu trữ bản ghi gốc, nhãn đã kiểm duyệt, nhật ký thao tác và tính toán thống kê không qua ước lượng AI.",
-  },
-  {
-    icon: Lock,
-    title: "AI cục bộ (Ollama) & lớp kiểm tra",
-    sub: "Không gọi API bên ngoài",
-    desc: "Mô hình ngôn ngữ chạy cục bộ trên máy chủ nội bộ; mọi câu trả lời đều qua bước đối chiếu mã nguồn và số liệu.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Kiểm toán & bảo mật nhiều lớp",
-    sub: "Lưu vết đầy đủ",
-    desc: "Tự động che thông tin cá nhân, phát hiện prompt injection và ghi nhận mọi thay đổi nhãn theo vai trò.",
+    desc: "Lưu phản hồi gốc, nhãn đã duyệt, nhật ký thao tác và đếm thống kê xác định.",
   },
 ];
 
 const VERIFICATION_POINTS = [
-  "Không gửi dữ liệu khách hàng ra dịch vụ đám mây bên ngoài.",
-  "Không tự động huấn luyện lại mô hình từ thao tác sửa nhãn.",
-  "Giữ nguyên văn bản gốc để kiểm duyệt viên mở đối chiếu bất cứ lúc nào.",
-  "Ẩn số liệu các nhóm dưới 5 khách hàng đối với vai trò phân tích.",
+  { icon: WifiOff, text: "Không gửi dữ liệu khách hàng ra dịch vụ đám mây bên ngoài." },
+  { icon: History, text: "Không tự động huấn luyện lại mô hình từ thao tác sửa nhãn." },
+  { icon: Quote, text: "Giữ nguyên văn bản gốc để kiểm duyệt viên mở đối chiếu bất cứ lúc nào." },
+  { icon: EyeOff, text: "Ẩn số liệu các nhóm dưới 5 khách hàng đối với vai trò phân tích." },
 ];
 
 export function TechnologyPage({
+  dark,
+  onToggleDark,
   onNavigate,
   onOpenLogin,
   onEnterWorkspace,
 }: {
+  dark?: boolean;
+  onToggleDark?: () => void;
   onNavigate: (r: PublicRoute) => void;
   onOpenLogin: () => void;
   onEnterWorkspace: () => void;
 }) {
   return (
-    <div className="min-h-screen overflow-x-clip bg-white text-[#1C1D1F]">
+    <div className="pub-theme-root min-h-screen overflow-x-clip bg-[var(--pub-bg)] text-[var(--pub-text)]">
       <PublicHeader
         active="technology"
+        dark={dark}
+        onToggleDark={onToggleDark}
         onNavigate={onNavigate}
         onOpenLogin={onOpenLogin}
         onEnterWorkspace={onEnterWorkspace}
       />
 
       <main>
-        <section className="bg-white">
+        <section className="bg-[var(--pub-bg)]">
           <PublicPageFrame className="px-5 py-16 sm:px-8 sm:py-20">
-            <SectionPill>Công nghệ · Kiến trúc nội bộ</SectionPill>
-            <h1 className="mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.02em] sm:text-5xl sm:leading-[1.1]">
-              <span className="text-[#1C1D1F]">Hạ tầng tách lớp ổn định, </span>
-              <span className="text-[#6E717A]">không khóa chặt vào API trả phí</span>
-            </h1>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#5A5D65] sm:text-lg">
-              Hệ thống kết hợp máy chủ HTTP Python chuẩn (stdlib), lõi dữ liệu xác định SQLite và lớp phân loại tiếng Việt có kiểm soát giúp vận hành gọn nhẹ, minh bạch và dễ kiểm toán.
-            </p>
+            <div className="mx-auto max-w-3xl text-center">
+              <h1 className="font-display mx-auto max-w-3xl text-3xl font-semibold tracking-[-0.02em] text-[var(--pub-text)] [text-wrap:balance] sm:text-5xl sm:leading-[1.1]">
+                Chạy trên máy chủ nội bộ, AI cục bộ
+              </h1>
+              <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-[var(--pub-text-secondary)] sm:text-lg">
+                Hệ thống kết hợp máy chủ HTTP dùng thư viện chuẩn Python, kho dữ liệu SQLite và mô hình AI cục bộ giúp vận hành gọn nhẹ, minh bạch và dễ kiểm toán.
+              </p>
+            </div>
           </PublicPageFrame>
         </section>
 
-        <section className="border-t border-[#E8E8EA] bg-[#FAFAFA]">
+        <section className="border-t border-[var(--pub-border)] bg-[var(--pub-surface-2)]">
           <PublicPageFrame className="px-5 py-14 sm:px-8 sm:py-20">
-            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[#E8E8EA] bg-[#E8E8EA] md:grid-cols-2">
-              {STACK_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <article key={item.title} className="bg-white p-6 sm:p-8">
-                    <div className="flex items-center gap-3">
-                      <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8EA] bg-[#FAFAFA] text-[#3B5BDB]">
-                        <Icon className="h-4 w-4" />
+            {/* Simple Horizontal Architecture Flow: Trình duyệt -> Máy chủ nội bộ -> SQLite + AI cục bộ (Ollama) branch */}
+            <div className="rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface)] p-6 sm:p-8">
+              <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between md:gap-4">
+                {ARCHITECTURE_FLOW.map((node, idx) => {
+                  const Icon = node.icon;
+                  return (
+                    <div key={node.title} className="flex flex-1 flex-col md:flex-row md:items-start">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2.5">
+                          <Icon className="h-5 w-5 shrink-0 text-[var(--pub-text)]" strokeWidth={1.75} aria-hidden="true" />
+                          <h2 className="font-display text-lg font-semibold text-[var(--pub-text)]">
+                            {node.title}
+                          </h2>
+                        </div>
+                        <div className="mt-1 text-[13px] font-medium text-[var(--pub-accent)]">
+                          {node.sub}
+                        </div>
+                        <p className="mt-2 text-sm leading-relaxed text-[var(--pub-text-secondary)]">
+                          {node.desc}
+                        </p>
                       </div>
-                      <div>
-                        <h2 className="text-lg font-semibold text-[#1C1D1F]">{item.title}</h2>
-                        <div className="text-[13px] text-[#5A5D65]">{item.sub}</div>
-                      </div>
+                      {idx < ARCHITECTURE_FLOW.length - 1 && (
+                        <div className="my-2 flex items-center justify-center md:mx-3 md:my-0 md:pt-1" aria-hidden="true">
+                          <ArrowRight className="h-4 w-4 rotate-90 text-[var(--pub-text-muted)] md:rotate-0" strokeWidth={1.75} />
+                        </div>
+                      )}
                     </div>
-                    <p className="mt-4 text-base leading-relaxed text-[#5A5D65]">
-                      {item.desc}
-                    </p>
-                  </article>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              {/* Branch: AI cục bộ (Ollama) */}
+              <div className="mt-6 border-t border-[var(--pub-border)] pt-6">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3">
+                    <Cpu className="mt-0.5 h-5 w-5 shrink-0 text-[var(--pub-text)]" strokeWidth={1.75} aria-hidden="true" />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h3 className="font-display text-base font-semibold text-[var(--pub-text)]">
+                          Nhánh AI cục bộ (Ollama)
+                        </h3>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pub-border)] bg-[var(--pub-surface-2)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--pub-text-secondary)]">
+                          <WifiOff className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          không gửi dữ liệu ra ngoài
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--pub-text-secondary)]">
+                        Kết nối nội bộ tại 127.0.0.1 để gợi ý nhãn và trả lời tiếng&nbsp;Việt kèm mã trích dẫn, luôn qua bước kiểm tra khớp số liệu từ SQLite.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-10 rounded-xl border border-[#E8E8EA] bg-white p-6 sm:p-8">
-              <h2 className="text-lg font-semibold text-[#1C1D1F]">
+            <div className="mt-10 border-t border-[var(--pub-border)] pt-8">
+              <h2 className="font-display text-lg font-semibold text-[var(--pub-text)]">
                 Chu trình kiểm định &amp; lưu vết
               </h2>
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {VERIFICATION_POINTS.map((point) => (
-                  <div key={point} className="flex items-start gap-2.5 text-sm text-[#5A5D65]">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2B8A3E]" />
-                    <span>{point}</span>
-                  </div>
-                ))}
+                {VERIFICATION_POINTS.map((point) => {
+                  const PIcon = point.icon;
+                  return (
+                    <div key={point.text} className="flex items-start gap-2.5 text-sm text-[var(--pub-text-secondary)]">
+                      <PIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--pub-text)]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{point.text}</span>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--pub-border)] pt-8">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-[var(--pub-text)]">
+                  Bắt đầu làm việc trên Hệ thống Song Nhật
+                </h2>
+                <p className="mt-1 text-base text-[var(--pub-text-secondary)]">
+                  Đăng nhập để kiểm tra quy trình phân loại, che thông tin và Trợ lý AI cục bộ.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="min-h-11 cursor-pointer rounded-lg bg-[var(--pub-accent)] px-5 py-2.5 text-sm font-medium text-[var(--pub-accent-ink)] transition hover:bg-[var(--pub-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 md:min-h-0"
+              >
+                Đăng nhập
+              </button>
             </div>
           </PublicPageFrame>
         </section>
@@ -111,6 +165,8 @@ export function TechnologyPage({
 
       <PublicFooter
         active="technology"
+        dark={dark}
+        onToggleDark={onToggleDark}
         onNavigate={onNavigate}
         onOpenLogin={onOpenLogin}
         onEnterWorkspace={onEnterWorkspace}

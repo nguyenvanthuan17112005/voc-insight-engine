@@ -10,21 +10,18 @@
     </style>
     <script>
       try {
-        var h = window.location.hash || "";
-        var isPublic = h === "" || h === "#" || h === "#platform" || h === "#features" || h === "#technology" || h === "#about";
-        var isDark = localStorage.getItem("voc-theme") === "dark";
+        var savedTheme = localStorage.getItem("voc-theme");
+        var isDark = savedTheme === "dark" || (savedTheme === null && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
         if (isDark) {
           document.documentElement.classList.add("dark");
-        }
-        if (isPublic) {
-          document.documentElement.style.backgroundColor = "#FFFFFF";
         } else {
-          document.documentElement.style.backgroundColor = isDark ? "#0A0A0C" : "#F4F3EE";
+          document.documentElement.classList.remove("dark");
         }
+        document.documentElement.style.backgroundColor = isDark ? "#111318" : "#FAF9F6";
       } catch (e) {}
     </script>
   </head>
-  <body class="bg-[#F4F3EE] text-[#09090B] antialiased dark:bg-[#0A0A0C] dark:text-[#F4F4F5]">
+  <body class="bg-[#FAF9F6] text-[#0F172A] antialiased dark:bg-[#111318] dark:text-[#F4F4F5]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

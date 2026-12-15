@@ -4,20 +4,54 @@
 @layer base {
   :root {
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-display: "Space Grotesk", "Inter", sans-serif;
+    --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Public site light editorial grid tokens (see docs/design/public-tokens.md) */
-    --pub-bg: #ffffff;
-    --pub-surface: #fafafa;
-    --pub-border: #e8e8ea;
-    --pub-text: #1c1d1f;
-    --pub-text-secondary: #5a5d65;
-    --pub-text-muted: #8a8d94;
-    --pub-accent: #3b5bdb;
-    --pub-accent-soft: #eef2ff;
-    --pub-dark-band: #0f0f10;
+    /* Public site tokens synchronized with dashboard light & dark themes (see docs/design/public-tokens.md) */
+    --pub-bg: #faf9f6;
+    --pub-surface: #ffffff;
+    --pub-surface-2: #f1f5f9;
+    --pub-border: #e2e8f0;
+    --pub-text: #0f172a;
+    --pub-text-secondary: #475569;
+    --pub-text-muted: #64748b;
+    --pub-accent: #047857;
+    --pub-accent-hover: #059669;
+    --pub-accent-ink: #ffffff;
+    --pub-accent-soft: #ecfdf5;
+    --pub-positive: #059669;
+    --pub-negative: #e11d48;
+    --pub-neutral: #64748b;
+    --pub-priority: #d97706;
     --pub-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --pub-strip-bg: #0b0f0e;
+    --pub-strip-surface: #141a18;
+    --pub-strip-border: #27322d;
+    --pub-strip-text: #f4f4f5;
+    --pub-strip-muted: #a1b0a9;
+  }
+
+  .dark {
+    --pub-bg: #111318;
+    --pub-surface: #1b1f27;
+    --pub-surface-2: #161a21;
+    --pub-border: #27272a;
+    --pub-text: #f4f4f5;
+    --pub-text-secondary: #a1a1aa;
+    --pub-text-muted: #71717a;
+    --pub-accent: #10b981;
+    --pub-accent-hover: #34d399;
+    --pub-accent-ink: #09090b;
+    --pub-accent-soft: rgba(16, 185, 129, 0.12);
+    --pub-positive: #34d399;
+    --pub-negative: #fb7185;
+    --pub-neutral: #a1a1aa;
+    --pub-priority: #fbbf24;
+    --pub-strip-bg: #0d1210;
+    --pub-strip-surface: #161c1a;
+    --pub-strip-border: #2a3631;
+    --pub-strip-text: #f4f4f5;
+    --pub-strip-muted: #a1b0a9;
   }
 
   html {
@@ -227,7 +261,14 @@
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.pub-theme-root {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pub-theme-root {
+    transition: none;
+  }
   .animate-view-in,
   .voc-highlight-sweep,
   .voc-wave-bar,

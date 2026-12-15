@@ -74,7 +74,7 @@ export function VocStoryStage() {
     return (
       <>
         <span>{before}</span>
-        <mark className="rounded bg-[#FFF3BF] px-1.5 py-0.5 font-medium text-[#7C4A03]">
+        <mark className="rounded bg-[var(--pub-accent-soft)] px-1.5 py-0.5 font-medium text-[var(--pub-text)] underline decoration-[var(--pub-priority)] decoration-2 underline-offset-2">
           {item.evidenceSpan}
         </mark>
         <span>{after}</span>
@@ -88,15 +88,15 @@ export function VocStoryStage() {
       initial={reducedMotion ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: PUB_EASE }}
-      className="overflow-hidden rounded-xl border border-[#E8E8EA] bg-white shadow-[0_12px_40px_rgba(28,29,31,0.06)]"
+      className="overflow-hidden rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface)]"
     >
       {/* Window Chrome (3 dots + controls) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E8EA] bg-[#FAFAFA] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pub-border)] bg-[var(--pub-surface-2)] px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D4D4D8]" aria-hidden="true" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D4D4D8]" aria-hidden="true" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D4D4D8]" aria-hidden="true" />
-          <span className="ml-2 text-[13px] font-medium text-[#5A5D65]">
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--pub-border)]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--pub-border)]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--pub-border)]" aria-hidden="true" />
+          <span className="ml-2 text-[13px] font-medium text-[var(--pub-text-secondary)]">
             Song Nhật · Không gian làm việc (Minh họa)
           </span>
         </div>
@@ -116,7 +116,7 @@ export function VocStoryStage() {
                 }
               }}
               aria-label={finished ? "Xem lại" : paused ? "Tiếp tục" : "Tạm dừng"}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E8E8EA] bg-white px-3 py-1 text-[13px] font-medium text-[#1C1D1F] transition duration-150 hover:bg-[#FAFAFA] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5BDB]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] px-3 py-1 text-[13px] font-medium text-[var(--pub-text)] transition duration-150 hover:bg-[var(--pub-surface-2)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)]"
             >
               {finished ? (
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -133,8 +133,8 @@ export function VocStoryStage() {
 
       {/* App Shell: Slim Left Sidebar + Main Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        <aside className="hidden border-r border-[#E8E8EA] bg-[#FAFAFA] p-4 lg:col-span-3 lg:block">
-          <div className="mb-3 text-[13px] font-semibold text-[#1C1D1F]">
+        <aside className="hidden border-r border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4 lg:col-span-3 lg:block">
+          <div className="mb-3 font-display text-[13px] font-semibold text-[var(--pub-text)]">
             Phân tích phản hồi
           </div>
           <div className="space-y-1 text-[13px]">
@@ -143,8 +143,8 @@ export function VocStoryStage() {
                 key={label}
                 className={`rounded-lg px-2.5 py-1.5 ${
                   i === 3
-                    ? "bg-[#EEF2FF] font-medium text-[#3B5BDB]"
-                    : "text-[#5A5D65]"
+                    ? "bg-[var(--pub-accent-soft)] font-medium text-[var(--pub-accent)]"
+                    : "text-[var(--pub-text-secondary)]"
                 }`}
               >
                 {label}
@@ -155,7 +155,11 @@ export function VocStoryStage() {
 
         <div className="p-4 sm:p-6 lg:col-span-9">
           {/* 5-step progress pills */}
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E8E8EA] pb-4" role="group" aria-label="5 bước xử lý phản hồi">
+          <div
+            className="flex flex-wrap items-center gap-1.5 border-b border-[var(--pub-border)] pb-4"
+            role="group"
+            aria-label="5 bước xử lý phản hồi"
+          >
             {STEPS.map((label, idx) => {
               const active = idx === stepIdx;
               const done = idx < stepIdx || reducedMotion;
@@ -169,10 +173,10 @@ export function VocStoryStage() {
                   }}
                   className={`cursor-pointer rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ${
                     active
-                      ? "bg-[#EEF2FF] text-[#3B5BDB]"
+                      ? "bg-[var(--pub-accent)] text-[var(--pub-accent-ink)]"
                       : done
-                        ? "bg-[#EBFBEE] text-[#1F6B30]"
-                        : "bg-[#F4F4F6] text-[#5A5D65] hover:text-[#1C1D1F]"
+                        ? "bg-[var(--pub-accent-soft)] text-[var(--pub-accent)]"
+                        : "bg-[var(--pub-surface-2)] text-[var(--pub-text-secondary)] hover:text-[var(--pub-text)]"
                   }`}
                 >
                   {label}
@@ -183,24 +187,24 @@ export function VocStoryStage() {
 
           <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12">
             {/* Feedback Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-[#E8E8EA] bg-[#FAFAFA] p-4 md:col-span-7">
+            <div className="flex flex-col justify-between rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4 md:col-span-7">
               <div>
                 <div className="flex items-center justify-between gap-2 text-[13px]">
-                  <span className="font-medium text-[#5A5D65]">
+                  <span className="font-medium text-[var(--pub-text-secondary)]">
                     {item.channel} · {item.id}
                   </span>
-                  <span className="rounded-md border border-[#E8E8EA] bg-white px-2 py-0.5 text-[12px] font-medium text-[#1C1D1F]">
+                  <span className="rounded-md border border-[var(--pub-border)] bg-[var(--pub-surface)] px-2 py-0.5 text-[12px] font-medium text-[var(--pub-text)]">
                     {item.deviceCode}
                   </span>
                 </div>
 
-                <p className="mt-3 text-base leading-relaxed text-[#1C1D1F]">
+                <p className="mt-3 text-base leading-relaxed text-[var(--pub-text)]">
                   <span>{item.rawPrefix}</span>
-                  <span className="rounded bg-[#E8E8EA] px-1.5 py-0.5 font-mono text-[13px] font-medium text-[#1C1D1F]">
+                  <span className="rounded bg-[var(--pub-border)] px-1.5 py-0.5 font-mono text-[13px] font-medium text-[var(--pub-text)]">
                     {isMasked ? "[KHÁCH HÀNG]" : item.piiName}
                   </span>
                   <span> · </span>
-                  <span className="rounded bg-[#E8E8EA] px-1.5 py-0.5 font-mono text-[13px] font-medium text-[#1C1D1F]">
+                  <span className="rounded bg-[var(--pub-border)] px-1.5 py-0.5 font-mono text-[13px] font-medium text-[var(--pub-text)]">
                     {isMasked ? "[PHONE]" : item.piiPhone}
                   </span>
                   {renderBodyText()}
@@ -208,22 +212,30 @@ export function VocStoryStage() {
 
                 {isTagged && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[13px] font-medium text-[#3B5BDB]">
+                    <span className="rounded-full bg-[var(--pub-accent-soft)] px-2.5 py-1 text-[13px] font-medium text-[var(--pub-accent)]">
                       {item.theme}
                     </span>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[13px] font-medium ${
-                        item.sentimentTone === "positive"
-                          ? "bg-[#EBFBEE] text-[#1F6B30]"
-                          : item.sentimentTone === "negative"
-                            ? "bg-[#FFF5F5] text-[#C92A2A]"
-                            : "bg-[#FFF9DB] text-[#9C4221]"
-                      }`}
-                    >
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pub-border)] bg-[var(--pub-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--pub-text)]">
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full"
+                        style={{
+                          backgroundColor:
+                            item.sentimentTone === "positive"
+                              ? "var(--pub-positive)"
+                              : item.sentimentTone === "negative"
+                                ? "var(--pub-negative)"
+                                : "var(--pub-priority)",
+                        }}
+                      />
                       {item.sentiment}
                     </span>
                     {item.priority && (
-                      <span className="rounded-full bg-[#FFF4E6] px-2.5 py-1 text-[13px] font-medium text-[#B45309]">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pub-border)] bg-[var(--pub-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--pub-text)]">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 rounded-full bg-[var(--pub-priority)]"
+                        />
                         Ưu tiên
                       </span>
                     )}
@@ -231,23 +243,29 @@ export function VocStoryStage() {
                 )}
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-[#E8E8EA] pt-3 text-[13px]">
-                <span className="text-[#5A5D65]">Minh họa ({sampleIdx + 1}/3)</span>
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--pub-border)] pt-3 text-[13px]">
+                <span className="text-[var(--pub-text-secondary)]">
+                  Minh họa ({sampleIdx + 1}/3)
+                </span>
                 {isApproved ? (
-                  <span className="inline-flex items-center gap-1 font-medium text-[#1F6B30]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[var(--pub-accent)]">
                     <CheckCircle2 className="h-4 w-4" /> Đã kiểm duyệt
                   </span>
                 ) : (
-                  <span className="text-[#5A5D65]">Chờ kiểm duyệt &amp; đối soát</span>
+                  <span className="text-[var(--pub-text-secondary)]">
+                    Chờ kiểm duyệt &amp; đối soát
+                  </span>
                 )}
               </div>
             </div>
 
             {/* 6 Fixed Topic Bars */}
-            <div className="rounded-xl border border-[#E8E8EA] bg-[#FAFAFA] p-4 md:col-span-5">
+            <div className="rounded-xl border border-[var(--pub-border)] bg-[var(--pub-surface-2)] p-4 md:col-span-5">
               <div className="mb-3 flex items-center justify-between text-[13px]">
-                <span className="font-semibold text-[#1C1D1F]">6 chủ đề cố định</span>
-                <span className="text-[#5A5D65]">Minh họa</span>
+                <span className="font-display font-semibold text-[var(--pub-text)]">
+                  6 chủ đề cố định
+                </span>
+                <span className="text-[var(--pub-text-secondary)]">Minh họa</span>
               </div>
 
               <div className="space-y-2.5">
@@ -257,24 +275,26 @@ export function VocStoryStage() {
                     <div key={topic.id} className="space-y-1">
                       <div
                         className={`truncate text-[13px] ${
-                          highlighted ? "font-semibold text-[#3B5BDB]" : "text-[#5A5D65]"
+                          highlighted
+                            ? "font-semibold text-[var(--pub-accent)]"
+                            : "text-[var(--pub-text-secondary)]"
                         }`}
                       >
                         {topic.label}
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#E8E8EA]">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--pub-border)]">
                         <div
                           className="h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${topic.barPct}%`,
                             backgroundColor:
                               topic.tone === "positive"
-                                ? "#2F9E44"
+                                ? "var(--pub-positive)"
                                 : topic.tone === "negative"
-                                  ? "#E03131"
+                                  ? "var(--pub-negative)"
                                   : topic.tone === "mixed"
-                                    ? "#F08C00"
-                                    : "#8A8D94",
+                                    ? "var(--pub-priority)"
+                                    : "var(--pub-neutral)",
                           }}
                         />
                       </div>

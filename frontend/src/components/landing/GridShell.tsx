@@ -11,8 +11,42 @@ export function PublicPageFrame({
   className?: string;
 }) {
   return (
-    <div className={`mx-auto max-w-[1200px] border-x border-[#E8E8EA] ${className}`}>
+    <div className={`mx-auto max-w-[1200px] ${className}`}>
       {children}
+    </div>
+  );
+}
+
+export function SceneLabel({
+  index,
+  label,
+  onAccent = false,
+  onDark = false,
+}: {
+  index: string;
+  label: string;
+  onAccent?: boolean;
+  onDark?: boolean;
+}) {
+  return (
+    <div
+      className={`inline-flex items-center gap-2 text-[13px] font-medium ${
+        onAccent
+          ? "text-emerald-100"
+          : onDark
+          ? "text-[#A1A1AA]"
+          : "text-[var(--pub-text-secondary)]"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 shrink-0 rounded-full ${
+          onAccent ? "bg-emerald-200" : onDark ? "bg-emerald-400" : "bg-[var(--pub-accent)]"
+        }`}
+      />
+      <span>
+        {index} / {label}
+      </span>
     </div>
   );
 }
@@ -28,8 +62,8 @@ export function SectionPill({
     <span
       className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-medium ${
         tone === "accent"
-          ? "bg-[#EEF2FF] text-[#3B5BDB]"
-          : "bg-[#F4F4F6] text-[#52555E]"
+          ? "bg-[var(--pub-accent-soft)] text-[var(--pub-accent)]"
+          : "bg-[var(--pub-surface-2)] text-[var(--pub-text-secondary)]"
       }`}
     >
       {children}
