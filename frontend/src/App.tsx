@@ -1,6 +1,5 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import {
   CopilotSkeleton,
   ListDetailSkeleton,
@@ -11,12 +10,39 @@ import {
   WorkspaceProgressBar,
   useDelayedLoading,
 } from "@/components/loading";
-import { FilterBar, type FilterState } from "@/components/layout/FilterBar";
-import { Sidebar } from "@/components/layout/Sidebar";
-import { Topbar, type DensityMode } from "@/components/layout/Topbar";
+import type { FilterState } from "@/components/layout/FilterBar";
+import type { DensityMode } from "@/components/layout/Topbar";
 import { Card } from "@/components/ui/card";
-import { apiRequest, clearSessionAuth, getSessionAuth, setSessionAuth } from "@/lib/api";
+
+const EvidenceDrawer = lazy(() =>
+  import("@/components/EvidenceDrawer").then((m) => ({ default: m.EvidenceDrawer })),
+);
+const FilterBar = lazy(() =>
+  import("@/components/layout/FilterBar").then((m) => ({ default: m.FilterBar })),
+);
+const Sidebar = lazy(() =>
+  import("@/components/layout/Sidebar").then((m) => ({ default: m.Sidebar })),
+);
+const Topbar = lazy(() =>
+  import("@/components/layout/Topbar").then((m) => ({ default: m.Topbar })),
+);
+import {
+  apiRequest,
+  getSessionAuth,
+  logoutSession,
+  restoreSession,
+  type VocSession,
+} from "@/lib/api";
+import {
+  isViewAllowedForRole,
+  normalizeFrontendRole,
+  parsePortalLocation,
+  resolvePostAuthDestination,
+  type GuideRoleId,
+  type GuideSectionId,
+} from "@/lib/portalRouting";
 import { ROLE_LABEL, label } from "@/lib/labels";
+import { cancelActiveSurfaceTransition, runSurfaceTransition } from "@/lib/surfaceTransition";
 import { VI_VN } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { AIProviderInfo, FeedbackItem, OverviewData, RoleType, ViewType } from "@/types/voc";
@@ -32,10 +58,6 @@ const IntakeView = lazy(() => import("@/views/IntakeView").then((m) => ({ defaul
 const ReportsView = lazy(() => import("@/views/ReportsView").then((m) => ({ default: m.ReportsView })));
 const GovernanceView = lazy(() => import("@/views/GovernanceView").then((m) => ({ default: m.GovernanceView })));
 const CopilotView = lazy(() => import("@/views/CopilotView").then((m) => ({ default: m.CopilotView })));
-const PlatformPage = lazy(() => import("@/views/PlatformPage").then((m) => ({ default: m.PlatformPage })));
-const FeaturesPage = lazy(() => import("@/views/FeaturesPage").then((m) => ({ default: m.FeaturesPage })));
-const TechnologyPage = lazy(() => import("@/views/TechnologyPage").then((m) => ({ default: m.TechnologyPage })));
-const AboutPage = lazy(() => import("@/views/AboutPage").then((m) => ({ default: m.AboutPage })));
 
 const prefetchWorkspace = () => {
   void import("@/views/OverviewView");
@@ -43,9 +65,6 @@ const prefetchWorkspace = () => {
 
 const PUBLIC_ROUTE_LABELS: Record<PublicRoute, string> = {
   landing: "Tổng quan",
-  platform: "Nền tảng",
-  features: "Tính năng",
-  technology: "Công nghệ",
   about: "Giới thiệu",
 };
 
@@ -70,11 +89,11 @@ function DelayedPublicFallback({ label }: { label: string }) {
     const t = window.setTimeout(() => setShow(true), 150);
     return () => window.clearTimeout(t);
   }, []);
-  if (!show) return <div className="min-h-screen bg-[#040605]" />;
+  if (!show) return <div className="min-h-screen bg-[var(--pub-bg)]" />;
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#040605]">
-      <VoiceWaveLoader size="lg" label={label} className="text-base font-medium text-zinc-100" />
-      <span className="text-sm text-zinc-400">Đang mở…</span>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--pub-bg)]">
+      <VoiceWaveLoader size="lg" label={label} className="text-base font-medium text-[var(--pub-text)]" />
+      <span className="text-sm text-[var(--pub-text-secondary)]">Đang mở…</span>
     </div>
   );
 }
@@ -90,33 +109,71 @@ const DEFAULT_FILTERS: FilterState = {
   page: 1,
 };
 
-type SurfaceMode = PublicRoute | "login" | "workspace";
+function MinimalSessionCheck() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setVisible(true), 150);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <div
+      data-testid="session-checking"
+      className="pub-theme-root flex min-h-screen items-center justify-center bg-[var(--pub-bg)] text-[var(--pub-text)]"
+    >
+      {visible && (
+        <span className="text-sm font-medium text-[var(--pub-text-secondary)]">
+          Đang kiểm tra phiên làm việc
+        </span>
+      )}
+    </div>
+  );
+}
+
+type SurfaceMode = PublicRoute | "login" | "workspace" | "unauthorized";
+type AuthStatus = "checking" | "authenticated" | "unauthenticated" | "unauthorized";
 
 export default function App() {
-  const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>(() => {
-    const sess = getSessionAuth();
-    const h = window.location.hash;
-    if (h === "#workspace") return sess ? "workspace" : "login";
-    if (h === "#login") return "login";
-    if (h === "#platform") return "platform";
-    if (h === "#features") return "features";
-    if (h === "#technology") return "technology";
-    if (h === "#about") return "about";
-    return "landing";
+  const initialParsed = parsePortalLocation(
+    typeof window !== "undefined" ? window.location.hash : "",
+  );
+  const [authStatus, setAuthStatus] = useState<AuthStatus>(() => {
+    const hasHint =
+      Boolean(getSessionAuth()) ||
+      (typeof document !== "undefined" && document.cookie.includes("voc_session"));
+    if (initialParsed.kind === "guide") {
+      return getSessionAuth() ? "authenticated" : "unauthenticated";
+    }
+    if (!hasHint && initialParsed.kind !== "workspace") {
+      return "unauthenticated";
+    }
+    return "checking";
   });
+  const [sessionUser, setSessionUser] = useState<VocSession | null>(() => getSessionAuth());
+  const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>(() => {
+    if (initialParsed.kind === "guide") return "landing";
+    return "login";
+  });
+  const [loginEnteredFromHome, setLoginEnteredFromHome] = useState(false);
+  const suppressHashSyncRef = useRef(false);
+  const [guideRole, setGuideRole] = useState<GuideRoleId>(() =>
+    initialParsed.kind === "guide" && initialParsed.guideRole ? initialParsed.guideRole : "admin",
+  );
+  const [guideScrollTarget, setGuideScrollTarget] = useState<GuideSectionId | null>(() =>
+    initialParsed.kind === "guide" ? initialParsed.section : null,
+  );
+  const pendingViewRef = useRef<ViewType | null>(
+    initialParsed.kind === "workspace" ? initialParsed.view : null,
+  );
   const [view, setView] = useState<ViewType>("overview");
   const [role, setRole] = useState<RoleType>(() => {
-    const r = getSessionAuth()?.role as string | undefined;
-    if (r === "admin") return "administrator";
-    if (r === "reviewer" || r === "analyst" || r === "administrator") return r;
-    return "administrator";
+    return normalizeFrontendRole(getSessionAuth()?.role) || "analyst";
   });
-  const [sessionNotice, setSessionNotice] = useState<string>(() =>
-    window.location.hash === "#workspace" && !getSessionAuth()
-      ? "Vui lòng đăng nhập để truy cập Intelligence Workspace."
-      : ""
-  );
-  const [dark, setDark] = useState<boolean>(() => localStorage.getItem("voc-theme") === "dark");
+  const [sessionNotice, setSessionNotice] = useState<string>("");
+  const [dark, setDark] = useState<boolean>(() => {
+    const saved = localStorage.getItem("voc-theme");
+    if (saved === "dark" || saved === "light") return saved === "dark";
+    return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  });
   const [density, setDensity] = useState<DensityMode>(
     () => (localStorage.getItem("voc_density") === "compact" ? "compact" : "comfortable")
   );
@@ -173,35 +230,169 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [surfaceMode]);
 
+  const clearWorkspaceData = useCallback(() => {
+    setOverview(null);
+    setExplorerData({ total: 0, items: [] });
+    setReviewQueue({ total_matching: 0, items: [] });
+    setIntakeData(null);
+    setReportsData(null);
+    setActionsList([]);
+    setGovData(null);
+    setProviders([]);
+    setEvalSummary(null);
+    setIntelData(null);
+    setDrawerItem(null);
+    setErrorMsg("");
+  }, []);
+
+  // Initial session restoration on mount (avoids flashing Login when a valid session exists)
+  useEffect(() => {
+    let cancelled = false;
+    const parsed = parsePortalLocation(window.location.hash);
+    const hasSessionHint =
+      Boolean(getSessionAuth()) ||
+      (typeof document !== "undefined" && document.cookie.includes("voc_session"));
+
+    if (!hasSessionHint && parsed.kind !== "workspace") {
+      setSessionUser(null);
+      setAuthStatus("unauthenticated");
+      if (parsed.kind === "root" || parsed.kind === "login") {
+        window.history.replaceState(null, "", "#login");
+        setSurfaceMode("login");
+      }
+      return;
+    }
+
+    restoreSession().then((res) => {
+      if (cancelled) return;
+      if (res.status === "authenticated") {
+        const canonicalRole = normalizeFrontendRole(res.session.role);
+        setSessionUser(res.session);
+        if (!canonicalRole) {
+          setAuthStatus("unauthorized");
+          if (parsed.kind === "root" || parsed.kind === "login" || parsed.kind === "workspace") {
+            setSurfaceMode("unauthorized");
+          }
+          return;
+        }
+        setRole(canonicalRole);
+        setAuthStatus("authenticated");
+        if (parsed.kind === "root" || parsed.kind === "login" || parsed.kind === "workspace") {
+          const requested = parsed.kind === "workspace" ? parsed.view : pendingViewRef.current;
+          const dest = resolvePostAuthDestination(canonicalRole, requested);
+          pendingViewRef.current = null;
+          setView(dest.view);
+          window.history.replaceState(null, "", `#workspace/${dest.view}`);
+          setSurfaceMode("workspace");
+          if (dest.deniedRequested) {
+            showToast("Bạn không có quyền truy cập mục vừa chọn. Đã chuyển về trang mặc định.");
+          }
+        }
+        return;
+      }
+
+      setSessionUser(null);
+      setAuthStatus("unauthenticated");
+
+      if (res.status === "unauthenticated") {
+        if (res.expired) {
+          setSessionNotice("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.");
+        } else if (parsed.kind === "workspace") {
+          setSessionNotice("Vui lòng đăng nhập để truy cập không gian làm việc.");
+        }
+      } else if (res.status === "network_error") {
+        setSessionNotice(res.message);
+      }
+
+      if (parsed.kind === "root" || parsed.kind === "login" || parsed.kind === "workspace") {
+        if (parsed.kind === "workspace") {
+          pendingViewRef.current = parsed.view;
+        }
+        window.history.replaceState(null, "", "#login");
+        setSurfaceMode("login");
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     const syncFromHash = () => {
-      const h = window.location.hash;
-      const sess = getSessionAuth();
-      if (h === "#workspace") {
-        if (sess) {
+      if (suppressHashSyncRef.current) {
+        suppressHashSyncRef.current = false;
+        return;
+      }
+      cancelActiveSurfaceTransition();
+      setLoginEnteredFromHome(false);
+      const parsed = parsePortalLocation(window.location.hash);
+      const hasSession = authStatus === "authenticated" && Boolean(getSessionAuth());
+
+      if (parsed.kind === "workspace") {
+        if (authStatus === "unauthorized") {
+          setSurfaceMode("unauthorized");
+          return;
+        }
+        if (hasSession) {
+          const dest = resolvePostAuthDestination(role, parsed.view);
+          setView(dest.view);
           setSurfaceMode("workspace");
+          if (dest.deniedRequested) {
+            window.history.replaceState(null, "", `#workspace/${dest.view}`);
+            showToast("Bạn không có quyền truy cập mục này.");
+          }
         } else {
-          setSessionNotice("Vui lòng đăng nhập để truy cập Intelligence Workspace.");
-          window.location.hash = "login";
+          pendingViewRef.current = parsed.view;
+          setSessionNotice("Vui lòng đăng nhập để truy cập không gian làm việc.");
+          window.history.replaceState(null, "", "#login");
           setSurfaceMode("login");
         }
-      } else if (h === "#login") {
-        setSurfaceMode("login");
-      } else if (h === "#platform") {
-        setSurfaceMode("platform");
-      } else if (h === "#features") {
-        setSurfaceMode("features");
-      } else if (h === "#technology") {
-        setSurfaceMode("technology");
-      } else if (h === "#about") {
-        setSurfaceMode("about");
-      } else {
+        return;
+      }
+
+      if (parsed.kind === "root") {
+        if (authStatus === "unauthorized") {
+          setSurfaceMode("unauthorized");
+        } else if (hasSession) {
+          const dest = resolvePostAuthDestination(role, null);
+          setView(dest.view);
+          window.history.replaceState(null, "", `#workspace/${dest.view}`);
+          setSurfaceMode("workspace");
+        } else {
+          window.history.replaceState(null, "", "#login");
+          setSurfaceMode("login");
+        }
+        return;
+      }
+
+      if (parsed.kind === "login") {
+        if (authStatus === "unauthorized") {
+          setSurfaceMode("unauthorized");
+        } else if (hasSession) {
+          const dest = resolvePostAuthDestination(role, pendingViewRef.current);
+          pendingViewRef.current = null;
+          setView(dest.view);
+          window.history.replaceState(null, "", `#workspace/${dest.view}`);
+          setSurfaceMode("workspace");
+        } else {
+          setSurfaceMode("login");
+        }
+        return;
+      }
+
+      if (parsed.kind === "guide") {
+        if (parsed.guideRole) {
+          setGuideRole(parsed.guideRole);
+        }
+        setGuideScrollTarget(parsed.section);
         setSurfaceMode("landing");
+        return;
       }
     };
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
-  }, []);
+  }, [authStatus, role]);
 
   const showToast = (msg: string) => {
     const id = Date.now() + Math.random();
@@ -300,82 +491,163 @@ export default function App() {
 
   useEffect(() => {
     const onExpired = () => {
+      clearWorkspaceData();
+      setAuthStatus("unauthenticated");
+      setSessionUser(null);
       setSessionNotice("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.");
-      window.location.hash = "login";
+      window.history.replaceState(null, "", "#login");
       setSurfaceMode("login");
     };
     window.addEventListener("voc:session-expired", onExpired);
     return () => window.removeEventListener("voc:session-expired", onExpired);
-  }, []);
+  }, [clearWorkspaceData]);
 
   const enterWorkspaceOrLogin = () => {
-    if (getSessionAuth()) {
-      window.location.hash = "workspace";
+    if (authStatus === "unauthorized") {
+      setSurfaceMode("unauthorized");
+      return;
+    }
+    if (authStatus === "authenticated" && getSessionAuth()) {
+      const dest = resolvePostAuthDestination(role, pendingViewRef.current);
+      pendingViewRef.current = null;
+      setView(dest.view);
+      window.location.hash = `workspace/${dest.view}`;
       setSurfaceMode("workspace");
     } else {
-      setSessionNotice("Vui lòng đăng nhập để truy cập Intelligence Workspace.");
+      setSessionNotice("Vui lòng đăng nhập để truy cập không gian làm việc.");
       window.location.hash = "login";
       setSurfaceMode("login");
     }
   };
 
-  const navigatePublic = (route: PublicRoute) => {
-    window.location.hash = route === "landing" ? "" : route;
-    window.scrollTo({ top: 0, behavior: "auto" });
-    setSurfaceMode(route);
+  const openGuideSection = (section: GuideSectionId, roleTab?: GuideRoleId) => {
+    if (roleTab) {
+      setGuideRole(roleTab);
+    }
+    setGuideScrollTarget(section);
+    if (roleTab) {
+      window.location.hash = `guide/${roleTab}`;
+    } else if (section === "help") {
+      window.location.hash = "help";
+    } else if (section === "questions") {
+      window.location.hash = "questions";
+    } else if (section === "roles") {
+      window.location.hash = "roles";
+    } else {
+      window.location.hash = "about";
+    }
+    setSurfaceMode("landing");
+  };
+
+  const navigatePublic = (_route: PublicRoute) => {
+    openGuideSection("top");
   };
 
   const openLogin = () => {
+    if (authStatus === "authenticated" && getSessionAuth()) {
+      enterWorkspaceOrLogin();
+      return;
+    }
+    if (surfaceMode === "landing") {
+      runSurfaceTransition("to-login", () => {
+        suppressHashSyncRef.current = true;
+        window.location.hash = "login";
+        setLoginEnteredFromHome(true);
+        setSurfaceMode("login");
+      });
+      return;
+    }
     window.location.hash = "login";
+    setLoginEnteredFromHome(false);
     setSurfaceMode("login");
   };
 
-  if (
-    surfaceMode === "landing" ||
-    surfaceMode === "platform" ||
-    surfaceMode === "features" ||
-    surfaceMode === "technology" ||
-    surfaceMode === "about"
-  ) {
+  const handleSelectView = (nextView: ViewType) => {
+    if (!isViewAllowedForRole(role, nextView)) {
+      showToast("Bạn không có quyền truy cập mục này.");
+      return;
+    }
+    setView(nextView);
+    window.location.hash = `workspace/${nextView}`;
+  };
+
+  const handleSignOut = async () => {
+    await logoutSession();
+    clearWorkspaceData();
+    pendingViewRef.current = null;
+    setAuthStatus("unauthenticated");
+    setSessionUser(null);
+    setSessionNotice("Bạn đã đăng xuất phiên làm việc.");
+    window.history.replaceState(null, "", "#login");
+    setSurfaceMode("login");
+    showToast("Đã đăng xuất phiên làm việc");
+  };
+
+  if (authStatus === "checking") {
+    return (
+      <MotionConfig reducedMotion="user">
+        <MinimalSessionCheck />
+      </MotionConfig>
+    );
+  }
+
+  if (surfaceMode === "unauthorized" || authStatus === "unauthorized") {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div
+          data-testid="unauthorized-state"
+          className="pub-theme-root flex min-h-screen items-center justify-center bg-[var(--pub-bg)] px-5 py-12 text-[var(--pub-text)]"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--pub-border)] bg-[var(--pub-surface)] p-7 shadow-sm">
+            <h1 className="font-display text-2xl font-semibold text-[var(--pub-text)]">
+              Tài khoản chưa được cấp quyền hợp lệ
+            </h1>
+            <p className="mt-3 text-[15px] leading-[1.6] text-[var(--pub-text-secondary)]">
+              Tài khoản{" "}
+              <span className="font-medium text-[var(--pub-text)]">
+                {sessionUser?.username || "hiện tại"}
+              </span>{" "}
+              chưa có vai trò phù hợp để truy cập không gian làm việc. Vui lòng liên hệ quản trị viên phụ trách hệ thống tại Song Nhật để kiểm tra quyền.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="min-h-11 cursor-pointer rounded-lg bg-[var(--pub-accent)] px-4 py-2.5 text-sm font-medium text-[var(--pub-accent-ink)] transition hover:bg-[var(--pub-accent-hover)]"
+              >
+                Đăng xuất
+              </button>
+              <button
+                type="button"
+                onClick={() => openGuideSection("top")}
+                className="min-h-11 cursor-pointer rounded-lg border border-[var(--pub-border)] bg-[var(--pub-bg)] px-4 py-2.5 text-sm font-medium text-[var(--pub-text)] transition hover:bg-[var(--pub-surface-2)]"
+              >
+                Hướng dẫn sử dụng
+              </button>
+            </div>
+          </div>
+        </div>
+      </MotionConfig>
+    );
+  }
+
+  if (surfaceMode === "landing" || surfaceMode === "about") {
     return (
       <MotionConfig reducedMotion="user">
         <RouteTransition routeKey={surfaceMode} targetLabel={PUBLIC_ROUTE_LABELS[surfaceMode]}>
           <Suspense fallback={<DelayedPublicFallback label={PUBLIC_ROUTE_LABELS[surfaceMode]} />}>
-            {surfaceMode === "landing" && (
-              <LandingPage
-                onNavigate={navigatePublic}
-                onOpenLogin={openLogin}
-                onEnterWorkspace={enterWorkspaceOrLogin}
-              />
-            )}
-            {surfaceMode === "platform" && (
-              <PlatformPage
-                onNavigate={navigatePublic}
-                onOpenLogin={openLogin}
-                onEnterWorkspace={enterWorkspaceOrLogin}
-              />
-            )}
-            {surfaceMode === "features" && (
-              <FeaturesPage
-                onNavigate={navigatePublic}
-                onOpenLogin={openLogin}
-                onEnterWorkspace={enterWorkspaceOrLogin}
-              />
-            )}
-            {surfaceMode === "technology" && (
-              <TechnologyPage
-                onNavigate={navigatePublic}
-                onOpenLogin={openLogin}
-                onEnterWorkspace={enterWorkspaceOrLogin}
-              />
-            )}
-            {surfaceMode === "about" && (
-              <AboutPage
-                onNavigate={navigatePublic}
-                onOpenLogin={openLogin}
-                onEnterWorkspace={enterWorkspaceOrLogin}
-              />
-            )}
+            <LandingPage
+              dark={dark}
+              onToggleDark={toggleDarkTheme}
+              onNavigate={navigatePublic}
+              onOpenLogin={openLogin}
+              onEnterWorkspace={enterWorkspaceOrLogin}
+              isAuthenticated={authStatus === "authenticated"}
+              activeGuideRole={guideRole}
+              onSelectGuideRole={setGuideRole}
+              scrollTarget={guideScrollTarget}
+              onClearScrollTarget={() => setGuideScrollTarget(null)}
+            />
           </Suspense>
         </RouteTransition>
       </MotionConfig>
@@ -386,27 +658,58 @@ export default function App() {
     return (
       <MotionConfig reducedMotion="user">
         <LoginPage
+          dark={dark}
+          enteredFromHome={loginEnteredFromHome}
+          onToggleDark={toggleDarkTheme}
           sessionNotice={sessionNotice}
           onPrefetch={() => {
             prefetchWorkspace();
-            const sess = getSessionAuth();
-            if (sess && !overview) {
-              apiRequest<OverviewData>("/api/overview", sess.role)
-                .then(setOverview)
-                .catch(() => {});
-            }
           }}
           onBackToSite={() => {
-            setSessionNotice("");
-            window.location.hash = "";
-            setSurfaceMode("landing");
+            runSurfaceTransition("to-home", () => {
+              suppressHashSyncRef.current = true;
+              setSessionNotice("");
+              setLoginEnteredFromHome(false);
+              openGuideSection("top");
+            });
           }}
-          onSuccess={(chosenRole, _username) => {
+          onOpenHelp={() => {
+            runSurfaceTransition("to-home", () => {
+              suppressHashSyncRef.current = true;
+              setSessionNotice("");
+              setLoginEnteredFromHome(false);
+              openGuideSection("help");
+            });
+          }}
+          onOpenGuideRole={(guideRoleId) => {
+            runSurfaceTransition("to-home", () => {
+              suppressHashSyncRef.current = true;
+              setSessionNotice("");
+              setLoginEnteredFromHome(false);
+              openGuideSection("roles", guideRoleId);
+            });
+          }}
+          onSuccess={(chosenRole, username) => {
+            const canonicalRole = normalizeFrontendRole(chosenRole);
             setSessionNotice("");
-            setRole(chosenRole);
-            window.location.hash = "workspace";
+            setSessionUser({ role: chosenRole, username });
+            if (!canonicalRole) {
+              setAuthStatus("unauthorized");
+              setSurfaceMode("unauthorized");
+              return;
+            }
+            const dest = resolvePostAuthDestination(canonicalRole, pendingViewRef.current);
+            pendingViewRef.current = null;
+            setRole(canonicalRole);
+            setAuthStatus("authenticated");
+            setView(dest.view);
+            window.history.replaceState(null, "", `#workspace/${dest.view}`);
             setSurfaceMode("workspace");
-            showToast(`Đã đăng nhập với vai trò ${label(ROLE_LABEL, chosenRole)}`);
+            if (dest.deniedRequested) {
+              showToast("Bạn không có quyền truy cập mục vừa chọn. Đã chuyển về trang mặc định.");
+            } else {
+              showToast(`Đã đăng nhập với vai trò ${label(ROLE_LABEL, canonicalRole)}`);
+            }
           }}
         />
       </MotionConfig>
@@ -417,62 +720,70 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     <div
       data-density={density}
-      className="flex min-h-screen bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#111318] dark:text-zinc-100"
+      className={`flex ${
+        view === "copilot" ? "h-dvh overflow-hidden" : "min-h-screen"
+      } bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#111318] dark:text-zinc-100`}
     >
       <div>
-        <Sidebar
-          view={view}
-          role={role}
-          overview={overview}
-          mobileOpen={mobileOpen}
-          collapsed={sidebarCollapsed}
-          loadingView={delayedContentDim ? view : null}
-          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-          onCloseMobile={() => setMobileOpen(false)}
-          onSelectView={setView}
-          onBackToSite={() => {
-            window.location.hash = "";
-            setSurfaceMode("landing");
-          }}
-          onSignOut={() => {
-            clearSessionAuth();
-            setSessionNotice("Bạn đã đăng xuất phiên làm việc.");
-            window.location.hash = "login";
-            setSurfaceMode("login");
-            showToast("Đã đăng xuất phiên làm việc");
-          }}
-        />
+        <Suspense fallback={null}>
+          <Sidebar
+            view={view}
+            role={role}
+            overview={overview}
+            mobileOpen={mobileOpen}
+            collapsed={sidebarCollapsed}
+            loadingView={delayedContentDim ? view : null}
+            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            onCloseMobile={() => setMobileOpen(false)}
+            onSelectView={handleSelectView}
+            onBackToSite={() => {
+              openGuideSection("top");
+            }}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar
-          view={view}
-          overview={overview}
-          dark={dark}
-          density={density}
-          loading={loading}
-          onToggleDark={toggleDarkTheme}
-          onToggleDensity={() => setDensity((d) => (d === "comfortable" ? "compact" : "comfortable"))}
-          onOpenMobile={() => setMobileOpen(true)}
-          onRefresh={loadView}
-          onGoReports={() => setView("reports")}
-          onGoExplorer={() => setView("explorer")}
-        />
+      <div className={`flex min-w-0 flex-1 flex-col ${view === "copilot" ? "min-h-0 overflow-hidden" : ""}`}>
+        <Suspense fallback={null}>
+          <Topbar
+            view={view}
+            overview={overview}
+            dark={dark}
+            density={density}
+            loading={loading}
+            onToggleDark={toggleDarkTheme}
+            onToggleDensity={() => setDensity((d) => (d === "comfortable" ? "compact" : "comfortable"))}
+            onOpenMobile={() => setMobileOpen(true)}
+            onRefresh={loadView}
+            onGoReports={() => setView("reports")}
+            onGoExplorer={() => setView("explorer")}
+          />
+        </Suspense>
         <WorkspaceProgressBar loading={loading} />
 
-        <main aria-busy={loading} className="w-full px-4 py-5 lg:px-7">
+        <main
+          aria-busy={loading}
+          className={
+            view === "copilot"
+              ? "ws-readable flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+              : "ws-readable w-full px-4 py-5 lg:px-7"
+          }
+        >
           <div role="status" aria-live="polite" className="sr-only">
             {loading ? `Đang tải ${VI_VN.nav[view]}…` : ""}
           </div>
 
           {(view === "overview" || view === "explorer") && (
-            <FilterBar
-              filters={filters}
-              overview={overview}
-              onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
-              onRefresh={loadView}
-              onReset={() => setFilters(DEFAULT_FILTERS)}
-            />
+            <Suspense fallback={null}>
+              <FilterBar
+                filters={filters}
+                overview={overview}
+                onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+                onRefresh={loadView}
+                onReset={() => setFilters(DEFAULT_FILTERS)}
+              />
+            </Suspense>
           )}
 
           {errorMsg && (
@@ -483,7 +794,11 @@ export default function App() {
 
           {view === "overview" && !overview && <OverviewSkeleton />}
 
-          <div className={delayedContentDim ? "opacity-60 transition-opacity duration-150" : "transition-opacity duration-150"}>
+          <div
+            className={`${
+              view === "copilot" ? "flex min-h-0 flex-1 flex-col " : ""
+            }${delayedContentDim ? "opacity-60 transition-opacity duration-150" : "transition-opacity duration-150"}`}
+          >
           <Suspense fallback={<ViewSkeleton view={view} />}>
             {view === "overview" && overview && (
               <OverviewView
@@ -571,21 +886,28 @@ export default function App() {
         </main>
       </div>
 
-      <EvidenceDrawer
-        item={drawerItem}
-        onClose={() => setDrawerItem(null)}
-        onCopyId={(id) => {
-          navigator.clipboard?.writeText(id);
-          showToast(VI_WORKSPACE.app.copiedRecordId(id));
-        }}
-      />
+      <Suspense fallback={null}>
+        <EvidenceDrawer
+          item={drawerItem}
+          onClose={() => setDrawerItem(null)}
+          onCopyId={(id) => {
+            navigator.clipboard?.writeText(id);
+            showToast(VI_WORKSPACE.app.copiedRecordId(id));
+          }}
+        />
+      </Suspense>
 
-      <div className="pointer-events-none fixed top-20 right-6 z-50 flex flex-col items-end gap-2">
+      {/* Bottom corner, away from the top bar and the filter bar's Apply/Reset buttons. The live region
+          is the container, so it exists before a message arrives and screen readers announce it. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+      >
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
               key={t.id}
-              aria-live="polite"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}

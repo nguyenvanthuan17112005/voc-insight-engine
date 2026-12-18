@@ -4,12 +4,119 @@
 @layer base {
   :root {
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-display: "Space Grotesk", "Inter", sans-serif;
+    --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Public site tokens — Light Mode (Song Nhat Editorial) */
+    --pub-bg: #f8f7f3;
+    --pub-surface: #ffffff;
+    --pub-surface-2: #f1f2ee;
+    --pub-surface-raised: #ffffff;
+    --pub-surface-hover: #edf3ef;
+    --pub-forest: #103c31;
+    --pub-sage: #edf3ef;
+    --pub-text: #101b18;
+    --pub-text-secondary: #4e5e57;
+    --pub-text-muted: #586860;
+    --pub-accent: #00684d;
+    --pub-accent-hover: #00553f;
+    --pub-accent-active: #004533;
+    --pub-accent-soft: #e3f2ec;
+    --pub-accent-ink: #ffffff;
+    --pub-border: #dde3dd;
+    --pub-border-strong: #bccbc2;
+    --pub-positive: #087555;
+    --pub-positive-soft: #e3f5eb;
+    --pub-positive-border: #b8dec9;
+    --pub-negative: #b83e40;
+    --pub-negative-soft: #fce8e9;
+    --pub-negative-border: #eabec2;
+    --pub-neutral: #5b6b63;
+    --pub-neutral-soft: #eef0ec;
+    --pub-warning: #96600a;
+    --pub-shadow-sm: 0 1px 2px rgba(20, 37, 31, 0.05);
+    --pub-shadow-md: 0 6px 18px -4px rgba(20, 37, 31, 0.08);
+    --pub-shadow-lg: 0 18px 48px -12px rgba(20, 37, 31, 0.14);
+    --pub-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --pub-pii-bg: #101a16;
+    --pub-pii-surface: #16221d;
+    --pub-pii-surface-2: #131d19;
+    --pub-pii-border: #2b3c34;
+    --pub-pii-text: #f1f5f2;
+    --pub-pii-secondary: #aebcb5;
+    --pub-strip-bg: #0c1210;
+    --pub-strip-surface: #16221d;
+    --pub-strip-border: #2b3c34;
+    --pub-strip-text: #f1f5f2;
+    --pub-strip-muted: #aebcb5;
+  }
+
+  .dark {
+    /* Public site tokens — Dark Mode (Deep Forest) */
+    --pub-bg: #0c1210;
+    --pub-surface: #16221d;
+    --pub-surface-2: #101a16;
+    --pub-surface-raised: #1c2c25;
+    --pub-surface-hover: #21372d;
+    --pub-forest: #103c31;
+    --pub-sage: #111d18;
+    --pub-text: #f1f5f2;
+    --pub-text-secondary: #aebcb5;
+    --pub-text-muted: #92a49a;
+    --pub-accent: #51d6a7;
+    --pub-accent-hover: #70e5bb;
+    --pub-accent-active: #38bc8e;
+    --pub-accent-soft: #163c30;
+    --pub-accent-ink: #08271d;
+    --pub-border: #2b3c34;
+    --pub-border-strong: #435b4d;
+    --pub-positive: #65dfa6;
+    --pub-positive-soft: #153c2c;
+    --pub-positive-border: #275e47;
+    --pub-negative: #ff8585;
+    --pub-negative-soft: #482327;
+    --pub-negative-border: #6f353b;
+    --pub-neutral: #aebcb5;
+    --pub-neutral-soft: #1c2c25;
+    --pub-warning: #f0bd65;
+    --pub-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
+    --pub-shadow-md: 0 10px 26px -6px rgba(0, 0, 0, 0.45);
+    --pub-shadow-lg: 0 20px 56px -12px rgba(0, 0, 0, 0.58);
+    --pub-pii-bg: #121d18;
+    --pub-pii-surface: #182620;
+    --pub-pii-surface-2: #14201b;
+    --pub-pii-border: #2e4239;
+    --pub-pii-text: #f1f5f2;
+    --pub-pii-secondary: #aebcb5;
+    --pub-strip-bg: #101a16;
+    --pub-strip-surface: #16221d;
+    --pub-strip-border: #2b3c34;
+    --pub-strip-text: #f1f5f2;
+    --pub-strip-muted: #aebcb5;
+  }
+
+  .pub-theme-root,
+  .pub-theme-root section,
+  .pub-theme-root header,
+  .pub-theme-root footer {
+    transition: background-color 240ms ease, color 180ms ease, border-color 200ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pub-theme-root,
+    .pub-theme-root section,
+    .pub-theme-root header,
+    .pub-theme-root footer {
+      transition: none !important;
+    }
   }
 
   html {
     scrollbar-gutter: stable;
+  }
+
+  html:has(.pub-theme-root) {
+    scrollbar-gutter: auto;
   }
 
   body {
@@ -215,7 +322,106 @@
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes vocFadeOutSoft {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes vocFadeInSoft {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vocDiagonalRevealLogin {
+  from {
+    clip-path: polygon(0 0, 0 0, -14% 100%, 0 100%);
+    opacity: 0.92;
+  }
+  to {
+    clip-path: polygon(0 0, 114% 0, 100% 100%, 0 100%);
+    opacity: 1;
+  }
+}
+
+@keyframes vocDiagonalRetractLogin {
+  from {
+    clip-path: polygon(0 0, 114% 0, 100% 100%, 0 100%);
+    opacity: 1;
+  }
+  to {
+    clip-path: polygon(0 0, 0 0, -14% 100%, 0 100%);
+    opacity: 0;
+  }
+}
+
+@keyframes vocMobileSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vocMobileSheetOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 901px) {
+  html[data-voc-transition="to-login"]::view-transition-old(root) {
+    z-index: 1;
+    animation: vocFadeOutSoft 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  html[data-voc-transition="to-login"]::view-transition-new(root) {
+    z-index: 2;
+    animation: vocDiagonalRevealLogin 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  html[data-voc-transition="to-home"]::view-transition-old(root) {
+    z-index: 2;
+    animation: vocDiagonalRetractLogin 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  html[data-voc-transition="to-home"]::view-transition-new(root) {
+    z-index: 1;
+    animation: vocFadeInSoft 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (max-width: 900px) {
+  html[data-voc-transition="to-login"]::view-transition-old(root),
+  html[data-voc-transition="to-home"]::view-transition-old(root) {
+    z-index: 1;
+    animation: vocMobileSheetOut 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  html[data-voc-transition="to-login"]::view-transition-new(root),
+  html[data-voc-transition="to-home"]::view-transition-new(root) {
+    z-index: 2;
+    animation: vocMobileSheetIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.pub-theme-root {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pub-theme-root {
+    transition: none;
+  }
   .animate-view-in,
   .voc-highlight-sweep,
   .voc-wave-bar,
@@ -227,11 +433,87 @@
     clip-path: none;
   }
   ::view-transition-old(root),
-  ::view-transition-new(root) {
+  ::view-transition-new(root),
+  html[data-voc-transition="to-login"]::view-transition-old(root),
+  html[data-voc-transition="to-login"]::view-transition-new(root),
+  html[data-voc-transition="to-home"]::view-transition-old(root),
+  html[data-voc-transition="to-home"]::view-transition-new(root) {
+    animation: none !important;
     animation-duration: 0ms;
   }
 }
 
 .animate-cursor {
   animation: blinkCursor 1s steps(1) infinite;
+}
+
+/* Readability in the workspace only (landing pages keep their own type scale).
+   Small helper text was 10–12px in light grey, hard to read on laptops and projectors. */
+.ws-readable .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.2rem;
+}
+.ws-readable .text-\[10px\],
+.ws-readable .text-\[11px\] {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+html:not(.dark) .ws-readable .text-slate-400 {
+  color: var(--color-slate-500);
+}
+html:not(.dark) .ws-readable .text-slate-500 {
+  color: var(--color-slate-600);
+}
+/* Grey text that has no dark: colour of its own would be too dim on the dark background. */
+.dark .ws-readable .text-slate-400:not([class*="dark:text-"]),
+.dark .ws-readable .text-slate-500:not([class*="dark:text-"]) {
+  color: var(--color-zinc-400);
+}
+.dark .ws-readable .dark\:text-zinc-500 {
+  color: var(--color-zinc-400);
+}
+.dark .ws-readable .dark\:text-zinc-400 {
+  color: var(--color-zinc-300);
+}
+
+/* Small red text: rose-600 on the light workspace background is about 4.4:1, just under WCAG AA.
+   One step darker in light mode only; dark mode keeps its own dark:text-rose-* colours. */
+html:not(.dark) .ws-readable .text-rose-600 {
+  color: var(--color-rose-700);
+}
+
+/* Thin, arrow-free scrollbars for chat log and sidebar navigation */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.dark .scroll-thin {
+  scrollbar-color: rgba(113, 113, 122, 0.55) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.65);
+}
+.dark .scroll-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(113, 113, 122, 0.55);
+}
+.dark .scroll-thin::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(161, 161, 170, 0.75);
+}
+.scroll-thin::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }

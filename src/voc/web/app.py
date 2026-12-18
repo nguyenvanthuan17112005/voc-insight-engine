@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 import socket
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from ..ai_client import (
     analyze_with_ai_fallback,
@@ -83,6 +83,7 @@ CONTENT_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
+    ".webp": "image/webp",
 }
 
 
@@ -240,8 +241,12 @@ def make_handler(store):
                 self._send_file(REACT_DIST_DIR / "index.html")
                 return
 
-            if (path.startswith("/assets/") or path.startswith("/showcase/") or path == "/songnhat-logo.svg") and REACT_DIST_DIR.exists():
-                rel = path.lstrip("/")
+            if (
+                path.startswith("/assets/")
+                or path.startswith("/songnhat/")
+                or path in ("/songnhat-logo.svg", "/og-image.png")
+            ) and REACT_DIST_DIR.exists():
+                rel = unquote(path).lstrip("/")
                 candidate = (REACT_DIST_DIR / rel).resolve()
                 if REACT_DIST_DIR.resolve() in candidate.parents and candidate.is_file():
                     self._send_file(candidate)
