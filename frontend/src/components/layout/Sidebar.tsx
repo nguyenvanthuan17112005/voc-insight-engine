@@ -21,6 +21,7 @@ import { SongNhatMark } from "@/components/brand/SongNhatLogo";
 import { VoiceWaveLoader } from "@/components/loading";
 import { Badge } from "@/components/ui/badge";
 import { label, ROLE_LABEL } from "@/lib/labels";
+import { isViewAllowedForRole } from "@/lib/portalRouting";
 import { VI_VN } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { OverviewData, RoleType, ViewType } from "@/types/voc";
@@ -77,7 +78,7 @@ export function Sidebar({
 
   const iconOnly = collapsed && isDesktop;
 
-  const navGroups: Array<{ groupLabel: string; items: NavItem[] }> = [
+  const rawGroups: Array<{ groupLabel: string; items: NavItem[] }> = [
     {
       groupLabel: "Phân tích & Theo dõi",
       items: [
@@ -115,6 +116,9 @@ export function Sidebar({
       ],
     },
   ];
+  const navGroups = rawGroups
+    .map((g) => ({ ...g, items: g.items.filter((item) => isViewAllowedForRole(role, item.id)) }))
+    .filter((g) => g.items.length > 0);
 
   useEffect(() => {
     if (!mobileOpen) return;

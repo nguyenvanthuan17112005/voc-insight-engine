@@ -1,3 +1,7 @@
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/vietnamese-400.css";
+import "@fontsource/jetbrains-mono/latin-600.css";
+import "@fontsource/jetbrains-mono/vietnamese-600.css";
 import {
   AlertTriangle,
   ArrowRight,
@@ -61,6 +65,13 @@ export function OverviewView({
     totalSentimentLabels > 0
       ? Number((((sentimentMap.positive || 0) / totalSentimentLabels) * 100).toFixed(1))
       : 0;
+  const aspectMap = overview.aspect_sentiment_overview;
+  const totalAspectLabels = Number(overview.units.total_aspect_labels ?? 0);
+  const hasAspectLabels = totalAspectLabels > 0 && Boolean(aspectMap);
+  const aspectPositivePct =
+    hasAspectLabels && totalAspectLabels > 0
+      ? Number((((aspectMap?.positive || 0) / totalAspectLabels) * 100).toFixed(1))
+      : 0;
 
   const reviewCoveragePct = Math.min(
     100,
@@ -101,9 +112,11 @@ export function OverviewView({
     },
     {
       id: "labels",
-      title: "Nhãn cảm xúc theo khía cạnh",
-      rawValue: totalSentimentLabels,
-      sub: `Tích cực ${positiveSharePct}% trên tổng nhãn`,
+      title: hasAspectLabels ? "Nhãn cảm xúc theo khía cạnh" : "Cảm xúc tổng thể theo phản hồi",
+      rawValue: hasAspectLabels ? totalAspectLabels : totalSentimentLabels,
+      sub: hasAspectLabels
+        ? `Tích cực ${aspectPositivePct}% trên tổng nhãn`
+        : `Tích cực ${positiveSharePct}% trên tổng phản hồi`,
       icon: <Tags className="h-4 w-4" />,
     },
   ];
@@ -191,14 +204,14 @@ export function OverviewView({
                   <Clock className="h-4 w-4" />
                 </span>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                  {VI_WORKSPACE.overview.unitReviewTitle}
+                  Cần kiểm duyệt
                 </h2>
               </div>
               <div className="mt-3 font-display text-3xl font-semibold tabular-nums text-slate-900 dark:text-zinc-50">
                 <AnimatedNumber value={overview.units.needs_review_items} />
               </div>
               <div className="mt-1.5 text-xs text-slate-600 dark:text-zinc-400">
-                Mục chờ kiểm duyệt · đã hoàn tất {formatNumberVi(overview.units.reviewed_items)}
+                Chưa kiểm duyệt: {formatNumberVi(overview.units.unreviewed_items ?? overview.units.needs_review_items)} · Đã duyệt: {formatNumberVi(overview.units.reviewed_items)}
               </div>
             </div>
             <Button

@@ -227,7 +227,7 @@ export function ExplorerView({
                     }`}
                   >
                     <p className="line-clamp-3 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
-                      {feedbackTextOrPlaceholder(primaryAspect?.evidence_span || it.text_preview)}
+                      {feedbackTextOrPlaceholder(it.text_preview || it.full_text)}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                       <span className="font-medium text-slate-700 dark:text-zinc-200">
@@ -287,7 +287,7 @@ export function ExplorerView({
                       >
                         <td className="max-w-[340px] px-4 py-3 align-top">
                           <p className="line-clamp-2 text-sm font-medium text-slate-900 dark:text-zinc-100">
-                            {feedbackTextOrPlaceholder(primaryAspect?.evidence_span || it.text_preview)}
+                            {feedbackTextOrPlaceholder(it.text_preview || it.full_text)}
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                             {!primaryAspect && (
@@ -410,7 +410,7 @@ export function ExplorerView({
                   className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-[14px] leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-[#13161D] dark:text-zinc-200"
                 >
                   <HighlightSpan
-                    text={feedbackTextOrPlaceholder(selected.text_preview || selected.aspects?.[0]?.evidence_span)}
+                    text={feedbackTextOrPlaceholder(selected.full_text || selected.text_preview)}
                     span={selected.aspects?.[activeAspectIdx]?.evidence_span}
                   />
                 </p>
@@ -447,9 +447,11 @@ export function ExplorerView({
                           {a.theme_label}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-slate-500 dark:text-zinc-400">
-                            {Math.round((a.confidence || 0) * 100)}% tin cậy
-                          </span>
+                          {a.confidence != null && (
+                            <span className="text-xs text-slate-500 dark:text-zinc-400">
+                              {Math.round(a.confidence * 100)}% tin cậy
+                            </span>
+                          )}
                           <Badge variant={sentVariant(a.sentiment)} className={pillBadge}>
                             {sentimentLabelVi(a.sentiment)}
                           </Badge>

@@ -82,7 +82,9 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
                 </tr>
               </thead>
               <tbody>
-                {(data.taxonomy || []).map((t: any) => (
+                {(data.taxonomy || []).map((t: any) => {
+                  const isMandatory = t.mandatory === true || t.mandatory === "yes";
+                  return (
                   <tr key={t.theme_id} className="border-b border-slate-100 dark:border-slate-800/70">
                     <td className="p-2 font-semibold">{t.theme_id}</td>
                     <td className="p-2">
@@ -93,10 +95,11 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
                         {t.theme_label_vi || THEME_LABELS[t.theme_name] || t.theme_name}
                       </div>
                     </td>
-                    <td className="p-2"><Badge variant={t.mandatory === "yes" ? "default" : "neutral"}>{t.mandatory === "yes" ? VI_WORKSPACE.governance.yes : VI_WORKSPACE.governance.no}</Badge></td>
+                    <td className="p-2"><Badge variant={isMandatory ? "default" : "neutral"}>{isMandatory ? VI_WORKSPACE.governance.yes : VI_WORKSPACE.governance.no}</Badge></td>
                     <td className="p-2 text-slate-500 dark:text-slate-400">{t.exclusions || "—"}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </CardContent>

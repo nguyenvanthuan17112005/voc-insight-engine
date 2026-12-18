@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/postbuild-gzip.mjs",
     "preview": "vite preview",
     "audit:ui": "node scripts/ui-audit.mjs"
   },

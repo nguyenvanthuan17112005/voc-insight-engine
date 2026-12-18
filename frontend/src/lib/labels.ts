@@ -155,6 +155,24 @@ export function formatPeriodVi(raw?: string | null): string {
   return s;
 }
 
+export const NEEDS_REVIEW_REASON_LABEL: Record<string, string> = {
+  no_supported_theme: "Không khớp chủ đề nào",
+  no_complaint_statement: "Không có phàn nàn",
+  no_complaint: "Không có phàn nàn",
+  exceeds_five_themes: "Vượt quá 5 chủ đề",
+  possible_sarcasm_or_contradiction: "Có thể mỉa mai hoặc mâu thuẫn",
+  possible_sarcasm: "Có thể mỉa mai",
+};
+
+export function needsReviewReasonLabelVi(raw?: string | null): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  if (Object.prototype.hasOwnProperty.call(NEEDS_REVIEW_REASON_LABEL, s)) {
+    return NEEDS_REVIEW_REASON_LABEL[s];
+  }
+  return s;
+}
+
 /**
  * Làm sạch mã quy chuẩn hoặc biệt ngữ do backend trả về trước khi hiển thị cho người dùng cuối.
  */

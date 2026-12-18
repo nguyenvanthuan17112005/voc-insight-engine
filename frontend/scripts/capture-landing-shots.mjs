@@ -26,38 +26,50 @@ async function waitForServer(url, timeoutMs = 25000) {
   throw new Error(`Timed out waiting for ${url}`);
 }
 
-async function blurSensitiveNumbersAndIds(page) {
-  await page.evaluate(() => {
-    const existing = document.getElementById("landing-shot-blur-style");
-    if (!existing) {
-      const style = document.createElement("style");
-      style.id = "landing-shot-blur-style";
-      style.textContent = `
-        [data-blur-shot="1"] {
-          filter: blur(6px) !important;
-          user-select: none !important;
-        }
-      `;
-      document.head.appendChild(style);
-    }
+async function waitForToastsToClear(page) {
+  await page.waitForTimeout(3500);
+  await page
+    .waitForFunction(() => {
+      const live = document.querySelector('[role="status"][aria-live="polite"]');
+      return !live || live.children.length === 0;
+    }, { timeout: 5000 })
+    .catch(() => {});
+}
 
-    // Blur numeric KPI values, counts, and DEMO- IDs in text nodes
+async function getMainCropRect(page, cropY, maxHeight = 760) {
+  const layout = await page.evaluate(() => {
+    const aside = document.querySelector("aside");
+    const asideRect = aside ? aside.getBoundingClientRect() : null;
+    const cropX = asideRect ? Math.round(asideRect.right) + 8 : 260;
+    return {
+      cropX,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  const width = Math.max(400, Math.round(layout.viewportWidth - layout.cropX - 8));
+  const y = Math.max(0, Math.round(cropY));
+  const height = Math.max(300, Math.min(maxHeight, layout.viewportHeight - y - 8));
+  return { x: layout.cropX, y, width, height };
+}
+
+async function getOverviewCropY(page) {
+  return page.evaluate(() => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const targets = [];
     let node;
     while ((node = walker.nextNode())) {
-      const text = node.nodeValue?.trim() || "";
-      if (!text) continue;
-      if (/DEMO-[A-Z0-9-]+/i.test(text) || /^\d+([.,]\d+)?%?$/.test(text) || /\b\d+\s*(phản hồi|vụ việc|khách hàng)\b/i.test(text)) {
-        const el = node.parentElement;
-        if (el && !el.closest("nav") && !el.closest("aside")) {
-          targets.push(el);
+      if ((node.nodeValue || "").includes("Số phản hồi hợp lệ")) {
+        let el = node.parentElement;
+        while (el && el !== document.body) {
+          const cs = getComputedStyle(el);
+          if (cs.display.includes("grid")) {
+            return Math.max(135, Math.round(el.getBoundingClientRect().top - 12));
+          }
+          el = el.parentElement;
         }
       }
     }
-    for (const el of targets) {
-      el.setAttribute("data-blur-shot", "1");
-    }
+    return 156;
   });
 }
 
@@ -97,7 +109,7 @@ async function main() {
   try {
     browser = await launchBrowser();
     const context = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
+      viewport: { width: 1440, height: 940 },
       deviceScaleFactor: 2,
     });
     const page = await context.newPage();
@@ -106,7 +118,7 @@ async function main() {
     await page.goto(`${BASE_URL}/#login`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: /Kiểm duyệt viên/i }).click();
     await page.waitForSelector("aside", { timeout: 15000 });
-    await page.waitForTimeout(800);
+    await waitForToastsToClear(page);
 
     const views = [
       { key: "overview", navText: "Tổng quan" },
@@ -121,18 +133,28 @@ async function main() {
       }, theme);
       await page.reload({ waitUntil: "networkidle" });
       await page.waitForSelector("aside", { timeout: 15000 });
-      await page.waitForTimeout(600);
+      await waitForToastsToClear(page);
 
       for (const view of views) {
         const navBtn = page.locator("aside button").filter({ hasText: view.navText }).first();
         await navBtn.click();
         await page.waitForTimeout(900);
-        await blurSensitiveNumbersAndIds(page);
-        await page.waitForTimeout(200);
 
+        let cropY = 72;
+        if (view.key === "overview") {
+          cropY = await getOverviewCropY(page);
+        } else if (view.key === "copilot") {
+          const promptBtn = page.getByRole("button", { name: /Khách phàn nàn gì nhiều nhất/i });
+          await promptBtn.click();
+          await page.waitForSelector('button[aria-label="Chép câu trả lời"]', { timeout: 30000 });
+          await page.waitForTimeout(600);
+          cropY = 64;
+        }
+
+        const clip = await getMainCropRect(page, cropY, 760);
         const filePath = path.join(outDir, `${view.key}-${theme}.png`);
-        await page.screenshot({ path: filePath, fullPage: false });
-        console.log(`Captured ${filePath}`);
+        await page.screenshot({ path: filePath, clip });
+        console.log(`Captured ${filePath} (clip=${JSON.stringify(clip)})`);
       }
     }
   } finally {

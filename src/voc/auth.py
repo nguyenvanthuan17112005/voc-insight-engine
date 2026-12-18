@@ -20,12 +20,20 @@ def normalize_role(role):
 
 
 def validate_production_security():
-    """SEC 07: Refuse startup in production if secret key is missing or weak."""
+    """SEC 07: Refuse startup in production if secret key is missing/weak, demo is enabled, or default passwords remain."""
     env = os.environ.get("VOC_ENV", "development").strip().lower()
     if env == "production":
         secret = os.environ.get("VOC_SECRET_KEY", "").strip()
         if len(secret) < 16 or secret in {"changeme", "default", "dev-secret"}:
             raise RuntimeError("SEC 07: VOC_SECRET_KEY (>=16 ký tự) bắt buộc khi chạy VOC_ENV=production.")
+        raw_demo = os.environ.get("VOC_DEMO_ACCOUNTS_ENABLED", "false").strip().lower()
+        if raw_demo in {"1", "true", "yes", "on"}:
+            raise RuntimeError("SEC 07: VOC_DEMO_ACCOUNTS_ENABLED phải tắt khi chạy VOC_ENV=production.")
+        weak_defaults = {"admin123", "reviewer123", "analyst123"}
+        for env_key in ("VOC_ADMIN_PASSWORD", "VOC_REVIEWER_PASSWORD", "VOC_ANALYST_PASSWORD"):
+            val = os.environ.get(env_key, "").strip()
+            if val and val in weak_defaults:
+                raise RuntimeError(f"SEC 07: {env_key} không được dùng mật khẩu mặc định khi chạy VOC_ENV=production.")
 
 
 def utc_now():
@@ -33,6 +41,8 @@ def utc_now():
 
 
 def demo_accounts_enabled():
+    if os.environ.get("VOC_ENV", "development").strip().lower() == "production":
+        return False
     raw = os.environ.get("VOC_DEMO_ACCOUNTS_ENABLED", "true").strip().lower()
     return raw not in {"0", "false", "no", "off"}
 

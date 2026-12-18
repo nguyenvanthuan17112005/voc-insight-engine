@@ -29,7 +29,7 @@ const VIEW_SUBTITLES: Record<ViewType, string> = {
   intake: "Nạp tệp phản hồi mới và kiểm tra các dòng bị cách ly.",
   reports: "Tạo, duyệt, xuất báo cáo và theo dõi hành động khắc phục.",
   governance: "Xem giới hạn vận hành, danh mục chủ đề và nhật ký thay đổi.",
-  copilot: "Hỏi đáp tiếng Việt trên dữ liệu thật kèm trích dẫn gốc.",
+  copilot: "Hỏi đáp tiếng Việt trên dữ liệu trong hệ thống kèm trích dẫn gốc.",
 };
 
 interface TopbarProps {

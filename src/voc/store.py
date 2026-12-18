@@ -1346,7 +1346,22 @@ class VocStore:
         if not isinstance(themes, list):
             raise ValueError("themes phải là danh sách.")
         cleaned = [str(t).strip() for t in themes if str(t).strip()]
+        valid_themes = {t["theme_name"] for t in load_taxonomy(self.config_dir) if t.get("theme_name")}
+        invalid_themes = [t for t in cleaned if t not in valid_themes]
+        if invalid_themes:
+            raise ValueError(f"Chủ đề không hợp lệ: {', '.join(invalid_themes)}")
         valid_sentiments = {"negative", "positive", "mixed", "neutral"}
+        if sentiment_hint is not None and str(sentiment_hint).strip() != "":
+            if not isinstance(sentiment_hint, str) or sentiment_hint.strip() not in valid_sentiments:
+                raise ValueError(f"Cảm xúc không hợp lệ: {sentiment_hint}")
+        if aspect_sentiments is not None:
+            if not isinstance(aspect_sentiments, dict):
+                raise ValueError("aspect_sentiments phải là object.")
+            for k, v in aspect_sentiments.items():
+                if str(k).strip() not in valid_themes:
+                    raise ValueError(f"Chủ đề trong aspect_sentiments không hợp lệ: {k}")
+                if v is not None and str(v).strip() != "" and str(v).strip().lower() not in valid_sentiments:
+                    raise ValueError(f"Cảm xúc trong aspect_sentiments không hợp lệ: {v}")
         override_reason = (reason or "").strip()
         override_role = (role or "analyst").strip().lower()
         now = _utc_now()
@@ -1507,7 +1522,7 @@ class VocStore:
             row = conn.execute("SELECT * FROM items WHERE id = ?", (int(item_id),)).fetchone()
         return self._serialize_item(row, role=role)
 
-    def get_summary(self, role="analyst", view_mode="shared"):
+    def get_summary(self, role="analyst", view_mode="shared", filter_fn=None):
         allow_restricted = _can_view_restricted(role)
         # SEC 04: Analysts ALWAYS get shared disclosure-controlled mode server-side
         enforce_shared = True if not allow_restricted else (str(view_mode or "shared").strip().lower() != "internal")
@@ -1526,6 +1541,9 @@ class VocStore:
 
         accepted = [i for i in all_items if i["status"] == "accepted"]
         quarantined = [i for i in all_items if i["status"] == "quarantined"]
+        if filter_fn is not None:
+            accepted = filter_fn(accepted)
+            quarantined = filter_fn(quarantined)
 
         units = count_units(accepted)
         labels_per_item = [i["themes"] for i in accepted]
@@ -1547,6 +1565,11 @@ class VocStore:
                 for i in matching_items
                 if (i.get("customer_key") or "").strip()
             }
+            distinct_cases = {
+                i["case_key"].strip()
+                for i in matching_items
+                if (i.get("case_key") or "").strip()
+            }
             sent_counts = {"positive": 0, "neutral": 0, "mixed": 0, "negative": 0}
             for item in matching_items:
                 s_val = ((item.get("aspect_sentiments") or {}).get(tname) or item.get("sentiment_hint") or "neutral").strip().lower()
@@ -1559,6 +1582,7 @@ class VocStore:
                 "count": hits,
                 "share_pct": theme_share(labels_per_item, tname, len(accepted)),
                 "distinct_customers": len(distinct_customers),
+                "distinct_cases": len(distinct_cases),
                 "sentiment_breakdown": sent_counts,
                 "suppressed": False,
                 "suppression_reason": "",
@@ -1692,6 +1716,11 @@ class VocStore:
 
         review_counts = {
             "pending": sum(1 for i in accepted if i["review_status"] == "pending"),
+            "needs_review": sum(
+                1
+                for i in accepted
+                if i["review_status"] == "pending" and (i.get("needs_review") or i.get("priority_flags"))
+            ),
             "approved": sum(1 for i in accepted if i["review_status"] == "approved"),
             "rejected": sum(1 for i in accepted if i["review_status"] == "rejected"),
         }

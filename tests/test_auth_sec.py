@@ -59,22 +59,20 @@ class AuthAndSec04Tests(unittest.TestCase):
             self._raw_req("POST", "/api/reset", {}, headers={"X-Voc-Role": "admin"})
         self.assertEqual(ctx.exception.code, 401)
 
-        # Public customer portal intake still works without employee session, forcing safe defaults
-        status, res = self._raw_req(
-            "POST",
-            "/api/intake/single",
-            {
-                "schema": "service_case_feedback",
-                "customer_key": "CUST-PUB-1",
-                "author_role": "staff",
-                "access_label": "restricted",
-                "text": "Báo giá rõ ràng, giao hàng đúng hẹn.",
-            },
-        )
-        self.assertEqual(status, 201)
-        created = res["created_items"][0]
-        self.assertEqual(created["author_role"], "customer")
-        self.assertEqual(created["access_label"], "internal")
+        # Unauthenticated POST /api/intake/single is rejected with 401 (Phase 1A SEC-001)
+        with self.assertRaises(HTTPError) as ctx:
+            self._raw_req(
+                "POST",
+                "/api/intake/single",
+                {
+                    "schema": "service_case_feedback",
+                    "customer_key": "CUST-PUB-1",
+                    "author_role": "staff",
+                    "access_label": "restricted",
+                    "text": "Báo giá rõ ràng, giao hàng đúng hẹn.",
+                },
+            )
+        self.assertEqual(ctx.exception.code, 401)
 
     def test_sec02_immediate_revocation_and_audit_log(self):
         admin_tok = self._login("admin", "admin123")

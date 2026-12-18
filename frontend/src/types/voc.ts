@@ -18,7 +18,7 @@ export interface AspectPrediction {
   evidence_span: string;
   span_start: number;
   span_end: number;
-  confidence: number;
+  confidence: number | null;
 }
 
 export interface FeedbackItem {
@@ -47,6 +47,7 @@ export interface ThemeMetric {
   theme_label: string;
   item_count: number | null;
   case_count: number | null;
+  customer_count?: number | null;
   item_share_pct: number | null;
   /** null when the theme is suppressed (SEC 04: fewer than 5 customers) */
   sentiment_breakdown: Record<string, number> | null;
@@ -77,10 +78,12 @@ export interface OverviewData {
     known_case_count: number;
     known_customer_count: number;
     needs_review_items: number;
+    unreviewed_items?: number;
     priority_flagged_items: number;
     reviewed_items: number;
     reviewed_coverage_pct: number;
     unknown_event_time_items: number;
+    total_aspect_labels?: number;
   };
   survey_nps: {
     available: boolean;
@@ -91,6 +94,7 @@ export interface OverviewData {
     nps_score: number | null;
   };
   sentiment_overview: Record<string, number>;
+  aspect_sentiment_overview?: Record<string, number>;
   channel_counts: Record<string, number>;
   theme_metrics: ThemeMetric[];
   regional_sentiment: Array<{

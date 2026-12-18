@@ -100,9 +100,10 @@ class UiFixesRegressionTests(unittest.TestCase):
         intake = adapters.build_intake_payload(self.store, "administrator")
         copilot = answer_copilot_safe(self.store, role="administrator", question="Tổng quan số lượng phản hồi và ưu tiên")
 
-        # Bug #5a: Overview needs_review matches Review Queue total_matching
+        # Bug #5a + BUS-002: Overview needs_review matches Review Queue total_matching, and unreviewed_items == 5
         self.assertEqual(ov["units"]["needs_review_items"], rq["total_matching"])
-        self.assertEqual(ov["units"]["needs_review_items"], 5)
+        self.assertEqual(ov["units"]["unreviewed_items"], rq["unreviewed_total"])
+        self.assertEqual(ov["units"]["unreviewed_items"], 5)
 
         # Bug #3: Intake reconciliation & quarantine_rows populated
         self.assertEqual(intake["quarantine_count"], 1)

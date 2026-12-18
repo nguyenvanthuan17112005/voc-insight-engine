@@ -142,8 +142,14 @@ const SESSION_KEY = "songnhat_voc_session";
 export interface VocSession {
   role: RoleType;
   username: string;
+  display_name?: string;
   token?: string;
 }
+
+export type SessionRestoreResult =
+  | { status: "authenticated"; session: VocSession }
+  | { status: "unauthenticated"; expired: boolean }
+  | { status: "network_error"; message: string };
 
 export function getSessionAuth(): VocSession | null {
   try {
@@ -165,6 +171,9 @@ export function setSessionAuth(session: VocSession): void {
 }
 
 export function clearSessionAuth(): void {
+  for (const key of Object.keys(tokenCache) as RoleType[]) {
+    delete tokenCache[key];
+  }
   try {
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
@@ -172,9 +181,89 @@ export function clearSessionAuth(): void {
   }
 }
 
+export async function restoreSession(): Promise<SessionRestoreResult> {
+  const stored = getSessionAuth();
+  const headers: Record<string, string> = {};
+  if (stored?.token) {
+    headers["Authorization"] = `Bearer ${stored.token}`;
+  }
+  try {
+    const res = await fetch("/api/auth/me", {
+      method: "GET",
+      credentials: "include",
+      headers,
+    });
+    if (res.status === 401) {
+      clearSessionAuth();
+      return { status: "unauthenticated", expired: Boolean(stored) };
+    }
+    if (!res.ok) {
+      return {
+        status: "network_error",
+        message: "Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra kết nối và thử lại.",
+      };
+    }
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data.role !== "string" || typeof data.username !== "string") {
+      clearSessionAuth();
+      return { status: "unauthenticated", expired: Boolean(stored) };
+    }
+    const session: VocSession = {
+      role: data.role as RoleType,
+      username: String(data.username),
+      display_name: typeof data.display_name === "string" ? data.display_name : undefined,
+      token: stored?.token,
+    };
+    if (session.token) {
+      tokenCache[session.role] = session.token;
+    }
+    setSessionAuth(session);
+    return { status: "authenticated", session };
+  } catch {
+    return {
+      status: "network_error",
+      message: "Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra kết nối và thử lại.",
+    };
+  }
+}
+
+export async function logoutSession(): Promise<void> {
+  const stored = getSessionAuth();
+  const headers: Record<string, string> = {};
+  if (stored?.token) {
+    headers["Authorization"] = `Bearer ${stored.token}`;
+  }
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      headers,
+    });
+  } catch {
+    // clear local session even if server is unreachable
+  } finally {
+    clearSessionAuth();
+  }
+}
+
+export async function fetchDemoAccountsEnabled(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/auth/demo-accounts", {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => null);
+    return Boolean(data?.enabled);
+  } catch {
+    return false;
+  }
+}
+
 export async function loginWithCredentials(username: string, password: string): Promise<VocSession> {
   const res = await fetch("/api/auth/login", {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: username.trim(), password }),
   });
@@ -191,6 +280,7 @@ export async function loginWithCredentials(username: string, password: string): 
   const session: VocSession = {
     role: data.role as RoleType,
     username: String(data.username || username.trim()),
+    display_name: typeof data.display_name === "string" ? data.display_name : undefined,
     token: data.token,
   };
   tokenCache[session.role] = session.token;
@@ -201,6 +291,7 @@ export async function loginWithCredentials(username: string, password: string): 
 export async function loginWithDemoAccount(username: string): Promise<VocSession> {
   const res = await fetch("/api/auth/demo-login", {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: username.trim() }),
   });
@@ -217,6 +308,7 @@ export async function loginWithDemoAccount(username: string): Promise<VocSession
   const session: VocSession = {
     role: data.role as RoleType,
     username: String(data.username || username.trim()),
+    display_name: typeof data.display_name === "string" ? data.display_name : undefined,
     token: data.token,
   };
   tokenCache[session.role] = session.token;
@@ -243,7 +335,7 @@ export async function apiRequest<T = any>(
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(url, { ...opts, headers });
+  const res = await fetch(url, { credentials: "include", ...opts, headers });
   if (res.status === 401) {
     clearSessionAuth();
     window.dispatchEvent(new CustomEvent("voc:session-expired"));
@@ -265,7 +357,7 @@ export async function downloadAuthorizedFile(
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(url, { headers });
+  const res = await fetch(url, { credentials: "include", headers });
   if (!res.ok) {
     throw new Error(`Không thể tải xuống (HTTP ${res.status})`);
   }

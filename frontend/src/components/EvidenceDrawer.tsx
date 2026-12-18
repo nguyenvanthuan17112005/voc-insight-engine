@@ -294,9 +294,11 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                           {sentimentLabelVi(a.sentiment)}
                         </Badge>
                       </div>
-                      <span className="text-xs tabular-nums text-slate-600 dark:text-zinc-300">
-                        {VI_WORKSPACE.evidence.confidencePrefix} {(a.confidence * 100).toFixed(0)}%
-                      </span>
+                      {a.confidence != null && (
+                        <span className="text-xs tabular-nums text-slate-600 dark:text-zinc-300">
+                          {VI_WORKSPACE.evidence.confidencePrefix} {(a.confidence * 100).toFixed(0)}%
+                        </span>
+                      )}
                     </div>
                     <div className="mt-1.5 text-sm text-slate-700 dark:text-zinc-300">
                       {snippet ? `“${snippet}”` : "Áp dụng cho toàn bộ phản hồi"}

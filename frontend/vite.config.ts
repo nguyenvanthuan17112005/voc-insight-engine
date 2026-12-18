@@ -1,10 +1,21 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
+function ogImageUrlPlugin(): Plugin {
+  return {
+    name: 'voc-og-image-url',
+    transformIndexHtml(html) {
+      const base = (process.env.VITE_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+      const ogUrl = base ? `${base}/og-image.png` : '/og-image.png';
+      return html.replace(/__OG_IMAGE_URL__/g, ogUrl);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), ogImageUrlPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

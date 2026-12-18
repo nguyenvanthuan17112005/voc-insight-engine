@@ -199,16 +199,27 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(d["min_customers_k"], 5)
         self.assertFalse(d["quote_preview_allowed"])
 
-        # Report created by analyst redacts verbatim quotes (SEC 04.5)
+        # SEC-003: Analyst cannot create report via POST /api/reports (403); Reviewer can (201)
+        with self.assertRaises(HTTPError) as ctx:
+            self._request(
+                "POST",
+                "/api/reports",
+                {"title": "Analyst Draft", "notes": "Test note"},
+                role="analyst",
+            )
+        self.assertEqual(ctx.exception.code, 403)
+
         status, rep = self._request(
             "POST",
             "/api/reports",
-            {"title": "Analyst Draft", "notes": "Test note"},
-            role="analyst",
+            {"title": "Reviewer Draft", "notes": "Test note"},
+            role="reviewer",
         )
         self.assertEqual(status, 201)
-        self.assertTrue(rep["citations"][0]["quote_redacted"])
-        self.assertIn("SEC 04", rep["citations"][0]["text"])
+        _, analyst_reps = self._request("GET", "/api/reports", role="analyst")
+        analyst_rep = next(r for r in analyst_reps["reports"] if r["id"] == rep["id"])
+        self.assertTrue(analyst_rep["citations"][0]["quote_redacted"])
+        self.assertIn("SEC 04", analyst_rep["citations"][0]["text"])
 
         # Analyst moves draft -> under_review, cannot approve (403); Reviewer can approve (200)
         status, ur_rep = self._request(
@@ -377,7 +388,7 @@ class WebAppTests(unittest.TestCase):
             status, res = self._request(
                 "POST",
                 "/api/lexicon/test",
-                {"text": "Phần giấy tờ thanh toán chưa khớp, gọi 0912345678 giúp tôi."},
+                {"text": "Phần giấy tờ thanh toán chưa khớp, gọi 0912345678 giúp tôi.", "use_ai": True},
                 role="analyst",
             )
             self.assertEqual(status, 200)

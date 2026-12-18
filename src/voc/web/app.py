@@ -5,16 +5,19 @@ Run:
 """
 import argparse
 import csv
+import gzip
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import logging
 import os
 from pathlib import Path
 import socket
 import time
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+import uuid
 
 from ..ai_client import (
     analyze_with_ai_fallback,
@@ -81,16 +84,27 @@ CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
+    ".map": "application/json; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
     ".md": "text/markdown; charset=utf-8",
     ".svg": "image/svg+xml",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
+    ".webp": "image/webp",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
 }
+_GZIP_TEXT_EXTS = {".js", ".css", ".html", ".svg", ".json", ".map", ".txt"}
+_GZIP_CACHE: dict[tuple[str, int, int], bytes] = {}
 
 
 def _core_strict_enabled():
     return os.environ.get("VOC_CORE_STRICT", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _public_intake_enabled():
+    return os.environ.get("VOC_PUBLIC_INTAKE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _extract_webhook_payload(body):
@@ -153,20 +167,52 @@ def make_handler(store):
                 for k, v in extra_headers:
                     self.send_header(k, v)
             self.end_headers()
-            self.wfile.write(raw)
+            if not getattr(self, "_head_only", False):
+                self.wfile.write(raw)
 
         def _send_file(self, path):
             if not path.exists() or not path.is_file():
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy tệp."})
                 return
-            raw = path.read_bytes()
-            ctype = CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
+            suffix = path.suffix.lower()
+            ctype = CONTENT_TYPES.get(suffix, "application/octet-stream")
+            req_path = urlparse(self.path).path
+            is_hashed_asset = req_path.startswith("/assets/") or "/assets/" in str(path).replace("\\", "/")
+            cache_control = "public, max-age=31536000, immutable" if is_hashed_asset else "no-cache"
+
+            accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
+            supports_gzip = "gzip" in accept_enc
+            is_text = suffix in _GZIP_TEXT_EXTS
+
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", cache_control)
+            if is_text:
+                self.send_header("Vary", "Accept-Encoding")
+
+            if is_text and supports_gzip:
+                gz_path = path.with_name(path.name + ".gz")
+                if gz_path.is_file():
+                    payload = gz_path.read_bytes()
+                else:
+                    st = path.stat()
+                    cache_key = (str(path), st.st_mtime_ns, st.st_size)
+                    payload = _GZIP_CACHE.get(cache_key)
+                    if payload is None:
+                        payload = gzip.compress(path.read_bytes(), 6)
+                        _GZIP_CACHE[cache_key] = payload
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                if not getattr(self, "_head_only", False):
+                    self.wfile.write(payload)
+                return
+
+            raw = path.read_bytes()
             self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(raw)
+            if not getattr(self, "_head_only", False):
+                self.wfile.write(raw)
 
         def _send_bytes(self, raw, ctype, filename=None):
             self.send_response(HTTPStatus.OK)
@@ -176,7 +222,8 @@ def make_handler(store):
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(raw)
+            if not getattr(self, "_head_only", False):
+                self.wfile.write(raw)
 
         def _read_json(self):
             length = int(self.headers.get("Content-Length", "0") or "0")
@@ -230,6 +277,13 @@ def make_handler(store):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
 
+        def do_HEAD(self):
+            self._head_only = True
+            try:
+                self.do_GET()
+            finally:
+                self._head_only = False
+
         def do_GET(self):
             parsed = urlparse(self.path)
             path = parsed.path
@@ -243,8 +297,12 @@ def make_handler(store):
                 self._send_file(REACT_DIST_DIR / "index.html")
                 return
 
-            if (path.startswith("/assets/") or path.startswith("/showcase/") or path == "/songnhat-logo.svg") and REACT_DIST_DIR.exists():
-                rel = path.lstrip("/")
+            if (
+                path.startswith("/assets/")
+                or path.startswith("/songnhat/")
+                or path in ("/songnhat-logo.svg", "/og-image.png")
+            ) and REACT_DIST_DIR.exists():
+                rel = unquote(path).lstrip("/")
                 candidate = (REACT_DIST_DIR / rel).resolve()
                 if REACT_DIST_DIR.resolve() in candidate.parents and candidate.is_file():
                     self._send_file(candidate)
@@ -285,7 +343,6 @@ def make_handler(store):
                                 "username": a["username"],
                                 "display_name": a["display_name"],
                                 "role": a["role"],
-                                "demo_password": a["password"],
                             }
                             for a in default_demo_credentials()
                         ]
@@ -376,7 +433,8 @@ def make_handler(store):
                     elif reports:
                         target_rep = reports[0]
                     if not target_rep:
-                        target_rep = store.create_report("Báo cáo VoC nội bộ", "", role=role)
+                        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không có báo cáo nào để xuất."})
+                        return
                     summary = target_rep.get("summary") or store.get_summary(role=role, view_mode="shared")
                     redact_contact = normalize_role(role) != "admin"
                     store.audit(sess["username"], role, "report.export", "report", target_rep["id"], 200, {"format": fmt})
@@ -511,6 +569,9 @@ def make_handler(store):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy đường dẫn: {path}"})
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception:
+                logging.exception("GET %s failed", path)
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Lỗi máy chủ nội bộ."})
 
         def do_PATCH(self):
             self.do_POST()
@@ -578,25 +639,7 @@ def make_handler(store):
                     self._send_json(HTTPStatus.OK, {"status": "logged_out"}, extra_headers=[("Set-Cookie", clear_cookie)])
                     return
 
-                # 2. Public Customer Portal submission & Webhook intake
-                if path == "/api/intake/single":
-                    body = self._read_json()
-                    sess = self._current_session()
-                    if sess:
-                        result = store.ingest_single_feedback(body, source_name="web_form", actor=sess["username"])
-                        store.audit(sess["username"], sess["role"], "intake.single", "batch", result["batch_id"], 201)
-                    else:
-                        # Public customer portal: enforce safe customer-only defaults server-side
-                        safe_body = {
-                            **body,
-                            "author_role": "customer",
-                            "access_label": "internal",
-                        }
-                        result = store.ingest_single_feedback(safe_body, source_name="customer_portal", actor="customer_portal")
-                        store.audit("customer_portal", "customer", "intake.customer_portal", "batch", result["batch_id"], 201)
-                    self._send_json(HTTPStatus.CREATED, result)
-                    return
-
+                # 2. Webhook intake
                 if path == "/api/webhook":
                     if _core_strict_enabled():
                         self._send_json(HTTPStatus.FORBIDDEN, {"error": "OPT: Webhook trực tiếp nằm ngoài phạm vi Core RFP."})
@@ -611,6 +654,39 @@ def make_handler(store):
                     mapped = _extract_webhook_payload(body)
                     result = store.ingest_single_feedback(mapped, source_name="webhook", actor="webhook")
                     store.audit("webhook", "system", "intake.webhook", "batch", result["batch_id"], 201)
+                    self._send_json(HTTPStatus.CREATED, result)
+                    return
+
+                # 2b. Optional Public Customer Portal (only when VOC_PUBLIC_INTAKE_ENABLED=true)
+                if path == "/api/intake/single":
+                    sess = self._current_session()
+                    if sess:
+                        body = self._read_json()
+                        result = store.ingest_single_feedback(body, source_name="web_form", actor=sess["username"])
+                        store.audit(sess["username"], sess["role"], "intake.single", "batch", result["batch_id"], 201)
+                        self._send_json(HTTPStatus.CREATED, result)
+                        return
+                    if not _public_intake_enabled():
+                        self._require_session()
+                        return
+                    body = self._read_json()
+                    safe_body = {
+                        k: v
+                        for k, v in (body or {}).items()
+                        if k not in {"record_id", "record_version", "customer_key", "extraction_time"}
+                    }
+                    safe_body.update(
+                        {
+                            "record_id": f"PUB-{uuid.uuid4().hex[:12].upper()}",
+                            "record_version": 1,
+                            "customer_key": "",
+                            "extraction_time": "",
+                            "author_role": "customer",
+                            "access_label": "internal",
+                        }
+                    )
+                    result = store.ingest_single_feedback(safe_body, source_name="customer_portal", actor="customer_portal")
+                    store.audit("customer_portal", "customer", "intake.customer_portal", "batch", result["batch_id"], 201)
                     self._send_json(HTTPStatus.CREATED, result)
                     return
 
@@ -677,6 +753,9 @@ def make_handler(store):
                     return
 
                 if path == "/api/sample/load":
+                    if normalize_role(role) != "admin" or not demo_accounts_enabled():
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin trong chế độ demo được nạp dữ liệu mẫu."})
+                        return
                     results = store.load_sample_data(actor=actor)
                     store.audit(actor, role, "intake.load_sample", "sample", "3_csvs", 201)
                     self._send_json(HTTPStatus.CREATED, {"loaded": len(results), "batches": results})
@@ -711,6 +790,9 @@ def make_handler(store):
                 if path.startswith("/api/items/") and path.endswith("/themes"):
                     parts = path.strip("/").split("/")
                     if len(parts) == 4 and parts[2].isdigit():
+                        if normalize_role(role) not in {"reviewer", "admin"}:
+                            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được sửa nhãn chủ đề."})
+                            return
                         item_id = int(parts[2])
                         body = self._read_json()
                         updated = store.update_themes(
@@ -728,8 +810,8 @@ def make_handler(store):
                         return
 
                 if path == "/api/reports":
-                    if normalize_role(role) not in {"analyst", "reviewer", "admin"}:
-                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Không có quyền tạo báo cáo."})
+                    if normalize_role(role) not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "SEC 01: Chỉ Reviewer hoặc Administrator được tạo báo cáo."})
                         return
                     body = self._read_json()
                     report = store.create_report(
@@ -1017,7 +1099,7 @@ def make_handler(store):
 
                 if path == "/api/lexicon/test":
                     body = self._read_json()
-                    use_ai = bool(body.get("use_ai", True))
+                    use_ai = bool(body.get("use_ai", False))
                     result = analyze_with_ai_fallback(
                         body.get("text") or "",
                         config_dir=store.config_dir,
@@ -1027,8 +1109,8 @@ def make_handler(store):
                     return
 
                 if path == "/api/ai/config":
-                    if normalize_role(role) not in {"reviewer", "admin"}:
-                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cấu hình kết nối AI."})
+                    if normalize_role(role) != "admin":
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin được cấu hình kết nối AI."})
                         return
                     body = self._read_json()
                     saved_cfg = save_ai_config(body, store.config_dir)

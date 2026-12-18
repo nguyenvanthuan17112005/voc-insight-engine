@@ -17,7 +17,7 @@ import { HighlightSpan } from "@/components/HighlightSpan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiRequest, channelLabelVi, displayOrUnknown, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
-import { feedbackTextOrPlaceholder, humanizeBackendText, label, ROLE_LABEL } from "@/lib/labels";
+import { feedbackTextOrPlaceholder, humanizeBackendText, label, needsReviewReasonLabelVi, ROLE_LABEL } from "@/lib/labels";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { FeedbackItem, RoleType } from "@/types/voc";
@@ -139,7 +139,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
     theme_label: THEME_LABELS.response_time,
     sentiment: "neutral",
     evidence_span: "",
-    confidence: 0,
+    confidence: null as number | null,
   };
   const activeEdit = activeItem
     ? edits[activeItem.record_id] || {
@@ -302,7 +302,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                       </motion.div>
                     )}
                     <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
-                      {feedbackTextOrPlaceholder(asp?.evidence_span || it.full_text)}
+                      {feedbackTextOrPlaceholder(it.full_text || it.text_preview)}
                     </p>
 
                     {asp && (
@@ -313,7 +313,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                         <Badge variant={sentVariant(asp.sentiment)} className={pillBadge}>
                           {sentimentLabelVi(asp.sentiment)}
                         </Badge>
-                        {asp.confidence !== undefined && (
+                        {asp.confidence != null && (
                           <span className="tabular-nums text-slate-600 dark:text-zinc-300">
                             {(asp.confidence * 100).toFixed(0)}% tin cậy
                           </span>
@@ -391,7 +391,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                 </div>
                 {activeItem.uncertainty_reason && (
                   <Badge variant="neutral" className={pillBadge}>
-                    Lý do: {activeItem.uncertainty_reason}
+                    Lý do: {needsReviewReasonLabelVi(activeItem.uncertainty_reason)}
                   </Badge>
                 )}
               </div>
@@ -432,9 +432,11 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
                           {sentimentLabelVi(a.sentiment)}
                         </Badge>
                       </div>
-                      <div className="mt-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
-                        Độ tin cậy: {(a.confidence * 100).toFixed(0)}%
-                      </div>
+                      {a.confidence != null && (
+                        <div className="mt-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
+                          Độ tin cậy: {(a.confidence * 100).toFixed(0)}%
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

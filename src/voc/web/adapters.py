@@ -81,17 +81,37 @@ def _serialize_frontend_item(item, role):
     display_text = mask_pii(raw_text) if allow_quotes else "[SEC 04: Nội dung chi tiết cần quyền Reviewer hoặc Administrator]"
     asp_map = item.get("aspect_sentiments") or {}
     spans = item.get("evidence_spans") or {}
+    ev_by_theme = {}
+    for ev in item.get("evidence") or []:
+        if isinstance(ev, dict):
+            ev_type = (ev.get("type") or "").strip().lower()
+            th = ""
+            if ev_type == "theme":
+                th = (ev.get("label") or ev.get("theme") or "").strip()
+            elif not ev_type:
+                th = (ev.get("theme") or ev.get("label") or "").strip()
+            qt = (ev.get("quote") or "").strip()
+            if th and qt and th not in ev_by_theme:
+                ev_by_theme[th] = {
+                    "quote": qt,
+                    "start": int(ev.get("start") or 0),
+                    "end": int(ev.get("end") or 0),
+                }
     aspects = []
     for t in item.get("themes") or []:
         sp = spans.get(t) or {}
+        ev_entry = ev_by_theme.get(t) or {}
+        raw_span = sp.get("span") or ev_entry.get("quote") or ""
+        ev_span = mask_pii(raw_span) if (allow_quotes and raw_span) else ""
+        conf_val = sp.get("confidence")
         aspects.append({
             "theme_id": t,
             "theme_label": THEME_LABELS_VI.get(t, t),
             "sentiment": asp_map.get(t) or item.get("sentiment_hint") or "neutral",
-            "evidence_span": sp.get("span") or "",
-            "span_start": int(sp.get("start") or 0),
-            "span_end": int(sp.get("end") or 0),
-            "confidence": float(sp.get("confidence") or 0.85),
+            "evidence_span": ev_span,
+            "span_start": int(sp.get("start") if "start" in sp else ev_entry.get("start") or 0) if allow_quotes else 0,
+            "span_end": int(sp.get("end") if "end" in sp else ev_entry.get("end") or 0) if allow_quotes else 0,
+            "confidence": float(conf_val) if conf_val is not None else None,
         })
     return {
         "id": item.get("id"),
@@ -106,8 +126,8 @@ def _serialize_frontend_item(item, role):
         "attribution_type": item.get("attribution_type") or "customer_attributed",
         "label_stage": "reviewed" if item.get("review_status") in {"approved", "rejected"} else "draft",
         "review_status": item.get("review_status") or "pending",
-        "needs_review": bool(item.get("review_status") == "pending" or item.get("needs_review")),
-        "uncertainty_reason": item.get("uncertainty_reason") or "",
+        "needs_review": bool(item.get("needs_review") or item.get("priority_flags")),
+        "uncertainty_reason": item.get("needs_review_reason") or item.get("uncertainty_reason") or "",
         "priority_flag": bool(item.get("priority_flags")),
         "priority_keywords": item.get("priority_flags") or [],
         "aspects": aspects,
@@ -118,11 +138,32 @@ def _serialize_frontend_item(item, role):
     }
 
 
+def _has_active_filters(params):
+    if not params:
+        return False
+    for key in ("period", "site", "channel", "product_id", "theme_id", "sentiment"):
+        val = (params.get(key) or ["all"])[0].strip().lower()
+        if val not in ("", "all"):
+            return True
+    if (params.get("priority_only") or ["false"])[0].strip().lower() in {"1", "true", "yes"}:
+        return True
+    if (params.get("q") or [""])[0].strip():
+        return True
+    return False
+
+
 def build_overview_payload(store, role, params=None):
     params = params or {}
-    summary = store.get_summary(role=role, view_mode="shared")
-    accepted = store.list_items(status="accepted", role=role)
-    quarantined = store.list_items(status="quarantined", role=role)
+    has_filters = _has_active_filters(params)
+    all_accepted = store.list_items(status="accepted", role=role)
+    all_quarantined = store.list_items(status="quarantined", role=role)
+    summary = store.get_summary(
+        role=role,
+        view_mode="shared",
+        filter_fn=(lambda items: _filter_items(items, params)) if has_filters else None,
+    )
+    accepted = _filter_items(all_accepted, params) if has_filters else all_accepted
+    quarantined = _filter_items(all_quarantined, params) if has_filters else all_quarantined
     raw_units = summary.get("units") or {}
     review_counts = summary.get("review_counts") or {}
     disclosure = summary.get("disclosure") or {}
@@ -131,18 +172,28 @@ def build_overview_payload(store, role, params=None):
     reviewed_items = sum(1 for i in accepted if i.get("review_status") in {"approved", "rejected"})
     unanalyzed_items = sum(1 for i in accepted if i.get("is_oversized")) + len(quarantined)
     analyzed_items = max(0, len(accepted) - sum(1 for i in accepted if i.get("is_oversized")))
-    item_count = int(raw_units.get("items") or len(accepted) or 0)
+    item_count = int(raw_units["items"] if "items" in raw_units else len(accepted))
     known_case_count = int(raw_units.get("cases") or 0)
     known_customer_count = int(raw_units.get("known_customers") or 0)
-    needs_review_items = int(
-        review_counts.get("pending")
+    unreviewed_items = int(
+        review_counts["pending"]
         if "pending" in review_counts
-        else (review_counts.get("needs_review") or sum(1 for i in accepted if i.get("review_status") == "pending"))
+        else sum(1 for i in accepted if i.get("review_status") == "pending")
+    )
+    needs_review_items = int(
+        review_counts["needs_review"]
+        if "needs_review" in review_counts
+        else sum(
+            1
+            for i in accepted
+            if i.get("review_status") == "pending" and (i.get("needs_review") or i.get("priority_flags"))
+        )
     )
     priority_flagged_items = int(summary.get("priority_count") or 0)
     reviewed_coverage_pct = round((reviewed_items / item_count) * 100, 1) if item_count > 0 else 0.0
 
     sentiment_overview = {"positive": 0, "neutral": 0, "mixed": 0, "negative": 0}
+    aspect_sentiment_overview = {"positive": 0, "neutral": 0, "mixed": 0, "negative": 0}
     channel_counts = {}
     site_buckets = {}
     period_sent = {}
@@ -150,6 +201,12 @@ def build_overview_payload(store, role, params=None):
         s = (it.get("sentiment_hint") or "neutral").lower()
         if s in sentiment_overview:
             sentiment_overview[s] += 1
+        asp_map = it.get("aspect_sentiments") or {}
+        for tname in it.get("themes") or []:
+            as_val = (asp_map.get(tname) or s or "neutral").strip().lower()
+            if as_val not in aspect_sentiment_overview:
+                as_val = "neutral"
+            aspect_sentiment_overview[as_val] += 1
         ch = (it.get("channel") or "Chưa rõ").strip() or "Chưa rõ"
         channel_counts[ch] = channel_counts.get(ch, 0) + 1
         site_name = (it.get("site") or "Chưa rõ").strip() or "Chưa rõ"
@@ -215,7 +272,8 @@ def build_overview_payload(store, role, params=None):
             "theme_id": tname,
             "theme_label": THEME_LABELS_VI.get(tname, tname),
             "item_count": None if suppressed else int(t.get("count") or 0),
-            "case_count": None if suppressed else int(t.get("distinct_customers") or 0),
+            "case_count": None if suppressed else int(t.get("distinct_cases") or 0),
+            "customer_count": None if suppressed else int(t.get("distinct_customers") or 0),
             "item_share_pct": None if suppressed else float(t.get("share_pct") or 0.0),
             "sentiment_breakdown": None if suppressed else (t.get("sentiment_breakdown") or {}),
             "suppressed": suppressed,
@@ -254,16 +312,19 @@ def build_overview_payload(store, role, params=None):
             "item_count": item_count,
             "known_case_count": known_case_count,
             "known_customer_count": known_customer_count,
+            "reviewed_items": reviewed_items,
             "reviewed_coverage_pct": reviewed_coverage_pct,
             "valid_feedback_items": item_count,
             "distinct_cases": known_case_count,
             "known_customers": known_customer_count,
             "needs_review_items": needs_review_items,
+            "unreviewed_items": unreviewed_items,
             "priority_flagged_items": priority_flagged_items,
             "unknown_event_time_items": unknown_event_time_items,
             "total_aspect_labels": sum(len(i.get("themes") or []) for i in accepted),
         },
         "sentiment_overview": sentiment_overview,
+        "aspect_sentiment_overview": aspect_sentiment_overview,
         "channel_counts": channel_counts,
         "regional_sentiment": regional_sentiment,
         "themes": themes_out,
@@ -283,10 +344,10 @@ def build_overview_payload(store, role, params=None):
         "trend_series": trend_series,
         "trend_unit": (trends_raw.get("granularity") if isinstance(trends_raw, dict) else None) or "month",
         "filter_options": {
-            "periods": sorted({(i.get("event_time") or "")[:7] for i in accepted if len(i.get("event_time") or "") >= 7}),
-            "channels": sorted({i.get("channel") or "unknown" for i in accepted}),
-            "sites": sorted({i.get("site") or "unknown" for i in accepted}),
-            "products": sorted({i.get("product_id") or "unknown" for i in accepted}),
+            "periods": sorted({(i.get("event_time") or "")[:7] for i in all_accepted if len(i.get("event_time") or "") >= 7}),
+            "channels": sorted({i.get("channel") or "unknown" for i in all_accepted}),
+            "sites": sorted({i.get("site") or "unknown" for i in all_accepted}),
+            "products": sorted({i.get("product_id") or "unknown" for i in all_accepted}),
         },
     }
 
@@ -322,10 +383,19 @@ def build_review_queue_payload(store, role, params):
     limit = max(1, min(100, int((params.get("limit") or ["25"])[0])))
     if mode == "unanalyzed":
         matching = [i for i in accepted if i.get("is_oversized")] + quarantined
-    else:
+    elif mode in {"unreviewed", "all_pending"}:
         matching = [i for i in accepted if i.get("review_status") == "pending"]
+    else:
+        matching = [
+            i
+            for i in accepted
+            if i.get("review_status") == "pending" and (i.get("needs_review") or i.get("priority_flags"))
+        ]
+    matching.sort(key=lambda i: (i.get("event_time") or "", int(i.get("id") or 0)), reverse=True)
+    matching.sort(key=lambda i: (0 if i.get("priority_flags") else 1, 0 if i.get("needs_review") else 1))
     return {
         "total_matching": len(matching),
+        "unreviewed_total": sum(1 for i in accepted if i.get("review_status") == "pending"),
         "priority_total": sum(1 for i in matching if i.get("priority_flags")),
         "unanalyzed_total": sum(1 for i in accepted if i.get("is_oversized")) + len(quarantined),
         "synthetic_notice": True,
@@ -462,13 +532,30 @@ def build_governance_payload(store, role):
     }
 
 
+def _extract_export_counts(summary):
+    s = summary or {}
+    units = s.get("units") or {}
+    manifest = s.get("manifest") or {}
+    review_counts = s.get("review_counts") or {}
+    counts = s.get("counts") or {}
+    return {
+        "valid_items": int(units["items"] if "items" in units else counts.get("valid_items", 0)),
+        "distinct_cases": int(units["cases"] if "cases" in units else counts.get("distinct_cases", 0)),
+        "distinct_customers": int(units["known_customers"] if "known_customers" in units else counts.get("distinct_customers", 0)),
+        "needs_review": int(review_counts["needs_review"] if "needs_review" in review_counts else counts.get("needs_review", 0)),
+        "priority_flagged": int(s["priority_count"] if "priority_count" in s else counts.get("priority_flagged", 0)),
+        "unanalyzed": int(manifest["unanalyzed"] if "unanalyzed" in manifest else counts.get("unanalyzed", 0)),
+        "quarantined": int(manifest["quarantined"] if "quarantined" in manifest else counts.get("quarantined", 0)),
+    }
+
+
 def render_report_csv(report, summary, redact_contact=True):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["section", "key", "value", "note"])
     w.writerow(["meta", "report_id", report.get("id"), f"status={report.get('status')}"])
     w.writerow(["meta", "notice", "synthetic_data", "Du lieu tong hop, khong nhung thong tin lien he"])
-    counts = (summary or {}).get("counts") or {}
+    counts = _extract_export_counts(summary)
     for k in ("valid_items", "distinct_cases", "distinct_customers", "needs_review", "priority_flagged", "unanalyzed", "quarantined"):
         w.writerow(["counts", k, counts.get(k, 0), "deterministic_sql"])
     for th in (summary or {}).get("themes") or []:
@@ -486,7 +573,7 @@ def render_report_csv(report, summary, redact_contact=True):
 
 
 def render_report_markdown(report, summary, redact_contact=True):
-    counts = (summary or {}).get("counts") or {}
+    counts = _extract_export_counts(summary)
     lines = [
         f"# Báo cáo VoC #{report.get('id')} — {report.get('title')}",
         "",

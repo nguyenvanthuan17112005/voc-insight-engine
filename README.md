@@ -1,78 +1,286 @@
-# SongNhat VoC Insight Engine (Unified Merged Edition)
+# Song Nhật — Phân tích phản hồi khách hàng
 
-Hệ thống phân tích Tiếng nói Khách hàng (**Voice of Customer Insight Engine**) hợp nhất cho **Công ty TNHH Song Nhật**, xây dựng từ lõi nghiệp vụ & bảo mật **Dự án B (`voc-insight-engine-trungnef1`)** kết hợp giao diện React 19 + mô-đun AI có rào chắn của **Dự án A (`voc-insight-engine-ttnam`)**, tuân thủ **RFP AI-12 Song Nhật**.
+**VoC Insight Engine** là công cụ nội bộ giúp Song Nhật đọc phản hồi khách hàng từ khảo sát, email và phiếu dịch vụ. Hệ thống tách từng ý trong một phản hồi theo chủ đề và cảm xúc, gắn cờ các phản ánh cần ưu tiên, đưa kết quả cho nhân viên kiểm duyệt và luôn cho phép đối chiếu với câu gốc.
+
+Toàn bộ hệ thống chạy trên máy nội bộ: backend Python, cơ sở dữ liệu SQLite, giao diện React. Không cần Internet và không gửi dữ liệu khách hàng ra ngoài.
+
+![Trang hướng dẫn nội bộ](docs/assets/readme/01-trang-chu.png)
 
 ---
 
-## 1. Kiến trúc hợp nhất
+## Mục lục
 
-- **Backend & Cơ sở dữ liệu (Core B)**: Python 3.11+ standard library + SQLite (`0` external pip dependencies) tại `src/voc/`.
-- **Frontend Workspace (UI A)**: React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + Apache ECharts tại `frontend/`, phục vụ trực tiếp dưới dạng SPA từ `frontend/dist/`.
-- **Lớp AI có rào chắn (`src/voc/ai/guarded_adapter.py`)**: Chạy **100% tại chỗ không cần API key** (`deterministic_rules` + `answer_copilot_safe` truy vấn trực tiếp SQLite), bọc các mô-đun AI phía sau:
-  - Che PII (`pii.mask_pii` — `SEC 03`)
-  - Phát hiện & đóng khung prompt injection (`pii.detect_prompt_injection`, `pii.frame_untrusted_text_for_ai` — `SEC 07`)
-  - Giới hạn token/pass (`<= 2` pass, `4.000` input / `600` output tokens — `DAT 03`, `NFR 05`)
-  - Quét cờ ưu tiên xác định độc lập trên toàn văn bản (`rules.scan_priority_only` — `ANL 05`)
-  - Chặn ranh giới loại trừ RFP (Customer 360, chấm điểm nhân viên, nguyên nhân gốc, gửi tin nhắn/CRM write-back — `DAT 04`, `ANL 04/08`, `SEC 08`).
+1. [Bài toán](#1-bài-toán)
+2. [Hệ thống làm được gì](#2-hệ-thống-làm-được-gì)
+3. [Giao diện](#3-giao-diện)
+4. [Ba vai trò và quyền hạn](#4-ba-vai-trò-và-quyền-hạn)
+5. [Kiến trúc](#5-kiến-trúc)
+6. [Vòng đời một phản hồi](#6-vòng-đời-một-phản-hồi)
+7. [Lớp phân tích AI](#7-lớp-phân-tích-ai)
+8. [Bảo vệ dữ liệu](#8-bảo-vệ-dữ-liệu)
+9. [Cài đặt và chạy](#9-cài-đặt-và-chạy)
+10. [Kiểm thử](#10-kiểm-thử)
+11. [Cấu trúc thư mục](#11-cấu-trúc-thư-mục)
+12. [Hạn chế hiện tại](#12-hạn-chế-hiện-tại)
 
-## 2. Phân quyền RBAC 3 vai trò (`SEC 01–02`)
+---
 
-Hệ thống chuẩn hóa đúng **3 vai trò** theo RFP và bỏ hoàn toàn việc tin header `X-Voc-Role` từ trình duyệt:
+## 1. Bài toán
 
-| Vai trò | Tài khoản Demo | Quyền chính |
+Phản hồi của khách hàng thường trộn nhiều ý trong cùng một câu, ví dụ:
+
+> "Báo giá **rõ ràng**, nhưng tôi phải **chờ quá lâu**."
+
+Nếu chỉ chấm một cảm xúc cho cả câu, lời khen về báo giá và lời phàn nàn về thời gian chờ sẽ triệt tiêu nhau. Hệ thống tách câu này thành hai khía cạnh:
+
+| Cụm từ trong câu gốc | Chủ đề | Cảm xúc |
 |---|---|---|
-| `administrator` | `administrator` / `admin123` | Quản trị hệ thống, cấu hình từ khóa/taxonomy, kiểm toán, đầy đủ quyền báo cáo & hành động |
-| `reviewer` | `reviewer` / `reviewer123` | Kiểm duyệt nhãn, phê duyệt/từ chối báo cáo (`INS 05`), cập nhật trạng thái hành động (`INS 06-07`) |
-| `analyst` | `analyst` / `analyst123` | Nạp & kiểm tra CSV, phân tích, tạo đề xuất hành động, xuất PDF/CSV bị che thông tin liên hệ (`403` với `/api/reports/generate` và các endpoint duyệt) |
+| "rõ ràng" | Độ rõ ràng báo giá | Tích cực |
+| "chờ quá lâu" | Thời gian phản hồi | Tiêu cực |
 
-## 3. Hướng dẫn chạy nhanh
+Mỗi nhãn đều kèm đoạn bằng chứng trong câu gốc, nên nhân viên kiểm duyệt có thể kiểm tra lại thay vì tin máy một cách mù quáng.
 
-### Chạy Backend + Frontend (Production Build)
+## 2. Hệ thống làm được gì
+
+- **Nạp dữ liệu** từ tệp CSV theo ba loại nguồn: khảo sát, phiếu dịch vụ, thư trao đổi. Dòng lỗi được cách ly để xử lý riêng.
+- **Che thông tin cá nhân** (số điện thoại, email, tên liên hệ) trước khi phân tích, và hiển thị theo quyền của từng vai trò.
+- **Phân tích theo khía cạnh**: gán chủ đề trong danh mục cố định và cảm xúc cho từng ý, kèm đoạn bằng chứng.
+- **Gắn cờ ưu tiên** cho các phản ánh có dấu hiệu rủi ro an toàn như chập điện, quá nhiệt hay cháy nổ.
+- **Hàng đợi kiểm duyệt**: mục ưu tiên đứng đầu. Nhân viên phê duyệt, sửa nhãn (bắt buộc ghi lý do) hoặc từ chối.
+- **Tổng quan và chủ đề**: số phản hồi, số vụ việc, phân bố cảm xúc theo khía cạnh, bộ lọc theo kỳ, chi nhánh, kênh.
+- **Báo cáo và sổ hành động**: tạo và xuất báo cáo (CSV, Markdown, PDF), ghi nhận hành động khắc phục kèm người phụ trách và hạn xử lý.
+- **Trợ lý phân tích AI**: trả lời câu hỏi tiếng Việt trên dữ liệu trong hệ thống, kèm trích dẫn để mở lại câu gốc.
+- **Trang hướng dẫn nội bộ**: giải thích hệ thống cho nhân viên mới. Mỗi vai trò có hướng dẫn từng bước trên ảnh màn hình thật.
+
+## 3. Giao diện
+
+| Trang hướng dẫn — giao diện tối | Hướng dẫn từng bước cho mỗi vai trò |
+|---|---|
+| ![Trang hướng dẫn, giao diện tối](docs/assets/readme/02-trang-chu-toi.png) | ![Hộp thoại Xem cách làm của Kiểm duyệt viên](docs/assets/readme/03-huong-dan-vai-tro.png) |
+
+| Đăng nhập | Tổng quan |
+|---|---|
+| ![Trang đăng nhập](docs/assets/readme/04-dang-nhap.png) | ![Màn Tổng quan](docs/assets/readme/05-tong-quan.png) |
+
+| Kiểm duyệt kết quả AI | Chủ đề và cảm xúc |
+|---|---|
+| ![Màn Kiểm duyệt AI](docs/assets/readme/06-kiem-duyet.png) | ![Màn Chủ đề và cảm xúc](docs/assets/readme/07-chu-de.png) |
+
+| Khám phá phản hồi |
+|---|
+| ![Màn Khám phá phản hồi](docs/assets/readme/08-kham-pha.png) |
+
+> Mọi ảnh được chụp trên **dữ liệu mẫu** (`data/seed/voc_demo.db`), không chứa dữ liệu khách hàng thật.
+
+Giao diện có chế độ sáng và tối, dùng font Inter cài cục bộ, hiển thị tốt từ màn hình 320 px đến 1440 px và tôn trọng thiết lập giảm chuyển động của hệ điều hành.
+
+## 4. Ba vai trò và quyền hạn
+
+| | Quản trị viên | Kiểm duyệt viên | Phân tích viên |
+|---|:---:|:---:|:---:|
+| Xem tổng quan, phản hồi, chủ đề, ưu tiên | ✅ | ✅ | ✅ |
+| Xem nội dung phản hồi chưa che | ✅ | ✅ | — (chỉ bản đã che) |
+| Nạp tệp phản hồi (màn Nhập liệu) | ✅ | ✅ | — |
+| Sửa nhãn chủ đề và cảm xúc | ✅ | ✅ | — |
+| Tạo và duyệt báo cáo | ✅ | ✅ | — |
+| Đề xuất hành động khắc phục | ✅ | ✅ | ✅ |
+| Dùng Trợ lý phân tích AI | ✅ | ✅ | ✅ |
+| Nạp dữ liệu mẫu, đổi cấu hình AI | ✅ | — | — |
+| Quản trị tài khoản, xem nhật ký | ✅ | Chỉ xem | — |
+
+Quyền được kiểm tra ở **backend** cho từng API, không dựa vào việc ẩn nút trên giao diện. Ma trận trên được chốt bằng test tự động trong `tests/test_rbac_matrix.py`.
+
+Tài khoản demo dùng khi chạy thử:
+
+| Vai trò | Tên đăng nhập | Mật khẩu |
+|---|---|---|
+| Quản trị viên | `administrator` | `admin123` |
+| Kiểm duyệt viên | `reviewer` | `reviewer123` |
+| Phân tích viên | `analyst` | `analyst123` |
+
+Khi chạy với `VOC_ENV=production`, tài khoản demo tự tắt và máy chủ từ chối khởi động nếu còn dùng mật khẩu mặc định.
+
+## 5. Kiến trúc
+
+```mermaid
+flowchart LR
+    subgraph Browser["Trình duyệt nội bộ"]
+        UI["React 19 + TypeScript<br/>Trang hướng dẫn · Đăng nhập · Không gian làm việc"]
+    end
+
+    subgraph Server["Máy chủ nội bộ (Python stdlib)"]
+        API["HTTP server<br/>src/voc/web/app.py"]
+        AUTH["Xác thực & phân quyền<br/>auth.py"]
+        CORE["Lõi nghiệp vụ<br/>validator · pii · rules · counting · reporting"]
+        AI["Lớp AI có rào chắn<br/>src/voc/ai/"]
+        MODEL["Mô hình cục bộ<br/>logistic regression (numpy)"]
+        LLM["LLM cục bộ (tùy chọn)<br/>chỉ chấp nhận localhost"]
+    end
+
+    DB[("SQLite<br/>data/runtime/voc_workspace.db")]
+
+    UI -- "HTTP / JSON" --> API
+    API --> AUTH
+    API --> CORE
+    CORE --> AI
+    AI --> MODEL
+    AI -. "văn bản đã che PII" .-> LLM
+    CORE <--> DB
+```
+
+| Thành phần | Công nghệ |
+|---|---|
+| Giao diện | React 19, TypeScript, Vite 6, Tailwind CSS 4, Apache ECharts, Motion |
+| Máy chủ | Python 3.11+ thư viện chuẩn (`http.server`), không dùng framework web |
+| Cơ sở dữ liệu | SQLite |
+| Phân loại | Luật từ khóa + logistic regression cục bộ (`numpy`) |
+| Trợ lý AI | Tổng hợp từ SQLite; LLM cục bộ qua Ollama là tùy chọn |
+| Đóng gói | Dockerfile, `render.yaml` |
+
+## 6. Vòng đời một phản hồi
+
+```mermaid
+flowchart TD
+    A["Tệp CSV<br/>khảo sát · phiếu dịch vụ · thư trao đổi"] --> B{"Kiểm tra cấu trúc"}
+    B -- "lỗi" --> Q["Cách ly dòng lỗi<br/>màn Nhập liệu"]
+    B -- "hợp lệ" --> C["Chuẩn hóa & che thông tin cá nhân"]
+    C --> D["Tách khía cạnh<br/>chủ đề + cảm xúc + đoạn bằng chứng"]
+    C --> E["Quét cờ ưu tiên an toàn"]
+    D --> F["Hàng đợi kiểm duyệt"]
+    E --> F
+    F -- "Phê duyệt / Sửa nhãn / Từ chối" --> G["Nhãn đã kiểm duyệt<br/>(lưu tách riêng với dự đoán AI)"]
+    G --> H["Tổng quan · Chủ đề · Trợ lý AI"]
+    H --> I["Báo cáo"]
+    H --> J["Sổ hành động<br/>người phụ trách · hạn xử lý · kết quả"]
+    F --> K[("Nhật ký thao tác")]
+```
+
+Dự đoán của AI và nhãn sau kiểm duyệt được lưu riêng, nên luôn biết nhãn nào do máy đề xuất và nhãn nào do người xác nhận.
+
+## 7. Lớp phân tích AI
+
+- **Chủ đề và cảm xúc**: luật từ khóa tiếng Việt kết hợp mô hình logistic regression huấn luyện cục bộ. Ở chế độ `hybrid` (mặc định), mô hình chỉ bổ sung nhãn khi đủ tự tin; trường hợp không chắc chắn được đánh dấu để người kiểm duyệt.
+- **Cờ ưu tiên**: quét độc lập trên toàn văn bản bằng luật cố định, không phụ thuộc mô hình.
+- **Trợ lý phân tích**: số liệu được tính từ SQLite, sau đó (nếu bật) LLM cục bộ diễn đạt lại. Câu trả lời luôn kèm trích dẫn để mở câu gốc. Trợ lý từ chối các yêu cầu ngoài phạm vi như chấm điểm nhân viên hoặc kết luận nguyên nhân gốc khi thiếu bằng chứng.
+- **Rào chắn**: che PII trước khi đưa vào mô hình, đóng khung văn bản không tin cậy để chống prompt injection, giới hạn token, chỉ chấp nhận LLM chạy trên `localhost`.
+
+Số đo hiện có trên **204 bản ghi tổng hợp** (chưa có nhãn do người gán độc lập):
+
+| Cấu hình | Theme macro-F1 | Aspect-sentiment macro-F1 |
+|---|---:|---:|
+| `rules_only` | 0,459 | 0,267 |
+| `model_only` | 0,816 | 0,858 |
+| `hybrid` (đang bật) | 0,559 | 0,563 |
+
+Các số này chỉ phản ánh dữ liệu tổng hợp và **chưa đủ để kết luận độ chính xác trên dữ liệu vận hành thật**. Chi tiết và lựa chọn cấu hình: [`docs/decisions/ai-config.md`](docs/decisions/ai-config.md).
+
+## 8. Bảo vệ dữ liệu
+
+- Chạy hoàn toàn trên máy nội bộ; mặc định không gọi dịch vụ bên ngoài.
+- Thông tin cá nhân được che trước khi phân tích và trước khi hiển thị cho Phân tích viên.
+- Nhóm có dưới 5 khách hàng bị ẩn số liệu chi tiết để tránh nhận diện ngược.
+- Phiên đăng nhập dùng cookie và token phía máy chủ; quản trị viên có thể thu hồi tài khoản.
+- Đăng nhập, kiểm duyệt nhãn, xuất báo cáo và thay đổi cấu hình được ghi vào nhật ký; Kiểm duyệt viên và Quản trị viên xem được nhật ký này.
+- Cổng gửi phản hồi ẩn danh **tắt mặc định** (`VOC_PUBLIC_INTAKE_ENABLED=false`).
+
+## 9. Cài đặt và chạy
+
+**Yêu cầu:** Python 3.11 trở lên, `numpy`, Node.js 20 trở lên.
 
 ```powershell
-# 1. Build Frontend React 19
+# 1. Cài phụ thuộc Python (chỉ cần numpy cho mô hình cục bộ)
+python -m pip install numpy
+
+# 2. Build giao diện
 cd frontend
 npm install
 npm run build
 cd ..
 
-# 2. Chạy Server hợp nhất (mặc định http://127.0.0.1:8000)
-$env:PYTHONPATH = "src"
-python -m voc.web.app --host 127.0.0.1 --port 8000
+# 3. Chạy máy chủ (lần đầu tự chép dữ liệu mẫu vào data/runtime/)
+python scripts/start_web.py
 ```
 
-### Các biến môi trường quan trọng
+Mở `http://127.0.0.1:8000`, bấm **Đăng nhập** và chọn một tài khoản demo.
 
-- `VOC_CORE_STRICT=true`: Khóa các route ngoài phạm vi Core (`OPT`) gồm `/customer` và `/api/webhook` (trả `403`).
-- `VOC_ENV=production` + `VOC_SECRET_KEY=<>=16_chars>`: Bắt buộc có secret mạnh khi chạy production (fail-closed theo `SEC 07`).
-- `VOC_AI_API_URL`: Tùy chọn cấu hình endpoint LLM cục bộ/ngoài (ví dụ Ollama tại chỗ; mặc định tắt/offline và luôn chỉ gửi văn bản đã ẩn PII).
-- Tính sẵn vector tìm kiếm ngữ nghĩa cho Trợ lý (chạy 1 lần với Ollama `bge-m3`): `$env:PYTHONPATH="src"; python scripts/warm_embeddings.py` (tùy chọn `--db <đường_dẫn_db>`).
-
-## 4. Giao diện, Tiếng Việt hóa & Hệ thống chuyển động
-
-- **Tiếng Việt hóa & số liệu nhất quán**: Ánh xạ hiển thị thống nhất qua `frontend/src/lib/labels.ts` và định dạng số nguyên `formatCount` (không hiện số thập phân khi đếm KPI hay tâm biểu đồ vòng ECharts).
-- **Trang chủ 6 phần "nhìn là hiểu" (`LandingPage`)**: `VocStoryStage`, `ProblemScatterStage`, `ProductGuidedShowcase`, `IsometricArchitectureVisual`, `PillarsDemoSection` và `FinaleWaveLine` dùng dữ liệu mẫu tĩnh khớp DB tại `frontend/src/data/landingSample.ts` (hạt nền `VocParticleField` chỉ giới hạn mờ ở Hero).
-- **Đăng nhập kể chuyện & thích ứng phần cứng**: Panel trái hiển thị câu phản hồi thật → che PII (`█`) → gắn nhãn (`LoginPage`) trên nền sóng `LoginHumanVoiceCanvas` có giảm tải thích ứng (`60 fps` ở CPU 4x + tắt GPU).
-- **Loading & độ ổn định bố cục**: `RouteTransition` quét dải sóng `<= 450ms` (không phủ đen khi đã có chunk), `WorkspaceProgressBar`, skeleton riêng theo từng trang (`OverviewSkeleton`, `ListDetailSkeleton`, `TableSkeleton`, `CopilotSkeleton`), duy nhất 1 vùng `role="status"`, CLS `< 0.002` và tuân thủ đầy đủ `prefers-reduced-motion`.
-
-## 5. Kiểm thử & Đánh giá trung thực
+Huấn luyện lại mô hình cục bộ (thư mục `models/` không nằm trong repo):
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m unittest discover -s tests -v
-python -m voc.cli eval-at03
-python scripts/benchmark_nfr.py --quick
+python scripts/train_local_model.py --db data/runtime/voc_workspace.db
 ```
 
-- **Unit & RFP Compliance Tests**: **56/56 tests pass** (`tests/test_merged_rfp_compliance.py`, `tests/test_ui_fixes.py` + toàn bộ suite Core B).
-- **AT 03 Safety Fixtures**: **60/60** ca an toàn đạt (`recall = 1.0`, `0` false positives trên 12 bẫy phủ định).
-- **NFR Quick Benchmark**: `NFR01` ~636.1 items/s, `NFR02` 0.167s, `NFR03` p95 0.0064s (`all_passed = true`).
-- **Lưu ý trung thực (`AT 01–02`)**: Dữ liệu mẫu kèm theo là **dữ liệu tổng hợp (Synthetic)** và **KHÔNG** đủ điều kiện nghiệm thu độc lập. Các chỉ số phân loại tự động trên dữ liệu mẫu nhỏ của A (~0.61 Theme / ~0.35 Sentiment) **CHƯA ĐẠT** ngưỡng RFP (`0.85` / `0.80`) và cần bộ `>= 600` mẫu thật do Song Nhật sở hữu để nghiệm thu chính thức.
+Phát triển giao diện với hot reload (cần máy chủ Python chạy song song):
 
-## 6. Tài liệu tham chiếu
+```powershell
+cd frontend
+npm run dev
+```
 
-- [docs/merge-decisions.md](docs/merge-decisions.md) — Quyết định kiến trúc & xử lý mâu thuẫn
-- [docs/rfp-traceability.csv](docs/rfp-traceability.csv) — Ma trận truy vết 56 mã RFP
-- [docs/api-mapping.md](docs/api-mapping.md) — Ánh xạ API giữa Frontend A & Core B
-- [docs/data-routes-and-subprocessors.md](docs/data-routes-and-subprocessors.md) — Luồng dữ liệu & danh sách Subprocessor (`SEC 05/08`)
-- [docs/known-issues.md](docs/known-issues.md) — Các vấn đề đã biết & giới hạn hiện tại
+### Biến môi trường
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `VOC_ENV` | `development` | Đặt `production` để bật kiểm tra bảo mật khi khởi động |
+| `VOC_SECRET_KEY` | — | Bắt buộc, tối thiểu 16 ký tự khi chạy production |
+| `VOC_DEMO_ACCOUNTS_ENABLED` | `true` | Bật tài khoản demo; luôn tắt khi production |
+| `VOC_ADMIN_PASSWORD`, `VOC_REVIEWER_PASSWORD`, `VOC_ANALYST_PASSWORD` | — | Mật khẩu thật cho ba vai trò |
+| `VOC_PUBLIC_INTAKE_ENABLED` | `false` | Cho phép gửi phản hồi không cần đăng nhập |
+| `VOC_CORE_STRICT` | `false` | Khóa các tính năng ngoài phạm vi lõi |
+
+## 10. Kiểm thử
+
+```powershell
+# Backend: 226 test (API, phân quyền, số liệu, bảo mật, trang chủ)
+$env:PYTHONPATH = "src"
+python -m unittest discover -s tests
+
+# Frontend: kiểm tra kiểu và build
+cd frontend
+npx tsc --noEmit
+npm run build
+```
+
+Một số nhóm test đáng chú ý:
+
+| Tệp | Nội dung |
+|---|---|
+| `tests/test_rbac_matrix.py` | Ma trận quyền từng API theo vai trò |
+| `tests/test_metrics_consistency.py` | Số liệu khớp nhau giữa Tổng quan, hàng đợi và báo cáo xuất ra |
+| `tests/test_auth_sec.py` | Đăng nhập, thu hồi phiên, cấu hình production |
+| `tests/test_homepage_f1_f3.py` | Ảnh trang hướng dẫn, chặn truy cập ngược thư mục, câu mẫu khớp engine |
+
+## 11. Cấu trúc thư mục
+
+```text
+.
+├── src/voc/                 # Backend Python
+│   ├── web/                 #   HTTP server và adapter cho giao diện
+│   ├── ai/                  #   Lớp AI có rào chắn, Trợ lý phân tích
+│   ├── auth.py              #   Đăng nhập, phiên, kiểm tra production
+│   ├── pii.py               #   Che thông tin cá nhân, chống prompt injection
+│   ├── rules.py             #   Luật chủ đề, cảm xúc, cờ ưu tiên
+│   ├── store.py             #   Truy cập SQLite, tổng hợp số liệu
+│   └── reporting.py         #   Báo cáo CSV, Markdown, PDF
+├── frontend/                # Giao diện React
+│   └── src/
+│       ├── views/           #   Các màn hình
+│       ├── components/      #   Thành phần giao diện, trang hướng dẫn
+│       └── lib/             #   API, nhãn tiếng Việt, định tuyến
+├── configs/                 # Danh mục chủ đề, từ khóa, cấu hình AI
+├── data/seed/               # Dữ liệu mẫu để chạy thử
+├── scripts/                 # Khởi động, huấn luyện, đánh giá
+├── tests/                   # Test backend
+└── docs/                    # Kiến trúc, quyết định, ảnh minh họa
+```
+
+## 12. Hạn chế hiện tại
+
+- Số đo độ chính xác mới dựa trên dữ liệu tổng hợp; cần một tập đánh giá do người gán nhãn độc lập.
+- Nhận diện tiếng Việt không dấu còn hạn chế.
+- Sổ hành động đã có người phụ trách, hạn xử lý và lý do quyết định, nhưng chưa có lịch sử từng lần đổi trạng thái.
+- Chưa có tệp `requirements.txt`; `numpy` cần được cài thủ công, kể cả trong Dockerfile.
+
+---
+
+Tài liệu liên quan: [Kiến trúc](docs/architecture.md) · [Quyết định cấu hình AI](docs/decisions/ai-config.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md)

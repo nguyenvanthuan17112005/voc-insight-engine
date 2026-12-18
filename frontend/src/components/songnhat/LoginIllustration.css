@@ -1,0 +1,31 @@
+.snv-art{
+  position:relative;isolation:isolate;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  color:#fffefa;overflow:hidden;padding:clamp(30px,3.35vw,55px);padding-bottom:clamp(26px,2.6vw,45px);
+  background:radial-gradient(ellipse at 57% 37%,#13664e 0,#08503f 29%,#073b31 59%,#082d26 100%);
+  border-radius:23px;text-align:left;font:400 16px/1.55 Inter,system-ui,sans-serif;
+}
+.snv-art *{box-sizing:border-box}
+.snv-art .snv-art-brand{min-height:38px}
+.snv-art .snv-slide:not([hidden]){display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%}
+.snv-art .snv-art-image{position:relative;min-height:180px}
+.snv-art img{position:absolute;inset:0;width:100%;max-width:520px;margin:auto;height:100%;max-height:425px;object-fit:contain;filter:drop-shadow(0 15px 14px #001e1880)}
+.snv-art .snv-slide:last-child img{max-width:73%;max-height:74%}
+.snv-art .snv-art-copy{min-height:132px}
+.snv-art .snv-art-copy p{margin:0 0 14px;font-size:clamp(25px,2.22vw,36px);letter-spacing:-.025em;font-weight:700;line-height:1.26;color:inherit;text-wrap:pretty}
+.snv-art .snv-art-copy span{font-size:clamp(15px,1.14vw,17px);display:block;max-width:43ch;color:#d4e8df;text-wrap:pretty}
+.snv-art .snv-art-copy em,.snv-art .snv-art-copy b{font:inherit;color:#8eeabf}
+.snv-art .snv-art-copy b{color:#ffa39b}
+.snv-art .snv-art-controls{display:flex;gap:10px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums;margin-top:18px}
+.snv-art .snv-art-controls span{margin-right:auto;letter-spacing:.04em}
+.snv-art button{background:none;display:grid;place-items:center;color:inherit;border:1px solid #ffffff70;border-radius:50%;height:44px;width:44px;padding:0;cursor:pointer}
+.snv-art button:hover{background:#ffffff15}
+.snv-art button:focus-visible{outline:3px solid white;outline-offset:3px}
+.snv-art button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:no-preference){
+  .snv-art .snv-slide:not([hidden]){animation:snv-slide-in .2s ease-out}
+  .snv-art[data-paused=true] .snv-slide:not([hidden]){animation-play-state:paused}
+  @keyframes snv-slide-in{from{opacity:.75;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(max-width:850px){
+  .snv-art{display:none}
+}
