@@ -1,14 +1,36 @@
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .venv/
-.env
 .pytest_cache/
 .ruff_cache/
-*.egg-info/
-.DS_Store
-.idea/
-.vscode/
-# Dữ liệu nhạy cảm: holdout, dữ liệu thật, khóa API
+
+# Secrets & local runtime state
+.env
+.env.*
+!.env.example
+*.db
+!data/seed/voc_demo.db
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+*.p12
+*.pfx
+data/runtime/
 data/holdout/
 data/private/
-*.key
+
+# Node & Vite build artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Logs & media outputs
+*.log
+*.mp4
+*.webm
+videos/
+docs/reference/**/output/
+docs/reference/**/artifacts/

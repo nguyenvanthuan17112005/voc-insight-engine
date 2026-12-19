@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Hệ thống nội bộ Song Nhật phân tích phản hồi khách hàng theo chủ đề, cảm xúc, mức ưu tiên và truy xuất nguyên văn có kiểm chứng."
+    />
+    <meta name="theme-color" content="#F8F7F3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0C1210" media="(prefers-color-scheme: dark)" />
+    <meta property="og:title" content="Song Nhật — Phân tích phản hồi khách hàng" />
+    <meta
+      property="og:description"
+      content="Hệ thống nội bộ Song Nhật phân tích phản hồi khách hàng theo chủ đề, cảm xúc, mức ưu tiên và truy xuất nguyên văn có kiểm chứng."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="__OG_IMAGE_URL__" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/songnhat-logo.svg" />
+    <title>Song Nhật — Phân tích phản hồi khách hàng</title>
+    <style>
+      html, body { margin: 0; }
+    </style>
+    <script>
+      try {
+        var savedTheme = localStorage.getItem("voc-theme");
+        var isDark = savedTheme === "dark" || (savedTheme === null && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (isDark) {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+        document.documentElement.style.backgroundColor = isDark ? "#0C1210" : "#F8F7F3";
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-[#F8F7F3] text-[#101B18] antialiased dark:bg-[#0C1210] dark:text-[#F1F5F2]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

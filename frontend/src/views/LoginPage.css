@@ -1,0 +1,805 @@
+/* Ported from Login-3D-Slider.html (.vocGate), strictly scoped under .vocGate */
+
+.vocGate {
+  --bg: #ffffff;
+  --input-bg: #ffffff;
+  --ink: #101b18;
+  --hint: #53635c;
+  --line: #dee4de;
+  --line-strong: #bccbc2;
+  --action: #00684d;
+  --action-hover: #00563f;
+  --paper: #f8f7f3;
+  --role-icon: #00684d;
+  --voc-icon-duo-opacity: 0.2;
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  justify-content: center;
+  overflow-x: clip;
+  padding: clamp(24px, 5.3vw, 110px);
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px Inter, Arial, sans-serif;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  transition: background-color 240ms ease, color 180ms ease;
+}
+
+.vocGate * {
+  box-sizing: border-box;
+}
+
+.vocGate.night {
+  --bg: #16221d;
+  --input-bg: #101a16;
+  --ink: #f1f5f2;
+  --line: #2b3c34;
+  --line-strong: #435b4d;
+  --hint: #aebcb5;
+  --action: #51d6a7;
+  --action-hover: #70e5bb;
+  --paper: #0c1210;
+  --role-icon: #51d6a7;
+  --voc-icon-duo-opacity: 0.22;
+}
+
+.vocGate .vocShell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, 1280px);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 38px;
+  box-shadow: var(--pub-shadow-lg, 0 20px 74px #00191028);
+  padding: 10px;
+  min-height: clamp(665px, 81svh, 905px);
+  transition: background-color 240ms ease, border-color 200ms ease;
+}
+
+.vocGate .vocMobileBrand {
+  display: none;
+}
+
+.vocGate button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vocGate button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.vocGate button:focus-visible,
+.vocGate input:focus-visible {
+  outline: 3px solid #36b891;
+  outline-offset: 3px;
+}
+
+.vocGate .vocArt {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  padding: clamp(26px, 3.1vw, 58px) 14% 6.5% 7%;
+  border-radius: 29px;
+  overflow: hidden;
+  background: transparent;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+}
+
+.vocGate .vocArt:active {
+  cursor: grabbing;
+}
+
+.vocGate .vocArt::before {
+  background-position: 50% 50%;
+  background-size: cover;
+  border-radius: 30px;
+  clip-path: none;
+  transform: skewX(-3.6deg);
+  transform-origin: bottom left;
+  width: 100%;
+  left: -8%;
+  top: 0;
+  bottom: 0;
+}
+
+.vocGate .vocArt::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 13%;
+  background: linear-gradient(90deg, #04231d, transparent);
+  z-index: -1;
+  opacity: 0.27;
+}
+
+.vocGate .vocArt:focus-visible {
+  outline: 3px solid #36b891;
+  outline-offset: 3px;
+}
+
+.vocGate .vocBrand {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+
+.vocGate .vocBrand svg {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+
+.vocGate .vocBrand b {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+
+.vocGate .vocBrand small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: #bbe2d4;
+}
+
+.vocGate .vocPiece {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: 1;
+  min-height: 275px;
+  width: 100%;
+}
+
+.vocGate .vocPiece img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 20px 20px #001b17a8) saturate(1.25);
+  scale: 1.08;
+  translate: 3% 3%;
+  transition: transform 0.6s;
+}
+
+.vocGate .vocArt:hover .vocPiece img {
+  transform: translateY(-6px) rotate(-3deg);
+}
+
+.vocGate .vocArt:not([data-index="1"]) .vocPiece img {
+  scale: 0.94;
+  translate: 0;
+  filter: drop-shadow(0 15px 16px #001b1799);
+}
+
+.vocGate .vocArt[data-index="1"] .vocPiece img {
+  scale: 1.12;
+  translate: 3% 2%;
+}
+
+.vocGate .vocWords {
+  position: relative;
+  z-index: 2;
+}
+
+.vocGate .vocWords h2 {
+  font-size: clamp(22px, 2.12vw, 36px);
+  line-height: 1.26;
+  letter-spacing: -0.025em;
+  color: #fff;
+  font-weight: 700;
+  margin: 0;
+  max-width: none;
+  text-wrap: initial;
+}
+
+.vocGate .vocWords h2 span {
+  display: inline;
+  max-width: none;
+  text-wrap: initial;
+}
+
+.vocGate .vocWords h2 br {
+  display: block;
+}
+
+.vocGate .vocWords .pos {
+  color: #65E6A5;
+}
+
+.vocGate .vocWords .neg {
+  color: #FF8585;
+}
+
+.vocGate .vocArrows {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: 24px;
+}
+
+.vocGate .vocArrows b {
+  font-size: 13px;
+  letter-spacing: 0.09em;
+  margin-right: auto;
+  font-weight: 400;
+  color: #daf7e9;
+}
+
+.vocGate .vocArrows button {
+  border-radius: 50%;
+  border: 1px solid #b7e1d870;
+  width: 37px;
+  height: 37px;
+  font-size: 19px;
+  color: #fff;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.vocGate .vocArrows button:hover {
+  background: #ffffff23;
+  color: #fff;
+}
+
+.vocGate main {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  min-height: 0;
+  transform: none;
+  overflow: visible;
+  padding: 27px 8% 22px 3%;
+  gap: 20px;
+  background: none;
+  isolation: auto;
+  grid-template-columns: none;
+}
+
+.vocGate .tools,
+.vocGate main > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.vocGate main > div:first-child button {
+  font-size: 13px;
+  color: var(--hint);
+  padding: 6px 2px;
+  transition: color 180ms ease, border-color 180ms ease;
+}
+
+.vocGate .vocBackIcon,
+.vocGate .vocThemeIcon,
+.vocGate .vocSubmitIcon {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#back:hover .vocBackIcon {
+  transform: translateX(-2px);
+}
+
+#theme:hover .vocThemeIcon {
+  transform: rotate(-10deg);
+}
+
+.vocGate form button[type="submit"]:hover:not(:disabled) .vocSubmitIcon {
+  transform: translateX(2px);
+}
+
+.vocGate main > div:first-child button:last-child {
+  border: 1px solid var(--line);
+  padding: 8px 13px;
+  border-radius: 24px;
+}
+
+.vocGate main > div:first-child button:hover {
+  color: var(--action);
+}
+
+.vocGate main section {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  margin: auto;
+  min-height: 0;
+  background: none;
+  padding: 0;
+  display: block;
+  overflow: visible;
+}
+
+.vocGate h1 {
+  font: 700 clamp(36px, 3vw, 44px) / 1.16 Inter, Arial, sans-serif;
+  letter-spacing: -0.03em;
+  margin: 0 0 11px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.vocGate h1 + p {
+  font-size: 14px;
+  color: var(--hint);
+  margin: 0 auto 32px;
+  text-align: center;
+  line-height: 1.55;
+  max-width: 23em;
+  text-wrap: balance;
+}
+
+.vocGate form {
+  margin: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.vocGate label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+
+/* Password label with the "Quên mật khẩu?" help button on the same row. */
+.vocGate .vocPasswordRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  margin: -10px 0 -2px;
+}
+
+.vocGate .vocPasswordRow label {
+  margin: 0;
+}
+
+/* Opt out of the show-password rule `.vocGate form > div > div button`. */
+.vocGate form > div > .vocPasswordRow {
+  position: static;
+}
+
+.vocGate form > div > .vocPasswordRow button {
+  position: static;
+  width: auto;
+  height: auto;
+}
+
+.vocGate input {
+  font: 400 14px Inter, Arial, sans-serif;
+  color: var(--ink);
+  border-radius: 11px;
+  padding: 0 15px;
+  background: var(--input-bg);
+  border: 1px solid var(--line-strong);
+  width: 100%;
+  height: 54px;
+  margin: 0;
+  box-shadow: 0 2px 3px #102a2203;
+  transition: background-color 200ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.vocGate input:-webkit-autofill,
+.vocGate input:-webkit-autofill:hover,
+.vocGate input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset;
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.vocGate input:focus {
+  border-color: var(--action);
+  outline: none;
+  box-shadow: 0 0 0 3px #25c08c20;
+}
+
+.vocGate input[aria-invalid="true"] {
+  border-color: #c94a4d;
+}
+
+.vocGate.night input[aria-invalid="true"] {
+  border-color: #f87171;
+}
+
+.vocGate .vocFieldError {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #b83e40;
+}
+
+.vocGate.night .vocFieldError {
+  color: #fca5a5;
+}
+
+.vocGate .vocCapsHint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #9a5b00;
+}
+
+.vocGate.night .vocCapsHint {
+  color: #fbbf24;
+}
+
+.vocGate input::placeholder {
+  color: var(--hint);
+  opacity: 0.82;
+}
+
+.vocGate form > div > div {
+  position: relative;
+}
+
+.vocGate form > div > div input {
+  padding-right: 55px;
+}
+
+.vocGate form > div > div button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 49px;
+  color: var(--hint);
+}
+
+.vocGate form > div > div button:hover {
+  color: var(--ink);
+}
+
+.vocGate main button svg {
+  flex-shrink: 0;
+}
+
+.vocGate form button[type="submit"] {
+  width: 100%;
+  color: #fff;
+  background: var(--action);
+  border-radius: 28px;
+  height: 52px;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.vocGate.night form button[type="submit"] {
+  color: #08271d;
+}
+
+.vocGate form button[type="submit"]:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+
+.vocGate .smallprint,
+.vocGate main > div:last-child {
+  font-size: 13px;
+  text-align: center;
+  color: var(--hint);
+  letter-spacing: 0;
+}
+
+.vocGate .vocHelpLink {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--action);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.vocGate .vocHelpLink:hover {
+  color: var(--action-hover);
+}
+
+.vocGate .hintBox,
+.vocGate [role="alert"],
+.vocGate [role="status"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--hint);
+  margin-bottom: 14px;
+}
+
+.vocGate [role="status"] {
+  color: var(--ink);
+}
+
+.vocGate [role="alert"] {
+  color: #b43220;
+}
+
+.vocGate.night [role="alert"] {
+  color: #ff8585;
+}
+
+.vocGate .vocNoticeIcon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.vocGate .roleBox {
+  margin: 22px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.vocGate .roleBox > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  color: var(--hint);
+  font-size: 13px;
+  margin-bottom: 11px;
+}
+
+.vocGate .roleBox > div + div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.vocGate .roleBox button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 84px;
+  padding: 10px 6px;
+  line-height: 1.25;
+  font-size: 13px;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vocGate .roleBox button .vocRoleIcon {
+  width: 25px;
+  height: 25px;
+  color: var(--role-icon);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+}
+
+.vocGate .roleBox button span {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vocGate .roleBox button span:last-child {
+  color: var(--hint);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.vocGate.night .roleBox button {
+  background: #101a16;
+}
+
+.vocGate .roleBox button:hover:not(:disabled) {
+  border-color: var(--action);
+  background: #edf4ef;
+}
+
+.vocGate.night .roleBox button:hover:not(:disabled) {
+  background: #21372d;
+}
+
+.vocGate .roleBox button:hover:not(:disabled) .vocRoleIcon {
+  transform: translateY(-2px);
+}
+
+.vocGate .vocSpin {
+  animation: vocGateSpin 0.85s linear infinite;
+}
+
+@keyframes vocGateSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 1700px) {
+  .vocGate .vocArt::before {
+    transform: skewX(-3.5deg);
+  }
+}
+
+@media (max-width: 1050px) {
+  .vocGate {
+    padding: 24px;
+  }
+
+  .vocGate .vocShell {
+    grid-template-columns: 51% 49%;
+  }
+
+  .vocGate .vocArt::before {
+    left: -12%;
+  }
+
+  .vocGate main {
+    padding-inline: 3% 6%;
+  }
+}
+
+@media (max-width: 850px) {
+  .vocGate {
+    padding: 12px;
+    align-items: flex-start;
+  }
+
+  .vocGate input {
+    font-size: 16px;
+  }
+
+  .vocGate .vocShell {
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 7px;
+    border-radius: 25px;
+    max-width: 530px;
+    min-height: auto;
+  }
+
+  .vocGate .vocMobileBrand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--ink);
+  }
+
+  .vocGate .vocArt {
+    display: flex;
+    min-height: 186px;
+    border-radius: 20px;
+    padding: 14px;
+    justify-content: space-between;
+  }
+
+  .vocGate .vocArt::before {
+    inset: 0;
+    width: 100%;
+    transform: none;
+    border-radius: 0;
+  }
+
+  .vocGate .vocWords {
+    display: block;
+  }
+
+  .vocGate .vocArt .vocWords h2 {
+    font-size: clamp(15px, 4.2vw, 21px);
+    margin-top: 32px;
+  }
+
+  .vocGate .vocBrand {
+    gap: 8px;
+  }
+
+  .vocGate .vocBrand small {
+    font-size: 13px;
+    max-width: 135px;
+  }
+
+  .vocGate .vocBrand svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .vocGate .vocPiece {
+    min-height: 0;
+    position: absolute;
+    inset: 0 0 auto auto;
+    height: 112px;
+    width: 44%;
+  }
+
+  .vocGate .vocPiece img {
+    width: 100%;
+    scale: 1;
+    translate: 0;
+  }
+
+  .vocGate .vocArrows {
+    margin-top: 9px;
+  }
+
+  .vocGate .vocArrows button {
+    height: 44px;
+    width: 44px;
+  }
+
+  .vocGate main > div:first-child button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .vocGate main {
+    padding: 16px 5% 18px;
+    gap: 20px;
+  }
+
+  .vocGate main input {
+    font-size: 16px;
+    scroll-margin-top: 24px;
+  }
+
+  .vocGate main section {
+    max-width: none;
+  }
+
+  .vocGate h1 + p {
+    margin-bottom: 23px;
+    max-width: 19em;
+  }
+
+  .vocGate h1 {
+    font-size: 35px;
+  }
+
+  .vocGate main > div:first-child button {
+    font-size: 13px;
+  }
+
+  .vocGate .smallprint {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vocGate .vocPiece img,
+  .vocGate * {
+    transition: none !important;
+  }
+
+  .vocGate .vocArt:hover .vocPiece img,
+  .vocGate .roleBox button:hover:not(:disabled) .vocRoleIcon,
+  #back:hover .vocBackIcon,
+  #theme:hover .vocThemeIcon,
+  .vocGate form button[type="submit"]:hover:not(:disabled) .vocSubmitIcon {
+    transform: none;
+  }
+
+  .vocGate .vocSpin {
+    animation: none;
+  }
+}

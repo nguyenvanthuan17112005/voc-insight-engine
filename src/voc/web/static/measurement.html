@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>03_MEASURE // VoC Insight Engine</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[03 // MEASUREMENT_AND_SEC_04]</div>
+        <h1>Đếm xác định (DAT 06 / ANL 07) & 5 lớp Kiểm soát Tiết lộ (SEC 04)</h1>
+        <p class="subtitle">Code tính 100% số liệu; tách riêng item / case / customer; tự động áp dụng ngưỡng k >= 5 và ẩn ô bù trừ.</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="check-pill">
+          <input id="toggle-shared-mode" type="checkbox" checked>
+          Bật chế độ Báo cáo chia sẻ (áp dụng SEC 04)
+        </label>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <section id="sec04-grid" class="sec04-grid"></section>
+
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Items hợp lệ</span>
+        <strong id="m-items" class="kpi-value">0</strong>
+        <span class="kpi-sub">Đơn vị phản hồi</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Cases định danh</span>
+        <strong id="m-cases" class="kpi-value">0</strong>
+        <span id="m-unk-cases" class="kpi-sub">Unknown case: 0</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Known Customers</span>
+        <strong id="m-customers" class="kpi-value">0</strong>
+        <span id="m-unk-cust" class="kpi-sub">Unknown customer: 0</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">NPS (Rating 0-10 thật)</span>
+        <strong id="m-nps" class="kpi-value">N/A</strong>
+        <span id="m-nps-sub" class="kpi-sub">P: 0 | N: 0 | D: 0</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">CSAT (Rating 1-5 thật)</span>
+        <strong id="m-csat" class="kpi-value">N/A</strong>
+        <span id="m-csat-sub" class="kpi-sub">Chưa có khảo sát 1-5</span>
+      </div>
+      <div class="kpi-card kpi-warn kpi-static">
+        <span class="kpi-label">Cờ ưu tiên (Rule)</span>
+        <strong id="m-priority" class="kpi-value">0</strong>
+        <span class="kpi-sub">Không bị tắt bởi confidence</span>
+      </div>
+    </section>
+
+    <section class="two-col" style="margin-bottom:16px;">
+      <div class="panel">
+        <h2>Theme Distribution &amp; Sentiment Breakdown (6 Chủ đề chuẩn)</h2>
+        <div class="chart-legend">
+          <span class="lg-pos">Positive</span>
+          <span class="lg-neu">Neutral</span>
+          <span class="lg-mix">Mixed</span>
+          <span class="lg-neg">Negative</span>
+          <span class="lg-lock">SEC 04 Locked (&lt; 5 khách)</span>
+        </div>
+        <div id="theme-sentiment-bars"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Channel Mix &amp; Survey NPS Breakdown</h2>
+        <div id="channel-mix-bars"></div>
+        <h2 style="margin-top:20px;">Survey NPS (ANL 07 — Rating 0..10)</h2>
+        <div id="nps-breakdown-bars"></div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <h2>Phân bổ chủ đề & Kiểm soát ô nhỏ (SEC 04.1 + 04.2)</h2>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Chủ đề</th>
+                <th>Số lượng</th>
+                <th>Tỷ lệ (%)</th>
+                <th>Khách định danh</th>
+                <th>Trạng thái SEC 04</th>
+              </tr>
+            </thead>
+            <tbody id="theme-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Kiểm soát chênh lệch đa kỳ (SEC 04.4 Period Differencing)</h2>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kỳ (YYYY-MM)</th>
+                <th>Khách định danh</th>
+                <th>Ngưỡng k >= 5</th>
+                <th>Chênh lệch kỳ trước</th>
+              </tr>
+            </thead>
+            <tbody id="period-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="two-col" style="margin-top:16px;">
+      <div class="panel">
+        <h2>Xu hướng cùng kỳ &amp; Cảnh báo Series Break (ANL 06)</h2>
+        <p id="trend-meta-note" class="subtitle" style="margin-bottom:10px;"></p>
+        <div id="trend-chart-box"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Gom nhóm chuyển tiếp / Lặp lại (DAT 05)</h2>
+        <p class="subtitle" style="margin-bottom:10px;">
+          Chỉ gợi ý — không tự gộp; Reviewer/Admin xác nhận hoặc hoàn tác (reversal) bất kỳ lúc nào.
+        </p>
+        <div id="groups-container"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/measurement.js"></script>
+</body>
+</html>

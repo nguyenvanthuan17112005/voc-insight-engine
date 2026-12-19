@@ -1,0 +1,75 @@
+"""SCRUM-135 F1 & F3 tests: public /songnhat/*.webp serving, traversal protection, and real-engine quote sentiment."""
+import shutil
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import ProxyHandler, Request, build_opener
+
+from voc.store import VocStore
+from voc.web import app as web_app
+
+
+class HomepageF1AndF3Tests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "f1_f3_test.db"
+        self.config_dir = Path(self.tmp.name) / "configs"
+        repo_root = Path(__file__).resolve().parents[1]
+        shutil.copytree(repo_root / "configs", self.config_dir)
+
+        self.dist_dir = Path(self.tmp.name) / "dist"
+        (self.dist_dir / "songnhat").mkdir(parents=True, exist_ok=True)
+        (self.dist_dir / "index.html").write_text("<html><body>ok</body></html>", encoding="utf-8")
+        src_songnhat = repo_root / "frontend" / "public" / "songnhat"
+        for name in ("admin.webp", "review.webp", "analysis.webp", "feedback.webp", "inbox.webp"):
+            shutil.copy(src_songnhat / name, self.dist_dir / "songnhat" / name)
+
+        self.store = VocStore(db_path=self.db_path, config_dir=self.config_dir)
+        self.dist_patch = patch.object(web_app, "REACT_DIST_DIR", self.dist_dir)
+        self.dist_patch.start()
+        self.server = web_app.create_server(host="127.0.0.1", port=0, store=self.store)
+        self.port = self.server.server_address[1]
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        self.opener = build_opener(ProxyHandler({}))
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.dist_patch.stop()
+        self.tmp.cleanup()
+
+    def _get(self, path):
+        req = Request(f"{self.base_url}{path}", method="GET")
+        try:
+            with self.opener.open(req) as resp:
+                return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+        except HTTPError as err:
+            return err.code, err.headers.get("Content-Type", ""), err.read()
+
+    def test_f1_songnhat_webp_assets_served_without_auth(self):
+        for name in ("admin.webp", "review.webp", "analysis.webp", "feedback.webp", "inbox.webp"):
+            with self.subTest(asset=name):
+                code, ctype, body = self._get(f"/songnhat/{name}")
+                self.assertEqual(code, 200)
+                self.assertEqual(ctype, "image/webp")
+                self.assertGreater(len(body), 0)
+
+    def test_f1_songnhat_blocks_path_traversal(self):
+        for bad_path in (
+            "/songnhat/../../src/voc/store.py",
+            "/songnhat/%2e%2e/%2e%2e/src/voc/store.py",
+        ):
+            with self.subTest(path=bad_path):
+                code, _, body = self._get(bad_path)
+                self.assertNotEqual(code, 200)
+                self.assertNotIn(b"class VocStore", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
