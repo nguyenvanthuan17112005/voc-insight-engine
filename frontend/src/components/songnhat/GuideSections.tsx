@@ -1,13 +1,15 @@
-import { useState, type CSSProperties } from "react";
-import { THEME_LABELS } from "@/lib/api";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import "./GuideSections.css";
+import { FlowHero } from "./FlowHero";
 
 export type GuideRole = "administrator" | "reviewer" | "analyst";
 type Theme = "light" | "dark";
 const base = import.meta.env.BASE_URL + "songnhat/";
 
 // Content must describe only features that exist (see docs/evidence/SCRUM-135).
-// Each screenshot is cropped from the real workspace on a scratch copy of the seed DB.
+// Each screenshot is a 2x crop of the real workspace on scratch demo data, never edited.
+// One worked case runs through the page: KS-01 (Khảo sát) "Báo giá rõ ràng, nhưng tôi phải chờ quá lâu."
+// is the hero card (FlowHero), the reviewer guide shot, the admin log row (its approval) and questions 1 and 4.
 // `spot` is the area a step points at, in % of the image (left, top, width, height).
 type Spot = readonly [number, number, number, number];
 type Step = { readonly title: string; readonly detail: string; readonly spot: Spot };
@@ -20,18 +22,18 @@ const people: readonly Person[] = [
   {
     role: "administrator", image: "admin", title: "Quản trị viên",
     task: "Quản lý tài khoản và cấu hình hệ thống",
-    example: "Tra nhật ký để biết ai đã sửa nhãn của một phản hồi.",
-    action: "Khi cần biết ai đã sửa một nhãn",
+    example: "Tra nhật ký để biết ai đã duyệt nhãn và vào lúc nào.",
+    action: "Khi cần biết ai đã duyệt một nhãn",
     steps: [
-      { title: "Mở nhật ký", detail: "Vào mục Quản trị, kéo xuống bảng Nhật ký thao tác.", spot: [0.6, 2.8, 30.4, 19.9] },
-      { title: "Tìm dòng kiểm duyệt", detail: "Mỗi dòng ghi thời điểm, người thao tác và quyết định.", spot: [1.5, 50.4, 97, 11.3] },
-      { title: "Trao đổi nếu chưa đúng", detail: "Biết ai đã duyệt để liên hệ và xử lý lại nhãn đó.", spot: [43.1, 50.4, 55.4, 11.3] },
+      { title: "Mở nhật ký", detail: "Vào mục Quản trị, kéo xuống bảng Nhật ký thao tác.", spot: [1.8, 4.3, 33.4, 12] },
+      { title: "Tìm dòng kiểm duyệt", detail: "Dòng “Kiểm duyệt nhãn (Đã duyệt)” ghi thời điểm và quyết định.", spot: [1.8, 59, 96.4, 9.1] },
+      { title: "Xem người thao tác", detail: "Biết ai đã duyệt để liên hệ khi cần xử lý lại nhãn.", spot: [43.7, 59, 18.5, 9.1] },
     ],
-    result: "Mỗi thay đổi nhãn đều truy được người thực hiện.",
+    result: "Mỗi lần duyệt nhãn đều truy được người thực hiện và thời điểm.",
     shot: {
-      src: "admin-step.webp", width: 1000, height: 286,
-      alt: "Bảng Nhật ký thao tác và điều chỉnh nhãn trong mục Quản trị: các cột Thời gian, Đối tượng, Người thao tác, Lý do; một dòng ghi Kiểm duyệt viên đã kiểm duyệt nhãn.",
-      caption: "Mục Quản trị, dữ liệu mẫu",
+      src: "admin-step.webp", width: 1914, height: 796,
+      alt: "Bảng Nhật ký thao tác và điều chỉnh nhãn trong mục Quản trị: các cột Thời gian, Đối tượng, Người thao tác, Lý do; có một dòng Kiểm duyệt viên, Kiểm duyệt nhãn (Đã duyệt), sau dòng Nhập phản hồi lẻ.",
+      caption: "Mục Quản trị, sau khi duyệt phản hồi minh họa KS-01",
     },
   },
   {
@@ -40,15 +42,15 @@ const people: readonly Person[] = [
     example: "Đối chiếu cụm “chờ quá lâu” với nhãn thời gian phản hồi.",
     action: "Khi một phản hồi vừa khen vừa chê",
     steps: [
-      { title: "Mở phản hồi", detail: "Vào mục Kiểm duyệt AI, đọc hết câu phản hồi.", spot: [0.6, 0.6, 98.8, 24] },
-      { title: "Đối chiếu từng ý", detail: "“rõ ràng” → Độ rõ ràng báo giá\n“chờ quá lâu” → Thời gian phản hồi", spot: [0.6, 28, 98.8, 17.8] },
-      { title: "Duyệt hoặc sửa", detail: "Nhãn đúng thì Phê duyệt. Nhãn sai thì sửa và ghi lý do.", spot: [0.6, 48.8, 98.8, 50.6] },
+      { title: "Mở phản hồi", detail: "Vào mục Kiểm duyệt AI, mở KS-01 và đọc hết câu. Chữ tô vàng là bằng chứng AI dùng.", spot: [3.8, 18.3, 92.4, 15] },
+      { title: "Đối chiếu từng ý", detail: "“rõ ràng” → Độ rõ ràng báo giá · Tích cực\n“chờ quá lâu” → Thời gian phản hồi · Tiêu cực", spot: [3.8, 36.2, 92.4, 14.3] },
+      { title: "Duyệt hoặc sửa", detail: "Nhãn đúng thì Phê duyệt. Nhãn sai thì sửa và ghi lý do.", spot: [3.8, 53.4, 92.4, 42.7] },
     ],
     result: "Cả lời khen và lời phàn nàn đều được ghi nhận.",
     shot: {
-      src: "review-step.webp", width: 1000, height: 720,
-      alt: "Màn Kiểm duyệt AI: văn bản gốc khen báo giá rõ ràng nhưng chê phản hồi chậm; AI nhận diện Thời gian phản hồi tiêu cực và Độ rõ ràng báo giá tích cực; bên dưới là các nút Phê duyệt, Lưu chỉnh sửa và Từ chối.",
-      caption: "Mục Kiểm duyệt AI, dữ liệu mẫu",
+      src: "review-step.webp", width: 1098, height: 1094,
+      alt: "Màn Kiểm duyệt AI với phản hồi KS-01, kênh Khảo sát: “Báo giá rõ ràng, nhưng tôi phải chờ quá lâu.”, chữ “lâu” được tô sáng; AI nhận diện Thời gian phản hồi tiêu cực và Độ rõ ràng báo giá tích cực; bên dưới là các nút Phê duyệt, Lưu chỉnh sửa và Từ chối.",
+      caption: "Mục Kiểm duyệt AI, phản hồi minh họa KS-01",
     },
   },
   {
@@ -57,13 +59,13 @@ const people: readonly Person[] = [
     example: "Xem chủ đề nào có nhiều phản hồi tiêu cực nhất.",
     action: "Khi cần biết khách phàn nàn điều gì nhiều nhất",
     steps: [
-      { title: "Chọn chủ đề", detail: "Vào mục Chủ đề và cảm xúc, tìm dòng Thời gian phản hồi.", spot: [1.9, 23.7, 43.8, 12.1] },
-      { title: "Đọc thanh cảm xúc", detail: "Xanh là tích cực, xám trung tính, cam hỗn hợp, đỏ tiêu cực.", spot: [45.1, 23.7, 36.9, 12.1] },
-      { title: "So với chủ đề khác", detail: "Chủ đề có phần đỏ dài nhất là nơi cần ưu tiên cải thiện.", spot: [45.1, 23.7, 36.9, 72.4] },
+      { title: "Chọn chủ đề", detail: "Vào mục Chủ đề và cảm xúc, tìm dòng Thời gian phản hồi.", spot: [2.7, 24.4, 53.4, 12.1] },
+      { title: "Đọc thanh cảm xúc", detail: "Xanh là tích cực, xám trung tính, cam hỗn hợp, đỏ tiêu cực.", spot: [56.1, 24.4, 42.6, 12.1] },
+      { title: "So với chủ đề khác", detail: "Chủ đề có phần đỏ dài nhất là nơi cần ưu tiên cải thiện.", spot: [56.1, 24.4, 42.6, 72.6] },
     ],
     result: "Biết chủ đề cần ưu tiên, có số liệu để đề xuất cải thiện.",
     shot: {
-      src: "analyst-step.webp", width: 1000, height: 475,
+      src: "analyst-step.webp", width: 1540, height: 1442,
       alt: "Bảng Phân tích chủ đề và cảm xúc: mỗi chủ đề có số lượt, số vụ việc và một thanh màu chia tích cực, trung tính, hỗn hợp, tiêu cực.",
       caption: "Mục Chủ đề và cảm xúc, dữ liệu mẫu",
     },
@@ -110,40 +112,18 @@ function Direction({ down = false }: { down?: boolean }) {
   </svg>;
 }
 
-export function FeedbackExample() {
-  const [folded, fold] = useState(false);
-  const [selected, setSelected] = useState("");
-  const choose = (tone: string) => setSelected(old => old === tone ? "" : tone);
-  return (
-    <figure className="snv-figure" data-folded={String(folded)} data-match={selected} aria-label="Ví dụ tách hai ý trong một khảo sát">
-      <div className="snv-stack">
-        <div className="snv-note snv-origin">
-          <span>Phản hồi gốc</span>
-          <strong>Báo giá <em>rõ ràng</em>,<br/>nhưng tôi phải <b>chờ quá lâu</b>.</strong>
-        </div>
-        <button className="snv-note snv-like" type="button" disabled={folded} aria-hidden={folded}
-          aria-pressed={selected === "good"} onClick={() => choose("good")}>
-          <span>Tích cực</span><strong>{THEME_LABELS.quotation_clarity}</strong><q>rõ ràng</q>
-        </button>
-        <button className="snv-note snv-dislike" type="button" disabled={folded} aria-hidden={folded}
-          aria-pressed={selected === "bad"} onClick={() => choose("bad")}>
-          <span>Tiêu cực</span><strong>{THEME_LABELS.response_time}</strong><q>chờ quá lâu</q>
-        </button>
-      </div>
-      <figcaption>
-        <span aria-live="polite">{folded ? "Phản hồi minh họa" : selected === "good" ? "Lời khen “rõ ràng”" : selected === "bad" ? "Góp ý “chờ quá lâu”" : "Chọn một ý để đối chiếu"}</span>
-        <button type="button" className="snv-fold" aria-expanded={!folded} onClick={() => { setSelected(""); fold(!folded); }}>
-          {folded ? "Tách hai ý" : "Gộp lại"}
-        </button>
-      </figcaption>
-    </figure>
-  );
-}
-
 // Step list beside a real screenshot: the chosen step lights up its area on the image.
 function RoleGuide({ p }: { p: Person }) {
   const [active, setActive] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+  const zoomOpen = useRef<HTMLButtonElement>(null);
+  const zoomClose = useRef<HTMLButtonElement>(null);
   const [x, y, w, h] = p.steps[active].spot;
+  const spotStyle = { left: x + "%", top: y + "%", width: w + "%", height: h + "%" };
+  const ratio = { "--ratio": String(p.shot.width / p.shot.height) } as CSSProperties;
+  useEffect(() => { if (zoomed) zoomClose.current?.focus(); }, [zoomed]);
+  useEffect(() => () => document.documentElement.classList.remove("snv-modal-open"), []);
+  const unzoom = () => { setZoomed(false); requestAnimationFrame(() => zoomOpen.current?.focus()); };
   return (
     <dialog
       className="snv-instructions"
@@ -151,7 +131,9 @@ function RoleGuide({ p }: { p: Person }) {
       data-has-shot="true"
       data-layout={p.shot.width / p.shot.height > 1.8 ? "wide" : "side"}
       onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
-      onClose={() => setActive(0)}
+      // Escape closes the enlarged picture first, then the guide.
+      onCancel={e => { if (zoomed) { e.preventDefault(); unzoom(); } }}
+      onClose={() => { setActive(0); setZoomed(false); document.documentElement.classList.remove("snv-modal-open"); }}
     >
       <div className="snv-book">
         <div className="snv-bar">
@@ -175,16 +157,32 @@ function RoleGuide({ p }: { p: Person }) {
           <div className="snv-dialog-media">
             <figure className="snv-shot">
               <div className="snv-shot-frame">
-                <div className="snv-shot-stage" style={{ "--ratio": String(p.shot.width / p.shot.height) } as CSSProperties}>
+                <button type="button" ref={zoomOpen} className="snv-shot-stage" style={ratio}
+                  aria-label={"Phóng to ảnh: " + p.shot.caption} onClick={() => setZoomed(true)}>
                   <img src={base + p.shot.src} width={p.shot.width} height={p.shot.height} alt={p.shot.alt} loading="lazy" decoding="async"/>
-                  <span className="snv-spot" aria-hidden="true" style={{ left: x + "%", top: y + "%", width: w + "%", height: h + "%" }}/>
-                </div>
+                  <span className="snv-spot" aria-hidden="true" style={spotStyle}/>
+                </button>
               </div>
-              <figcaption id={"snv-hint-" + p.role}>{p.shot.caption} · Bấm từng bước để xem vị trí trên màn hình</figcaption>
+              <figcaption id={"snv-hint-" + p.role}>{p.shot.caption} · Bấm từng bước để xem vị trí, bấm ảnh để phóng to</figcaption>
             </figure>
           </div>
         </div>
       </div>
+      {zoomed && (
+        <div className="snv-zoom" role="group" aria-label={"Ảnh phóng to: " + p.shot.caption}>
+          <div className="snv-zoom-bar">
+            <span>{p.steps[active].title}</span>
+            <button type="button" ref={zoomClose} className="snv-x" aria-label="Đóng ảnh phóng to" onClick={unzoom}>×</button>
+          </div>
+          <div className="snv-zoom-scroll">
+            {/* Shown at the size it was captured (2x pixels), so text reads as on the real screen. */}
+            <div className="snv-shot-stage" style={{ ...ratio, width: p.shot.width / 2 + "px" }}>
+              <img src={base + p.shot.src} width={p.shot.width} height={p.shot.height} alt="" decoding="async"/>
+              <span className="snv-spot" aria-hidden="true" style={spotStyle}/>
+            </div>
+          </div>
+        </div>
+      )}
     </dialog>
   );
 }
@@ -201,7 +199,12 @@ export function RoleOverview({ activeRole }: { activeRole?: GuideRole | null }) 
               <div className="snv-summary">
                 <h3>{p.title}</h3><p className="snv-task">{p.task}</p><p className="snv-job">{p.example}</p>
                 <button type="button" className="snv-how" aria-haspopup="dialog" aria-label={"Xem cách làm của " + p.title}
-                  onClick={e => e.currentTarget.parentElement?.querySelector("dialog")?.showModal()}>Xem cách làm <Direction/></button>
+                  onClick={e => {
+                    const dialog = e.currentTarget.parentElement?.querySelector("dialog");
+                    if (!dialog) return;
+                    document.documentElement.classList.add("snv-modal-open");
+                    dialog.showModal();
+                  }}>Xem cách làm <Direction/></button>
                 <RoleGuide p={p}/>
               </div>
             </article>
@@ -269,21 +272,10 @@ type GuideProps = {
   signedIn: boolean;
   onEnter: () => void;
 };
-export function GuideSections({ theme, activeRole, signedIn, onEnter }: GuideProps) {
+export function GuideSections({ theme, activeRole }: GuideProps) {
   return (
     <div className="snv" data-theme={theme}>
-      <section className="snv-wrap snv-hero" id="guide" aria-labelledby="snv-title">
-        <div className="snv-intro">
-          <p className="snv-label">Công cụ nội bộ Song Nhật</p>
-          <h1 id="snv-title">Phân tích phản hồi<br/>khách hàng</h1>
-          <p className="snv-lead">Đọc phản hồi từ khảo sát, email và phiếu dịch vụ. Xem từng ý theo chủ đề và đối chiếu với câu gốc.</p>
-          <div className="snv-actions">
-            <button type="button" className="snv-enter" onClick={onEnter}>{signedIn ? "Vào không gian làm việc" : "Đăng nhập"}<Direction/></button>
-            <a href="#roles">Xem theo vai trò <Direction down/></a>
-          </div>
-        </div>
-        <FeedbackExample/>
-      </section>
+      <FlowHero theme={theme}/>
       <RoleOverview activeRole={activeRole}/>
       <QuestionExamples/>
       <AccessHelp/>

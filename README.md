@@ -79,7 +79,8 @@ Trang đầu tiên nhân viên nhìn thấy là trang hướng dẫn nội bộ 
 
 | Phần | Nội dung |
 |---|---|
-| Giới thiệu | Hệ thống làm gì, minh họa bằng một câu vừa khen vừa chê được tách thành hai thẻ |
+| Giới thiệu | Phiếu KS-01 "Báo giá rõ ràng, nhưng tôi phải chờ quá lâu." tự tách thành hai ý: một tích cực, một tiêu cực; có thể gộp lại hoặc tách ra |
+| Dòng phản hồi | Ba phản hồi mẫu theo kênh Khảo sát, Email, Phiếu dịch vụ; mỗi câu đều có một ý khen và một ý chê, mở được câu gốc |
 | Công việc theo vai trò | Việc chính của Quản trị viên, Kiểm duyệt viên, Phân tích viên. Nút "Xem cách làm" mở hướng dẫn 3 bước trên ảnh màn hình thật; bấm bước nào, vùng tương ứng trên ảnh sáng lên |
 | Hỏi Trợ lý AI | Câu hỏi mẫu và cách đọc câu trả lời có trích dẫn |
 | Hỗ trợ truy cập | Ba trường hợp thường gặp khi chưa vào được hệ thống |
@@ -88,12 +89,13 @@ Trang đăng nhập (`#login`) gồm minh họa bên trái và biểu mẫu bên
 
 **Nguyên tắc thiết kế:**
 
-- Một kiểu chữ (Inter, cài cục bộ), 12 cỡ chữ trên trang, chữ đậm 700 chỉ dùng cho tiêu đề, chữ nhỏ nhất 13 px.
+- Chữ chính Inter, thêm Lora nghiêng cho vài chữ nhấn ở tiêu đề; cả hai cài cục bộ. Chữ đậm 700 chỉ dùng cho tiêu đề, chữ nhỏ nhất 13 px.
 - Tiêu đề giãn dòng đủ cho dấu tiếng Việt (`ồ`, `ẩ`).
 - Độ tương phản chữ đạt chuẩn WCAG AA ở cả giao diện sáng và tối.
 - Thanh điều hướng tự sáng mục đang xem khi cuộn.
 - Hiển thị tốt từ 320 px đến 1440 px; trên điện thoại, form đăng nhập hiện ngay đầu trang.
-- Tôn trọng thiết lập giảm chuyển động của hệ điều hành; không có hiệu ứng trang trí chạy liên tục.
+- Dải lụa xanh/đỏ dưới phần giới thiệu tượng trưng cho cảm xúc tích cực/tiêu cực; có nút tạm dừng chuyển động nền và tự dừng khi bật giảm chuyển động của hệ điều hành.
+- Giao diện sáng/tối dùng chung với khu làm việc; lần đầu theo thiết lập của hệ điều hành.
 - Không tải tài nguyên nào từ Internet.
 
 ## 5. Ba vai trò

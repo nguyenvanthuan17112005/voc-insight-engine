@@ -57,6 +57,8 @@ export function PublicHeader({
   // Highlight the guide section the reader is in. The last section whose top
   // has passed 40% of the viewport wins; at the page bottom it is the last one.
   const [current, setCurrent] = useState<GuideNavTarget | null>(null);
+  // While the dark hero band is under the header, the header takes its colours.
+  const [onDark, setOnDark] = useState(() => Boolean(onScrollSection) && dark && typeof window !== "undefined" && window.scrollY < 300);
   useEffect(() => {
     if (!onScrollSection) return;
     let frame = 0;
@@ -71,6 +73,9 @@ export function PublicHeader({
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
       if (atBottom && next) next = GUIDE_LINKS[GUIDE_LINKS.length - 1].id;
       setCurrent(next);
+      const band = document.querySelector("[data-hero-dark]");
+      const head = (document.querySelector("header[data-ondark]") as HTMLElement | null)?.offsetHeight ?? 64;
+      setOnDark(Boolean(band && band.getBoundingClientRect().bottom > head + 40));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -83,13 +88,13 @@ export function PublicHeader({
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [onScrollSection]);
+  }, [onScrollSection, dark]);
 
   const themeLabel = dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-[var(--pub-border)] bg-[var(--pub-bg)]/95 backdrop-blur-sm">
+      <header data-ondark={onDark ? "true" : "false"} className="sticky top-0 z-50 border-b border-[var(--pub-border)] bg-[var(--pub-bg)]/95 backdrop-blur-sm">
         <div className="relative mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-4 sm:px-8 sm:py-3">
           <button
             type="button"
@@ -145,30 +150,24 @@ export function PublicHeader({
                 onClick={onToggleDark}
                 aria-label={themeLabel}
                 aria-pressed={Boolean(dark)}
-                className="hidden h-11 w-11 sm:inline-flex cursor-pointer items-center justify-center rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] text-[var(--pub-text-secondary)] transition duration-150 hover:text-[var(--pub-text)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:h-9 md:w-9"
+                title={themeLabel}
+                className="hidden h-11 w-11 sm:inline-flex cursor-pointer items-center justify-center rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] text-[var(--pub-text-secondary)] transition-[background-color,color,border-color] duration-300 hover:text-[var(--pub-text)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:h-10 md:w-10"
               >
-                {dark ? (
-                  <VoCIcon
-                    name="sun"
-                    size={16}
-                    variant="regular"
-                    className="transition-transform duration-200 hover:-rotate-12 motion-reduce:transform-none"
-                  />
-                ) : (
-                  <VoCIcon
-                    name="moon"
-                    size={16}
-                    variant="regular"
-                    className="transition-transform duration-200 hover:-rotate-12 motion-reduce:transform-none"
-                  />
-                )}
+                {/* Keyed so the new icon turns in once (pub-theme-icon in index.css). */}
+                <VoCIcon
+                  key={dark ? "sun" : "moon"}
+                  name={dark ? "sun" : "moon"}
+                  size={19}
+                  variant="regular"
+                  className="pub-theme-icon"
+                />
               </button>
             )}
 
             <button
               type="button"
               onClick={primaryAction}
-              className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-lg bg-[var(--pub-accent)] px-4 py-2 text-sm font-semibold text-[var(--pub-accent-ink)] transition duration-150 hover:bg-[var(--pub-accent-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pub-bg)] sm:px-4 sm:text-sm md:min-h-0"
+              className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-lg bg-[var(--pub-accent)] px-4 py-2 text-sm font-semibold text-[var(--pub-accent-ink)] transition-[background-color,color] duration-300 hover:bg-[var(--pub-accent-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pub-bg)] sm:px-4 sm:text-sm md:min-h-0"
             >
               {primaryLabel}
             </button>

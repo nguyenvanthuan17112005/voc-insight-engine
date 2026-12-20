@@ -171,8 +171,9 @@ export default function App() {
   const [sessionNotice, setSessionNotice] = useState<string>("");
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem("voc-theme");
+    // The saved choice wins; with none, follow the system setting. index.html applies the same rule before first paint.
     if (saved === "dark" || saved === "light") return saved === "dark";
-    return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
   });
   const [density, setDensity] = useState<DensityMode>(
     () => (localStorage.getItem("voc_density") === "compact" ? "compact" : "comfortable")
@@ -206,7 +207,6 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("voc-theme", dark ? "dark" : "light");
   }, [dark]);
 
   useEffect(() => {
@@ -404,11 +404,16 @@ export default function App() {
 
   const toggleDarkTheme = () => {
     const nextDark = !dark;
+    // Saved only when the user chooses, so a first visit keeps following the system setting.
+    localStorage.setItem("voc-theme", nextDark ? "dark" : "light");
+    // Homepage and login change colour in place with CSS transitions (keeps animations, scroll and input);
+    // the workspace keeps its page cross-fade.
+    const onPublicPage = Boolean(document.querySelector(".pub-theme-root"));
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     const startVT = (document as any).startViewTransition?.bind(document);
-    if (startVT && !prefersReduced) {
+    if (startVT && !prefersReduced && !onPublicPage) {
       startVT(() => {
         setDark(nextDark);
       });

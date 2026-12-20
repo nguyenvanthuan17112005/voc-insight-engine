@@ -1,11 +1,11 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { SongNhatMark } from "@/components/brand/SongNhatLogo";
 import { VoCIcon, type VoCIconName } from "@/components/landing/VoCIcon";
 import { LoginIllustration } from "@/components/songnhat/LoginIllustration";
 import { PasswordHelp } from "@/components/songnhat/PasswordHelp";
-import { loginWithCredentials, loginWithDemoAccount } from "@/lib/api";
+import { fetchDemoAccountsEnabled, loginWithCredentials, loginWithDemoAccount } from "@/lib/api";
 import type { GuideRoleId } from "@/lib/portalRouting";
 import type { RoleType } from "@/types/voc";
 import "./LoginPage.css";
@@ -92,10 +92,19 @@ export function LoginPage({
   const reducedMotion = Boolean(useReducedMotion());
   const pauseDecorativeMotion = formInteracted || username.length > 0 || password.length > 0;
 
-  const isDemoEnv =
-    Boolean((import.meta as any).env?.DEV) ||
-    (typeof window !== "undefined" &&
-      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
+  // Quick demo login shows only when the build turns it on (VITE_DEMO_LOGIN=true) AND the server
+  // confirms demo accounts are enabled. Until both are known it stays hidden, so it never flashes.
+  const [demoAllowed, setDemoAllowed] = useState(false);
+  useEffect(() => {
+    if (import.meta.env.VITE_DEMO_LOGIN !== "true") return;
+    let alive = true;
+    fetchDemoAccountsEnabled().then((ok) => {
+      if (alive) setDemoAllowed(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const completeLogin = async (account: string, secret: string, isQuick = false) => {
     if (loading || quickLoading || success) return;
@@ -207,12 +216,14 @@ export function LoginPage({
                 onClick={onToggleDark}
                 aria-label={themeAriaLabel}
                 aria-pressed={Boolean(dark)}
+                title={themeAriaLabel}
               >
                 <VoCIcon
+                  key={dark ? "sun" : "moon"}
                   name={dark ? "sun" : "moon"}
-                  size={18}
+                  size={19}
                   variant="regular"
-                  className="vocThemeIcon"
+                  className="vocThemeIcon pub-theme-icon"
                 />
                 <span>{dark ? "Sáng" : "Tối"}</span>
               </button>
@@ -225,17 +236,17 @@ export function LoginPage({
 
           <motion.section
             initial={
-              enteredFromHome && !reducedMotion ? { opacity: 0, y: 10 } : false
+              enteredFromHome && !reducedMotion ? { opacity: 0, y: 12 } : false
             }
             animate={{ opacity: 1, y: 0 }}
             transition={{
-              duration: enteredFromHome && !reducedMotion ? 0.3 : 0,
+              duration: enteredFromHome && !reducedMotion ? 0.38 : 0,
               delay: enteredFromHome && !reducedMotion ? 0.18 : 0,
               ease: [0.22, 1, 0.36, 1],
             }}
           >
             <h1>Đăng nhập</h1>
-            <p>Không gian phân tích tiếng nói khách hàng Song Nhật</p>
+            <p>Sử dụng tài khoản nội bộ Song Nhật để đăng nhập.</p>
 
             {sessionNotice && (
               <div role="status">
@@ -368,11 +379,10 @@ export function LoginPage({
               </button>
             </form>
 
-            {isDemoEnv && (
+            {demoAllowed && (
               <div className="roleBox">
                 <div>
                   <span>Đăng nhập nhanh (Demo)</span>
-                  <span>Xác thực máy chủ</span>
                 </div>
                 <div>
                   {QUICK_ROLES.map((item) => {
@@ -404,8 +414,6 @@ export function LoginPage({
               </div>
             )}
           </motion.section>
-
-          <div className="smallprint">Song Nhật · Phân tích phản hồi khách hàng</div>
         </main>
       </div>
     </div>

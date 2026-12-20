@@ -1,16 +1,21 @@
 /* Ported from Login-3D-Slider.html (.vocGate), strictly scoped under .vocGate */
 
 .vocGate {
+  /* Warm Paper (light) / Graphite (dark). */
   --bg: #ffffff;
   --input-bg: #ffffff;
-  --ink: #101b18;
-  --hint: #53635c;
-  --line: #dee4de;
-  --line-strong: #bccbc2;
-  --action: #00684d;
-  --action-hover: #00563f;
-  --paper: #f8f7f3;
-  --role-icon: #00684d;
+  --ink: #151922;
+  --hint: #586474;
+  --line: #e4e7eb;
+  --line-strong: #a9b1bc;
+  --action: #007d54;
+  --action-ink: #ffffff;
+  --action-hover: #00684a;
+  --focus: #007d54;
+  --paper: #faf9f6;
+  --hover-bg: #f3f5f4;
+  --error: #be2345;
+  --role-icon: #586474;
   --voc-icon-duo-opacity: 0.2;
   display: flex;
   position: relative;
@@ -25,7 +30,7 @@
   font: 14px Inter, Arial, sans-serif;
   line-height: 1.4;
   letter-spacing: -0.01em;
-  transition: background-color 240ms ease, color 180ms ease;
+  transition: background-color 450ms ease, color 250ms ease;
 }
 
 .vocGate * {
@@ -33,16 +38,20 @@
 }
 
 .vocGate.night {
-  --bg: #16221d;
-  --input-bg: #101a16;
-  --ink: #f1f5f2;
-  --line: #2b3c34;
-  --line-strong: #435b4d;
-  --hint: #aebcb5;
-  --action: #51d6a7;
-  --action-hover: #70e5bb;
-  --paper: #0c1210;
-  --role-icon: #51d6a7;
+  --bg: #1a1d23;
+  --input-bg: #20242b;
+  --ink: #f7f8fa;
+  --line: #2b3039;
+  --line-strong: #4a515d;
+  --hint: #aab4c2;
+  --action: #00bc7f;
+  --action-ink: #111317;
+  --action-hover: #22d99a;
+  --focus: #5ee9b5;
+  --paper: #111317;
+  --hover-bg: #20242b;
+  --error: #ff8196;
+  --role-icon: #aab4c2;
   --voc-icon-duo-opacity: 0.22;
 }
 
@@ -83,7 +92,7 @@
 
 .vocGate button:focus-visible,
 .vocGate input:focus-visible {
-  outline: 3px solid #36b891;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -132,7 +141,7 @@
 }
 
 .vocGate .vocArt:focus-visible {
-  outline: 3px solid #36b891;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -158,7 +167,7 @@
   display: block;
   font-size: 13px;
   font-weight: 400;
-  color: #bbe2d4;
+  color: var(--hint);
 }
 
 .vocGate .vocPiece {
@@ -274,6 +283,11 @@
   background: none;
   isolation: auto;
   grid-template-columns: none;
+}
+
+/* Keep the form centred in the space below the top tools, with or without the demo box. */
+.vocGate main > section {
+  margin-block: auto;
 }
 
 .vocGate .tools,
@@ -401,7 +415,7 @@
   width: 100%;
   height: 54px;
   margin: 0;
-  box-shadow: 0 2px 3px #102a2203;
+  box-shadow: 0 1px 2px #2727280a;
   transition: background-color 200ms ease, border-color 180ms ease, color 180ms ease;
 }
 
@@ -417,26 +431,18 @@
 .vocGate input:focus {
   border-color: var(--action);
   outline: none;
-  box-shadow: 0 0 0 3px #25c08c20;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
 }
 
 .vocGate input[aria-invalid="true"] {
-  border-color: #c94a4d;
-}
-
-.vocGate.night input[aria-invalid="true"] {
-  border-color: #f87171;
+  border-color: var(--error);
 }
 
 .vocGate .vocFieldError {
   margin: 6px 0 0;
   font-size: 12.5px;
   line-height: 1.4;
-  color: #b83e40;
-}
-
-.vocGate.night .vocFieldError {
-  color: #fca5a5;
+  color: var(--error);
 }
 
 .vocGate .vocCapsHint {
@@ -483,7 +489,7 @@
 
 .vocGate form button[type="submit"] {
   width: 100%;
-  color: #fff;
+  color: var(--action-ink);
   background: var(--action);
   border-radius: 28px;
   height: 52px;
@@ -492,9 +498,6 @@
   margin-top: 8px;
 }
 
-.vocGate.night form button[type="submit"] {
-  color: #08271d;
-}
 
 .vocGate form button[type="submit"]:hover:not(:disabled) {
   background: var(--action-hover);
@@ -541,11 +544,7 @@
 }
 
 .vocGate [role="alert"] {
-  color: #b43220;
-}
-
-.vocGate.night [role="alert"] {
-  color: #ff8585;
+  color: var(--error);
 }
 
 .vocGate .vocNoticeIcon {
@@ -608,16 +607,12 @@
 }
 
 .vocGate.night .roleBox button {
-  background: #101a16;
+  background: var(--input-bg);
 }
 
 .vocGate .roleBox button:hover:not(:disabled) {
-  border-color: var(--action);
-  background: #edf4ef;
-}
-
-.vocGate.night .roleBox button:hover:not(:disabled) {
-  background: #21372d;
+  border-color: var(--line-strong);
+  background: var(--hover-bg);
 }
 
 .vocGate .roleBox button:hover:not(:disabled) .vocRoleIcon {
