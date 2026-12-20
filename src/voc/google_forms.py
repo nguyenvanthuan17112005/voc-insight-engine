@@ -3,6 +3,10 @@ import csv
 from datetime import datetime, timezone
 import hashlib
 import io
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from .schemas import SCHEMAS
 
@@ -104,3 +108,68 @@ def convert_google_form_csv_text(csv_text, rating_scale="0-10", question_id="Q_N
     writer.writeheader()
     writer.writerows(converted)
     return buf.getvalue(), len(converted)
+
+
+def extract_google_sheet_export_url(sheet_url):
+    """[RFP: DAT 01 / SEC 07] Validate Google Sheets URL (anti-SSRF) and return CSV export URL."""
+    raw = (sheet_url or "").strip()
+    if not raw:
+        raise ValueError("Vui lòng dán link Google Sheet.")
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme != "https" or parsed.netloc.lower() != "docs.google.com":
+        raise ValueError("Chỉ chấp nhận đường link https://docs.google.com/spreadsheets/...")
+    if not parsed.path.startswith("/spreadsheets/d/"):
+        raise ValueError("Link không đúng định dạng Google Sheet (/spreadsheets/d/...).")
+
+    # Already a published CSV link (/spreadsheets/d/e/.../pub?output=csv)
+    if "/pub" in parsed.path:
+        qs = urllib.parse.parse_qs(parsed.query)
+        qs["output"] = ["csv"]
+        return urllib.parse.urlunparse(
+            (parsed.scheme, parsed.netloc, parsed.path, "", urllib.parse.urlencode(qs, doseq=True), "")
+        )
+
+    m = re.match(r"^/spreadsheets/d/([a-zA-Z0-9_-]+)", parsed.path)
+    if not m:
+        raise ValueError("Không đọc được mã Sheet ID từ đường link.")
+    sheet_id = m.group(1)
+
+    gid = ""
+    for part in (parsed.query, parsed.fragment):
+        gm = re.search(r"gid=(\d+)", part or "")
+        if gm:
+            gid = gm.group(1)
+            break
+
+    export_url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=csv"
+    if gid:
+        export_url += f"&gid={gid}"
+    return export_url
+
+
+def fetch_google_sheet_csv(sheet_url, timeout=15):
+    """Download CSV text from a public/link-shared Google Sheet."""
+    export_url = extract_google_sheet_export_url(sheet_url)
+    req = urllib.request.Request(
+        export_url,
+        headers={"User-Agent": "SongNhat-VoC-Engine/1.0"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8-sig", errors="replace")
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise ValueError(
+                "Google Sheet chưa mở quyền xem công khai (hãy bật Chia sẻ -> Bất kỳ ai có đường liên kết -> Người xem)."
+            ) from exc
+        raise ValueError(f"Không tải được Google Sheet (HTTP {exc.code}).") from exc
+    except Exception as exc:
+        raise ValueError(f"Lỗi kết nối Google Sheet: {exc}") from exc
+
+    head = raw.lstrip()[:200].lower()
+    if head.startswith("<!doctype html") or head.startswith("<html"):
+        raise ValueError(
+            "Google Sheet đang yêu cầu đăng nhập Google. Hãy bật Chia sẻ -> Bất kỳ ai có đường liên kết (Người xem) rồi thử lại."
+        )
+    return raw, export_url

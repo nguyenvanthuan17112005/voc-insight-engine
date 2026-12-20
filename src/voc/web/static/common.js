@@ -6,6 +6,7 @@ let ALL_THEMES = [
   "product_documentation",
   "service_coordination",
   "reported_product_concern",
+  "spam",
 ];
 
 const THEME_LABELS = {

@@ -5,8 +5,12 @@ Ghi chú: với survey_response,
 """
 
 COMMON_COLUMNS = [
-    "record_id", "record_version", "source_system",
-    "event_time", "extraction_time", "import_time",
+    "record_id", 
+    "record_version", 
+    "source_system",
+    "event_time", 
+    "extraction_time", 
+    "import_time",
     "channel", "author_role", "customer_key", "case_key",
     "text", "access_label",
 ]

@@ -9,7 +9,7 @@
  * 4. (Tùy chọn) Chọn `testWebhookConnection` -> Run để kiểm tra kết nối ngay.
  */
 
-var WEBHOOK_URL = "https://songnhat-voc-workspace.onrender.com/api/webhook";
+var WEBHOOK_URL = "https://voc-insight-engine-ta55.onrender.com/api/webhook";
 var WEBHOOK_TOKEN = ""; // Điền giống biến VOC_WEBHOOK_TOKEN trên Render nếu có đặt bảo vệ
 var RATING_SCALE = "0-10"; // Đổi thành "1-5" nếu form dùng thang CSAT 1-5
 
@@ -20,16 +20,43 @@ function _pickNamedValue(namedValues, keywords) {
     var kw = keywords[i].toLowerCase();
     for (var j = 0; j < keys.length; j++) {
       if (keys[j].toLowerCase().indexOf(kw) !== -1) {
-        var arr = namedValues[keys[j]];
-        return arr && arr.length ? String(arr[0]).trim() : "";
+        var val = namedValues[keys[j]];
+        if (Array.isArray(val)) {
+          return val.length ? String(val[0]).trim() : "";
+        }
+        return val != null ? String(val).trim() : "";
       }
     }
   }
   return "";
 }
 
+function _namedValuesFromFormResponse(formResponse) {
+  var map = {};
+  var items = formResponse.getItemResponses();
+  for (var i = 0; i < items.length; i++) {
+    var title = items[i].getItem().getTitle();
+    var resp = items[i].getResponse();
+    map[title] = Array.isArray(resp) ? [resp.join(", ")] : [String(resp)];
+  }
+  return map;
+}
+
 function onFormSubmit(e) {
-  var nv = (e && e.namedValues) ? e.namedValues : {};
+  var nv = {};
+  var recordId = "";
+  if (e && e.namedValues) {
+    nv = e.namedValues;
+    if (e.range && typeof e.range.getRow === "function") {
+      recordId = "gsheet_row_" + e.range.getRow();
+    }
+  } else if (e && e.response && typeof e.response.getItemResponses === "function") {
+    nv = _namedValuesFromFormResponse(e.response);
+    if (typeof e.response.getId === "function") {
+      recordId = "gform_" + e.response.getId();
+    }
+  }
+
   var customerKey = _pickNamedValue(nv, ["mã khách hàng", "customer_key", "customer"]);
   var caseKey = _pickNamedValue(nv, ["mã sự vụ", "mã vụ việc", "case_key", "case"]);
   var ratingRaw = _pickNamedValue(nv, ["mức độ", "điểm", "rating", "nps", "csat"]);
@@ -38,6 +65,7 @@ function onFormSubmit(e) {
 
   var payload = {
     schema: "survey_response",
+    record_id: recordId,
     source_system: "google_forms_webhook",
     channel: "survey_google_form",
     customer_key: customerKey,
@@ -53,29 +81,57 @@ function onFormSubmit(e) {
     headers["X-Webhook-Token"] = WEBHOOK_TOKEN;
   }
 
-  var resp = UrlFetchApp.fetch(WEBHOOK_URL, {
+  var options = {
     method: "post",
     headers: headers,
     payload: JSON.stringify(payload),
     muteHttpExceptions: true
-  });
+  };
 
-  Logger.log("Webhook HTTP " + resp.getResponseCode() + ": " + resp.getContentText());
+  var resp = UrlFetchApp.fetch(WEBHOOK_URL, options);
+  var code = resp.getResponseCode();
+  if (code === 502 || code === 503 || code === 504) {
+    Utilities.sleep(5000);
+    resp = UrlFetchApp.fetch(WEBHOOK_URL, options);
+    code = resp.getResponseCode();
+  }
+
+  var body = resp.getContentText();
+  Logger.log("Webhook HTTP " + code + ": " + body);
+  if (code < 200 || code >= 300) {
+    throw new Error("Webhook failed (HTTP " + code + "): " + body);
+  }
 }
 
 function installWebhookTrigger() {
-  var ss = SpreadsheetApp.getActive();
   var triggers = ScriptApp.getProjectTriggers();
   for (var i = 0; i < triggers.length; i++) {
     if (triggers[i].getHandlerFunction() === "onFormSubmit") {
       ScriptApp.deleteTrigger(triggers[i]);
     }
   }
-  ScriptApp.newTrigger("onFormSubmit")
-    .forSpreadsheet(ss)
-    .onFormSubmit()
-    .create();
-  Logger.log("Đã cài đặt trigger onFormSubmit thành công cho: " + WEBHOOK_URL);
+
+  var ss = SpreadsheetApp.getActive();
+  if (ss) {
+    ScriptApp.newTrigger("onFormSubmit")
+      .forSpreadsheet(ss)
+      .onFormSubmit()
+      .create();
+    Logger.log("Đã cài đặt trigger Google Sheet onFormSubmit thành công cho: " + WEBHOOK_URL);
+    return;
+  }
+
+  var form = FormApp.getActiveForm();
+  if (form) {
+    ScriptApp.newTrigger("onFormSubmit")
+      .forForm(form)
+      .onFormSubmit()
+      .create();
+    Logger.log("Đã cài đặt trigger Google Form onFormSubmit thành công cho: " + WEBHOOK_URL);
+    return;
+  }
+
+  throw new Error("Không tìm thấy Google Sheet hoặc Google Form đang mở.");
 }
 
 function testWebhookConnection() {
