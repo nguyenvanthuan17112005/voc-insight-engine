@@ -107,6 +107,7 @@ const DEFAULT_FILTERS: FilterState = {
   sentiment: "all",
   q: "",
   page: 1,
+  hide_spam: true,
 };
 
 function MinimalSessionCheck() {
@@ -184,6 +185,7 @@ export default function App() {
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [reviewHideSpam, setReviewHideSpam] = useState<boolean>(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [toasts, setToasts] = useState<Array<{ id: number; msg: string }>>([]);
@@ -439,6 +441,7 @@ export default function App() {
           theme_id: filters.theme_id,
           sentiment: filters.sentiment,
           priority_only: view === "priority" ? "true" : "false",
+          hide_spam: filters.hide_spam ? "true" : "false",
           q: filters.q,
           page: String(filters.page),
           page_size: "20",
@@ -454,7 +457,9 @@ export default function App() {
         setProviders(pv.providers || []);
         setEvalSummary(ev);
       } else if (view === "review") {
-        setReviewQueue(await apiRequest("/api/review/queue?mode=needs_review&limit=25", role));
+        setReviewQueue(
+          await apiRequest(`/api/review/queue?mode=needs_review&limit=25&hide_spam=${reviewHideSpam ? "true" : "false"}`, role),
+        );
       } else if (view === "intake") {
         setIntakeData(await apiRequest("/api/intake", role));
       } else if (view === "reports") {
@@ -474,12 +479,12 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [filters, overview, role, view]);
+  }, [filters, overview, reviewHideSpam, role, view]);
 
   useEffect(() => {
     if (surfaceMode !== "workspace") return;
     loadView();
-  }, [surfaceMode, view, role, filters.period, filters.site, filters.channel, filters.product_id, filters.theme_id, filters.sentiment, filters.page]);
+  }, [surfaceMode, view, role, filters.period, filters.site, filters.channel, filters.product_id, filters.theme_id, filters.sentiment, filters.page, filters.hide_spam, reviewHideSpam]);
 
   const openItemDrawer = async (recordId: string) => {
     try {
@@ -846,11 +851,36 @@ export default function App() {
           ))}
 
           {view === "review" && (
-            <ReviewView role={role} queue={reviewQueue} onReload={loadView} onToast={showToast} />
+            <ReviewView
+              role={role}
+              queue={reviewQueue}
+              hideSpam={reviewHideSpam}
+              onToggleHideSpam={setReviewHideSpam}
+              onReload={loadView}
+              onToast={showToast}
+            />
           )}
 
           {view === "intake" && (intakeData ? (
-            <IntakeView role={role} data={intakeData} onToast={showToast} />
+            <IntakeView
+              role={role}
+              data={intakeData}
+              onToast={showToast}
+              onRefresh={async () => {
+                const ovQ = new URLSearchParams({
+                  period: filters.period,
+                  site: filters.site,
+                  channel: filters.channel,
+                  product_id: filters.product_id,
+                });
+                const [nextIntake, nextOverview] = await Promise.all([
+                  apiRequest("/api/intake", role),
+                  apiRequest<OverviewData>(`/api/overview?${ovQ}`, role),
+                ]);
+                setIntakeData(nextIntake);
+                setOverview(nextOverview);
+              }}
+            />
           ) : (
             <TableSkeleton />
           ))}

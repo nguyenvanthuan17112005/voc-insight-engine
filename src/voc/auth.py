@@ -3,13 +3,27 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import math
 import os
 import secrets
+import threading
+import time
 
 
 VALID_ROLES = {"analyst", "reviewer", "admin", "administrator"}
 PBKDF2_ITERATIONS = 120_000
 DEFAULT_SESSION_TTL_HOURS = 8
+
+EXTERNAL_CALLS_DISABLED_STATUS = "bị tắt bởi chính sách cục bộ"
+EXTERNAL_CALLS_BLOCKED_REASON = (
+    "Kết nối dịch vụ ngoài đang bị tắt bởi chính sách cục bộ (VOC_ALLOW_EXTERNAL_CALLS=false)."
+)
+
+
+def external_calls_allowed() -> bool:
+    """Global kill-switch for any outbound network call (AI API, Colab, Google Sheet). Default OFF."""
+    raw = os.environ.get("VOC_ALLOW_EXTERNAL_CALLS", "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 
 
 def normalize_role(role):
@@ -32,7 +46,9 @@ def validate_production_security():
         weak_defaults = {"admin123", "reviewer123", "analyst123"}
         for env_key in ("VOC_ADMIN_PASSWORD", "VOC_REVIEWER_PASSWORD", "VOC_ANALYST_PASSWORD"):
             val = os.environ.get(env_key, "").strip()
-            if val and val in weak_defaults:
+            if not val:
+                raise RuntimeError(f"SEC 07: Thiếu biến môi trường {env_key} khi chạy VOC_ENV=production.")
+            if val in weak_defaults:
                 raise RuntimeError(f"SEC 07: {env_key} không được dùng mật khẩu mặc định khi chạy VOC_ENV=production.")
 
 
@@ -325,6 +341,65 @@ def list_users_with_sessions(conn):
         }
         for r in rows
     ]
+
+
+class LoginRateLimiter:
+    """In-memory brute-force limiter keyed by (username, client_ip). Never stores passwords."""
+
+    def __init__(self, max_attempts=5, window_seconds=600, lock_seconds=300, clock=time.monotonic):
+        self.max_attempts = max(1, int(max_attempts))
+        self.window_seconds = max(1, int(window_seconds))
+        self.lock_seconds = max(1, int(lock_seconds))
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._attempts = {}
+        self._locked_until = {}
+
+    @staticmethod
+    def _key(username, client_ip):
+        return ((username or "").strip().lower(), (client_ip or "").strip() or "unknown")
+
+    def is_locked(self, username, client_ip):
+        key = self._key(username, client_ip)
+        now = float(self.clock())
+        with self._lock:
+            until = self._locked_until.get(key)
+            if until is None:
+                return False, 0
+            remaining = until - now
+            if remaining <= 0:
+                self._locked_until.pop(key, None)
+                return False, 0
+            return True, max(1, int(math.ceil(remaining)))
+
+    def record_failure(self, username, client_ip):
+        key = self._key(username, client_ip)
+        now = float(self.clock())
+        with self._lock:
+            until = self._locked_until.get(key)
+            if until is not None and until > now:
+                return True, max(1, int(math.ceil(until - now)))
+            self._locked_until.pop(key, None)
+            cutoff = now - self.window_seconds
+            recent = [ts for ts in self._attempts.get(key, []) if ts > cutoff]
+            recent.append(now)
+            if len(recent) >= self.max_attempts:
+                self._attempts.pop(key, None)
+                self._locked_until[key] = now + self.lock_seconds
+                return True, self.lock_seconds
+            self._attempts[key] = recent
+            return False, 0
+
+    def record_success(self, username, client_ip):
+        key = self._key(username, client_ip)
+        with self._lock:
+            self._attempts.pop(key, None)
+            self._locked_until.pop(key, None)
+
+    def reset(self):
+        with self._lock:
+            self._attempts.clear()
+            self._locked_until.clear()
 
 
 def record_audit(conn, actor_username, actor_role, action, target_type="", target_id="", status_code=200, detail=None):

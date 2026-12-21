@@ -368,20 +368,28 @@ class Phase1ARbacTests(unittest.TestCase):
         )
         self.assertEqual(code, 200)
 
-        # Analyst CSV validate remains allowed (BUS-006 untouched in Phase 1A)
+        # Analyst CSV validate is now locked to Reviewer/Admin in Buoc 2 (A2)
         csv_header = (
             "record_id,record_version,source_system,event_time,extraction_time,import_time,"
             "channel,author_role,customer_key,case_key,text,access_label,product_id,site,case_status"
         )
         csv_row = "R1,1,crm,2026-11-10T09:00:00,2026-11-10T09:05:00,2026-11-10T09:10:00,email,customer,C1,K1,Báo giá rõ ràng,internal,P1,HCM,open"
+        validate_payload = {
+            "schema_name": "service_case_feedback",
+            "csv_text": f"{csv_header}\n{csv_row}\n",
+        }
         code, _ = self._raw_req(
             "POST",
             "/api/intake/validate",
-            {
-                "schema_name": "service_case_feedback",
-                "csv_text": f"{csv_header}\n{csv_row}\n",
-            },
+            validate_payload,
             headers=self._auth_hdr(ana_tok),
+        )
+        self.assertEqual(code, 403)
+        code, _ = self._raw_req(
+            "POST",
+            "/api/intake/validate",
+            validate_payload,
+            headers=self._auth_hdr(rev_tok),
         )
         self.assertEqual(code, 200)
 

@@ -2,8 +2,12 @@
 import csv
 import io
 
+import os
+
 from ..ai_client import load_ai_config, public_ai_config
+from ..auth import external_calls_allowed, normalize_role
 from ..compliance import get_compliance_report
+from ..counting import SPAM_THEME, is_spam_item, parse_event_period
 from ..pii import mask_pii
 from ..rules import load_priority_rules, load_taxonomy
 
@@ -14,20 +18,19 @@ THEME_LABELS_VI = {
     "product_documentation": "Tài liệu kỹ thuật sản phẩm",
     "service_coordination": "Điều phối dịch vụ & kỹ thuật",
     "reported_product_concern": "Phản ánh về sản phẩm / thiết bị",
+    "spam": "Tin rác / không liên quan",
 }
 
 
 def canonical_role(role):
-    r = (role or "analyst").strip().lower()
-    if r == "admin":
-        return "administrator"
-    if r in {"analyst", "reviewer", "administrator"}:
+    r = normalize_role(role or "analyst")
+    if r in {"analyst", "reviewer", "admin"}:
         return r
     return "analyst"
 
 
 def _is_privileged(role):
-    return canonical_role(role) in {"reviewer", "administrator"}
+    return canonical_role(role) in {"reviewer", "admin"}
 
 
 def _filter_items(items, params):
@@ -162,9 +165,13 @@ def build_overview_payload(store, role, params=None):
         view_mode="shared",
         filter_fn=(lambda items: _filter_items(items, params)) if has_filters else None,
     )
-    accepted = _filter_items(all_accepted, params) if has_filters else all_accepted
+    accepted_raw = _filter_items(all_accepted, params) if has_filters else all_accepted
+    spam_items_count = sum(1 for i in accepted_raw if is_spam_item(i))
+    accepted = [i for i in accepted_raw if not is_spam_item(i)]
     quarantined = _filter_items(all_quarantined, params) if has_filters else all_quarantined
     raw_units = summary.get("units") or {}
+    if "spam_items" in raw_units:
+        spam_items_count = int(raw_units.get("spam_items") or 0)
     review_counts = summary.get("review_counts") or {}
     disclosure = summary.get("disclosure") or {}
     manifest = summary.get("manifest") or {}
@@ -216,9 +223,8 @@ def build_overview_payload(store, role, params=None):
             sb[s] += 1
         if (it.get("customer_key") or "").strip():
             sb["custs"].add(it["customer_key"].strip())
-        ev = (it.get("event_time") or "").strip()
-        if len(ev) >= 7:
-            per = ev[:7]
+        per = parse_event_period(it.get("event_time"))
+        if per is not None:
             ps = period_sent.setdefault(per, {"positive": 0, "negative": 0})
             if s == "positive":
                 ps["positive"] += 1
@@ -267,6 +273,8 @@ def build_overview_payload(store, role, params=None):
     themes_out = []
     for t in summary.get("themes") or []:
         tname = t.get("theme_name") or ""
+        if tname == SPAM_THEME:
+            continue
         suppressed = bool(t.get("suppressed"))
         themes_out.append({
             "theme_id": tname,
@@ -322,6 +330,7 @@ def build_overview_payload(store, role, params=None):
             "priority_flagged_items": priority_flagged_items,
             "unknown_event_time_items": unknown_event_time_items,
             "total_aspect_labels": sum(len(i.get("themes") or []) for i in accepted),
+            "spam_items": spam_items_count,
         },
         "sentiment_overview": sentiment_overview,
         "aspect_sentiment_overview": aspect_sentiment_overview,
@@ -344,7 +353,7 @@ def build_overview_payload(store, role, params=None):
         "trend_series": trend_series,
         "trend_unit": (trends_raw.get("granularity") if isinstance(trends_raw, dict) else None) or "month",
         "filter_options": {
-            "periods": sorted({(i.get("event_time") or "")[:7] for i in all_accepted if len(i.get("event_time") or "") >= 7}),
+            "periods": sorted({p for p in (parse_event_period(i.get("event_time")) for i in all_accepted) if p is not None}),
             "channels": sorted({i.get("channel") or "unknown" for i in all_accepted}),
             "sites": sorted({i.get("site") or "unknown" for i in all_accepted}),
             "products": sorted({i.get("product_id") or "unknown" for i in all_accepted}),
@@ -354,6 +363,10 @@ def build_overview_payload(store, role, params=None):
 
 def build_explorer_payload(store, role, params):
     accepted = store.list_items(status="accepted", role=role)
+    hide_spam = (params.get("hide_spam") or ["true"])[0].strip().lower() not in {"0", "false", "no", "off"}
+    explicit_spam_theme = (params.get("theme_id") or [""])[0].strip().lower() == SPAM_THEME
+    if hide_spam and not explicit_spam_theme:
+        accepted = [i for i in accepted if not is_spam_item(i)]
     filtered = _filter_items(accepted, params)
     page = max(1, int((params.get("page") or ["1"])[0]))
     page_size = max(1, min(100, int((params.get("page_size") or ["20"])[0])))
@@ -378,6 +391,9 @@ def build_item_payload(store, role, record_id):
 
 def build_review_queue_payload(store, role, params):
     accepted = store.list_items(status="accepted", role=role)
+    hide_spam = (params.get("hide_spam") or ["true"])[0].strip().lower() not in {"0", "false", "no", "off"}
+    if hide_spam:
+        accepted = [i for i in accepted if not is_spam_item(i)]
     quarantined = store.list_items(status="quarantined", role=role)
     mode = (params.get("mode") or ["needs_review"])[0]
     limit = max(1, min(100, int((params.get("limit") or ["25"])[0])))
@@ -447,6 +463,10 @@ def build_intake_payload(store, role):
         "quarantine_count": len(quarantined),
         "unanalyzed_items": [_serialize_frontend_item(i, role) for i in quarantined[:30]],
         "quarantined_count": len(quarantined),
+        "google_sheet_sync_enabled": bool(
+            external_calls_allowed()
+            and os.environ.get("VOC_GOOGLE_SHEET_SYNC_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        ),
     }
 
 
@@ -560,6 +580,8 @@ def render_report_csv(report, summary, redact_contact=True):
         w.writerow(["counts", k, counts.get(k, 0), "deterministic_sql"])
     for th in (summary or {}).get("themes") or []:
         tname = th.get("theme_name") or ""
+        if tname == SPAM_THEME:
+            continue
         if th.get("suppressed"):
             w.writerow(["theme", tname, "[SUPPRESSED]", "SEC 04 <5 customers"])
         else:
@@ -589,6 +611,8 @@ def render_report_markdown(report, summary, redact_contact=True):
         "## 2. Chủ đề (SEC 04)",
     ]
     for th in (summary or {}).get("themes") or []:
+        if th.get("theme_name") == SPAM_THEME:
+            continue
         if th.get("suppressed"):
             lines.append(f"- `{th.get('theme_name')}`: **[SUPPRESSED <5 khách hàng]**")
         else:

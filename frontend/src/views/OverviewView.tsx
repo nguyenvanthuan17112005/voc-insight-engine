@@ -138,6 +138,11 @@ export function OverviewView({
           <span>
             Đã che thông tin cá nhân · Mẫu: {formatNumberVi(overview.units.item_count)} phản hồi
           </span>
+          {(overview.units.spam_items ?? 0) > 0 && (
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+              Đã loại {formatNumberVi(overview.units.spam_items ?? 0)} tin rác
+            </span>
+          )}
           <InfoTooltip
             label="Chi tiết nguồn dữ liệu và độ phủ"
             content={

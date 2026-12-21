@@ -25,6 +25,8 @@ import type { FeedbackItem, RoleType } from "@/types/voc";
 interface ReviewViewProps {
   role: RoleType;
   queue: { total_matching: number; priority_total?: number; items: FeedbackItem[] };
+  hideSpam?: boolean;
+  onToggleHideSpam?: (hide: boolean) => void;
   onReload: () => void;
   onToast: (msg: string) => void;
 }
@@ -38,7 +40,7 @@ const saasBtn =
 const pillBadge =
   "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
-export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) {
+export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onReload, onToast }: ReviewViewProps) {
   const defaultReviewerLabel = `${label(ROLE_LABEL, role)} (bạn)`;
   const [reviewerName, setReviewerName] = useState(defaultReviewerLabel);
   const [priorityFilter, setPriorityFilter] = useState<"all" | "priority">("all");
@@ -213,6 +215,18 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
               Chỉ ưu tiên
             </button>
           </div>
+
+          {onToggleHideSpam && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-200">
+              <input
+                type="checkbox"
+                checked={hideSpam}
+                onChange={(e) => onToggleHideSpam(e.target.checked)}
+                className="h-3.5 w-3.5 accent-emerald-600"
+              />
+              Ẩn tin rác
+            </label>
+          )}
 
           <div className="flex items-center gap-1.5">
             <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />

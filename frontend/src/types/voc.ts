@@ -84,6 +84,7 @@ export interface OverviewData {
     reviewed_coverage_pct: number;
     unknown_event_time_items: number;
     total_aspect_labels?: number;
+    spam_items?: number;
   };
   survey_nps: {
     available: boolean;

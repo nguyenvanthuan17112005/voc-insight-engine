@@ -5,6 +5,7 @@ from pathlib import Path
 import urllib.error
 import urllib.request
 
+from .auth import EXTERNAL_CALLS_BLOCKED_REASON, external_calls_allowed
 from .intake_controls import MAX_PASS_INPUT_TOKENS, estimate_tokens
 from .pii import detect_prompt_injection, frame_untrusted_text_for_ai, mask_pii
 from .rules import DEFAULT_CONFIG_DIR, THEME_KEYWORDS, analyze_text, load_taxonomy
@@ -85,6 +86,8 @@ def _open_url(req, timeout):
 
 
 def check_colab_health(config_dir=None):
+    if not external_calls_allowed():
+        raise RuntimeError(EXTERNAL_CALLS_BLOCKED_REASON)
     cfg = load_ai_config(config_dir)
     if not cfg["colab_url"]:
         raise ValueError("Chưa cấu hình URL Google Colab Pro.")
@@ -97,6 +100,8 @@ def check_colab_health(config_dir=None):
 
 
 def _call_colab_analyze(masked_text, cfg):
+    if not external_calls_allowed():
+        raise RuntimeError(EXTERNAL_CALLS_BLOCKED_REASON)
     body = json.dumps({"text": masked_text}, ensure_ascii=False).encode("utf-8")
     headers = {
         "Content-Type": "application/json",
@@ -151,6 +156,11 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
     cfg = load_ai_config(config_dir)
     if cfg.get("local_model_enabled"):
         base = _apply_local_model(base, text)
+    if not external_calls_allowed():
+        if cfg["enabled"] and cfg["colab_url"]:
+            base["ai_held_reason"] = "external_calls_disabled"
+            base["ai_error"] = EXTERNAL_CALLS_BLOCKED_REASON
+        return base
     if not cfg["enabled"] or not cfg["colab_url"]:
         return base
 
@@ -159,7 +169,11 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
         framed = frame_untrusted_text_for_ai(masked) if inj_detected else masked
         ai_res = _call_colab_analyze(framed, cfg)
         taxonomy = load_taxonomy(config_dir)
-        valid_themes = {t["theme_name"] for t in taxonomy} if taxonomy else set(THEME_KEYWORDS.keys())
+        valid_themes = (
+            {t["theme_name"] for t in taxonomy if t.get("mode") != "manual_only"}
+            if taxonomy
+            else set(THEME_KEYWORDS.keys())
+        )
 
         ai_themes = [t for t in (ai_res.get("themes") or []) if t in valid_themes]
         merged_themes = list(base["themes"])

@@ -20,6 +20,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..auth import (
+    EXTERNAL_CALLS_BLOCKED_REASON,
+    EXTERNAL_CALLS_DISABLED_STATUS,
+    external_calls_allowed,
+)
+
 
 class AIProviderRegistry:
     """Manages local-first and pluggable AI classifiers over Layer 2 `BaseClassifier`."""
@@ -117,7 +123,12 @@ class AIProviderRegistry:
                 "id": "openai_compatible_api",
                 "name": f"External AI API ({self.ext_api_model})",
                 "type": "external_api",
-                "available": ext_ok,
+                "available": bool(ext_ok and external_calls_allowed()),
+                "status": (
+                    EXTERNAL_CALLS_DISABLED_STATUS
+                    if not external_calls_allowed()
+                    else ("configured" if ext_ok else "offline")
+                ),
                 "description": "Cổng tương thích OpenAI API (cấu hình qua VOC_AI_API_URL & VOC_AI_API_KEY).",
             },
         ]
@@ -281,6 +292,8 @@ class AIProviderRegistry:
         return preds, "phobert-colab-local"
 
     def _predict_via_external_api(self, redacted_text: str) -> tuple[List[Dict[str, Any]], str]:
+        if not external_calls_allowed():
+            raise RuntimeError(EXTERNAL_CALLS_BLOCKED_REASON)
         if not (self.ext_api_url and self.ext_api_key):
             raise RuntimeError("Chưa cấu hình VOC_AI_API_URL và VOC_AI_API_KEY.")
         payload = json.dumps(

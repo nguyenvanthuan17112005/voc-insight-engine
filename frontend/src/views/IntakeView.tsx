@@ -6,8 +6,10 @@ import {
   FileSpreadsheet,
   FileWarning,
   Info,
+  Link2,
   Loader2,
   ShieldAlert,
+  Trash2,
   UploadCloud,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +24,15 @@ interface IntakeViewProps {
   role: RoleType;
   data: any;
   onToast: (msg: string) => void;
+  onRefresh?: () => Promise<void> | void;
+}
+
+const MAX_BUNDLE_FILES = 20;
+const MAX_BUNDLE_BYTES = 10 * 1024 * 1024;
+
+function formatBytesVi(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${Math.max(0.1, bytes / 1024).toFixed(1)} KB`;
 }
 
 const cardShell =
@@ -48,7 +59,7 @@ const SCHEMA_GUIDES: Record<string, { label: string; columns: string }> = {
   },
 };
 
-export function IntakeView({ role, data, onToast }: IntakeViewProps) {
+export function IntakeView({ role, data, onToast, onRefresh }: IntakeViewProps) {
   const [schema, setSchema] = useState("service_case_feedback");
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -57,7 +68,25 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
   const [lastError, setLastError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const isReadOnly = false;
+  // Khu nhập nhiều tệp CSV
+  const [bundleFiles, setBundleFiles] = useState<File[]>([]);
+  const [bundleDragActive, setBundleDragActive] = useState(false);
+  const [bundleSubmitting, setBundleSubmitting] = useState(false);
+  const [bundleResult, setBundleResult] = useState<any>(null);
+  const [bundleError, setBundleError] = useState("");
+  const bundleInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Khu đồng bộ Google Sheet
+  const [sheetUrl, setSheetUrl] = useState("");
+  const [sheetScale, setSheetScale] = useState("0-10");
+  const [sheetSubmitting, setSheetSubmitting] = useState(false);
+  const [sheetResult, setSheetResult] = useState<any>(null);
+  const [sheetError, setSheetError] = useState("");
+  const [sheetBlockedByPolicy, setSheetBlockedByPolicy] = useState(false);
+
+  const canManageIntake = role === "reviewer" || role === "administrator";
+  const isReadOnly = !canManageIntake;
+  const sheetDisabledOnServer = data?.google_sheet_sync_enabled === false || sheetBlockedByPolicy;
   const reconciliation: any[] = data?.coverage?.reconciliation || [];
   const quarantineRows: any[] = data?.quarantine_rows || [];
   const quarantineCount = Number(data?.quarantine_count ?? quarantineRows.length ?? 0);
@@ -85,6 +114,9 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
         body: JSON.stringify({ schema_name: schema, csv_text: csvText, filename: file.name }),
       });
       setLastResult({ ...res, report: res?.report ?? res?.manifest });
+      if (mode === "ingest") {
+        await onRefresh?.();
+      }
       onToast(okMsg);
     } catch (e: any) {
       const msg = e?.message || "Không thể xử lý tệp CSV";
@@ -103,6 +135,110 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
       setFile(dropped);
     } else if (dropped) {
       onToast("Vui lòng chọn tệp đúng định dạng .csv.");
+    }
+  };
+
+  const addBundleFiles = (incoming: FileList | File[] | null) => {
+    if (!incoming || incoming.length === 0) return;
+    setBundleError("");
+    const arr = Array.from(incoming);
+    const invalid = arr.filter((f) => !f.name.toLowerCase().endsWith(".csv"));
+    if (invalid.length > 0) {
+      setBundleError(`Chỉ chấp nhận tệp .csv (tệp không hợp lệ: ${invalid.map((f) => f.name).join(", ")}).`);
+      return;
+    }
+    const merged = [...bundleFiles];
+    for (const f of arr) {
+      if (!merged.some((x) => x.name === f.name && x.size === f.size)) {
+        merged.push(f);
+      }
+    }
+    if (merged.length > MAX_BUNDLE_FILES) {
+      setBundleError(`Chỉ được chọn tối đa ${MAX_BUNDLE_FILES} tệp CSV mỗi lần (hiện có ${merged.length} tệp).`);
+      return;
+    }
+    const totalBytes = merged.reduce((sum, f) => sum + f.size, 0);
+    if (totalBytes > MAX_BUNDLE_BYTES) {
+      setBundleError(
+        `Tổng dung lượng vượt quá giới hạn 10 MB (${formatBytesVi(totalBytes)}). Vui lòng bỏ bớt tệp.`,
+      );
+      return;
+    }
+    setBundleFiles(merged);
+  };
+
+  const removeBundleFile = (index: number) => {
+    setBundleError("");
+    setBundleFiles((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const runBundleUpload = async () => {
+    if (!canManageIntake) return;
+    if (bundleFiles.length === 0) {
+      setBundleError("Vui lòng chọn ít nhất 1 tệp CSV.");
+      return;
+    }
+    const totalBytes = bundleFiles.reduce((sum, f) => sum + f.size, 0);
+    if (bundleFiles.length > MAX_BUNDLE_FILES || totalBytes > MAX_BUNDLE_BYTES) {
+      setBundleError("Số lượng hoặc tổng dung lượng tệp vượt quá giới hạn (tối đa 20 tệp, 10 MB).");
+      return;
+    }
+    setBundleSubmitting(true);
+    setBundleError("");
+    setBundleResult(null);
+    try {
+      const filesPayload = await Promise.all(
+        bundleFiles.map(async (f) => ({
+          filename: f.name,
+          schema: "auto",
+          csv_text: await f.text(),
+        })),
+      );
+      const res = await apiRequest("/api/intake/csv-bundle", role, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: filesPayload }),
+      });
+      setBundleResult(res);
+      setBundleFiles([]);
+      await onRefresh?.();
+      onToast(`Đã nhập thành công ${res?.uploaded ?? filesPayload.length} tệp CSV.`);
+    } catch (e: any) {
+      const msg = e?.message || "Không thể nhập lô tệp CSV.";
+      setBundleError(`Lô tệp bị từ chối (không có dữ liệu nào được ghi): ${msg}`);
+      onToast(`Lỗi: ${msg}`);
+    } finally {
+      setBundleSubmitting(false);
+    }
+  };
+
+  const runGoogleSheetSync = async () => {
+    if (!canManageIntake || sheetDisabledOnServer) return;
+    if (!sheetUrl.trim()) {
+      setSheetError("Vui lòng dán đường dẫn Google Sheet.");
+      return;
+    }
+    setSheetSubmitting(true);
+    setSheetError("");
+    setSheetResult(null);
+    try {
+      const res = await apiRequest("/api/intake/google-sheet", role, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sheet_url: sheetUrl.trim(), rating_scale: sheetScale }),
+      });
+      setSheetResult(res);
+      await onRefresh?.();
+      onToast("Đồng bộ Google Sheet thành công.");
+    } catch (e: any) {
+      const msg = String(e?.message || "Không thể đồng bộ Google Sheet.");
+      if (msg.includes("đang tắt") || msg.includes("chính sách cục bộ") || msg.includes("VOC_ALLOW_EXTERNAL_CALLS")) {
+        setSheetBlockedByPolicy(true);
+      }
+      setSheetError(msg);
+      onToast(`Lỗi: ${msg}`);
+    } finally {
+      setSheetSubmitting(false);
     }
   };
 
@@ -483,6 +619,250 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
           </>
         )}
       </section>
+
+      {canManageIntake && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Khu 1: Nhập nhiều file CSV cùng lúc */}
+          <section className={`${cardShell} lg:col-span-7`}>
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                Nhập nhiều tệp CSV cùng lúc
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                Chọn tối đa 20 tệp (.csv), tổng dung lượng tối đa 10 MB. Hệ thống kiểm tra cột của tất cả tệp trước khi ghi.
+              </p>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setBundleDragActive(true);
+                }}
+                onDragLeave={() => setBundleDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setBundleDragActive(false);
+                  addBundleFiles(e.dataTransfer.files);
+                }}
+                onClick={() => bundleInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") bundleInputRef.current?.click();
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition ${
+                  bundleDragActive
+                    ? "border-emerald-500 bg-emerald-50/60 dark:border-emerald-400 dark:bg-emerald-500/10"
+                    : "border-slate-200 bg-slate-50/40 hover:border-emerald-500/50 hover:bg-emerald-50/20 dark:border-zinc-800 dark:bg-zinc-900/40 dark:hover:border-emerald-500/40"
+                }`}
+              >
+                <input
+                  ref={bundleInputRef}
+                  type="file"
+                  accept=".csv"
+                  multiple
+                  onChange={(e) => {
+                    addBundleFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+                <UploadCloud className="mb-2 h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                <div className="text-xs text-slate-600 dark:text-zinc-400">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    Chọn nhiều tệp CSV
+                  </span>{" "}
+                  hoặc kéo thả vào đây
+                </div>
+              </div>
+
+              {bundleFiles.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/50">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-zinc-200">
+                    <span>
+                      Đã chọn {bundleFiles.length}/{MAX_BUNDLE_FILES} tệp (
+                      {formatBytesVi(bundleFiles.reduce((s, f) => s + f.size, 0))} / 10 MB)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBundleFiles([])}
+                      className="text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400"
+                    >
+                      Bỏ hết
+                    </button>
+                  </div>
+                  <ul className="divide-y divide-slate-200/70 dark:divide-zinc-800">
+                    {bundleFiles.map((f, idx) => (
+                      <li
+                        key={`${f.name}-${f.size}`}
+                        className="flex items-center justify-between gap-2 py-1.5 text-xs"
+                      >
+                        <span className="truncate font-medium text-slate-800 dark:text-zinc-100">{f.name}</span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-slate-500 tabular-nums dark:text-zinc-400">
+                            {formatBytesVi(f.size)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Bỏ tệp ${f.name}`}
+                            onClick={() => removeBundleFile(idx)}
+                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={bundleSubmitting || bundleFiles.length === 0}
+                  onClick={runBundleUpload}
+                  className={`${saasBtn} border-emerald-600 bg-emerald-700 font-semibold text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400`}
+                >
+                  {bundleSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {bundleSubmitting ? "Đang nhập các tệp..." : "Nhập các file đã chọn"}
+                </Button>
+              </div>
+
+              {bundleError && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{bundleError}</span>
+                </div>
+              )}
+
+              {bundleResult && (
+                <div className="space-y-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 text-xs dark:border-emerald-500/30 dark:bg-emerald-950/20">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
+                    <span>
+                      Đã nhập {bundleResult.uploaded ?? 0} tệp · Hợp lệ:{" "}
+                      {formatNumberVi(bundleResult.summary?.accepted ?? 0)} · Cách ly:{" "}
+                      {formatNumberVi(bundleResult.summary?.quarantined ?? 0)}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-emerald-200/60 dark:divide-emerald-800/40">
+                    {(bundleResult.results || []).map((item: any, idx: number) => (
+                      <div key={idx} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                        <div>
+                          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                            {item.filename}
+                          </span>{" "}
+                          <span className="text-slate-500 dark:text-zinc-400">
+                            ({formatSourceLabel(item.schema)})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 tabular-nums">
+                          <span className="text-emerald-700 dark:text-emerald-400">
+                            Nhập: {formatNumberVi(item.manifest?.accepted ?? 0)}
+                          </span>
+                          <span className="text-rose-700 dark:text-rose-400">
+                            Lỗi: {formatNumberVi(item.manifest?.quarantined ?? 0)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Khu 2: Đồng bộ Google Sheet */}
+          <section className={`${cardShell} lg:col-span-5`}>
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
+                Đồng bộ Google Sheet
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                Máy chủ tải dữ liệu CSV từ Google Sheet công khai (trình duyệt không gọi thẳng Google).
+              </p>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {sheetDisabledOnServer && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>Tính năng đồng bộ Google Sheet đang tắt trên máy chủ này</span>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="google-sheet-url-input"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-zinc-300"
+                >
+                  Đường dẫn Google Sheet
+                </label>
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="google-sheet-url-input"
+                    type="url"
+                    value={sheetUrl}
+                    disabled={sheetDisabledOnServer}
+                    onChange={(e) => setSheetUrl(e.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/d/..."
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 py-2 pr-3 pl-8 text-xs text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="google-sheet-scale-select"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-zinc-300"
+                >
+                  Thang điểm khảo sát
+                </label>
+                <select
+                  id="google-sheet-scale-select"
+                  value={sheetScale}
+                  disabled={sheetDisabledOnServer}
+                  onChange={(e) => setSheetScale(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  <option value="0-10">0–10 (NPS chuẩn)</option>
+                  <option value="1-5">1–5 (CSAT)</option>
+                  <option value="1-10">1–10</option>
+                </select>
+              </div>
+
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={sheetDisabledOnServer || sheetSubmitting}
+                onClick={runGoogleSheetSync}
+                className={`${saasBtn} border-emerald-600 bg-emerald-700 font-semibold text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400`}
+              >
+                {sheetSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {sheetSubmitting ? "Đang đồng bộ..." : "Đồng bộ"}
+              </Button>
+
+              {sheetError && !sheetDisabledOnServer && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{sheetError}</span>
+                </div>
+              )}
+
+              {sheetResult && (
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/20 dark:text-emerald-300">
+                  Đã đồng bộ ({formatSourceLabel(sheetResult.schema)}):{" "}
+                  <strong>{formatNumberVi(sheetResult.manifest?.accepted ?? 0)}</strong> hợp lệ,{" "}
+                  <strong>{formatNumberVi(sheetResult.manifest?.quarantined ?? 0)}</strong> cách ly.
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </motion.div>
   );
 }

@@ -1,0 +1,145 @@
+"""Các route quản trị người dùng, kiểm toán, từ điển và vận hành."""
+from http import HTTPStatus
+
+from ...auth import demo_accounts_enabled
+from ...compliance import get_compliance_report
+from ...operations import apply_retention, create_backup, export_portable_exit
+from ...rules import (
+    load_keyword_library,
+    load_priority_rules,
+    load_taxonomy,
+    save_keyword_library,
+    save_priority_rules,
+)
+from .. import adapters
+
+
+def handle_auth_users(handler, query, user):
+    handler._send_json(HTTPStatus.OK, {"users": handler.store.list_users()})
+
+
+def handle_auth_revoke(handler, body, user):
+    target_user = (body.get("username") or "").strip()
+    if not target_user:
+        raise ValueError("Thiếu username cần thu hồi.")
+    res = handler.store.revoke_user(
+        target_user,
+        reason=body.get("reason") or "admin_revoked",
+        deactivate_user=bool(body.get("deactivate_user", False)),
+        actor_username=user["username"],
+        actor_role=user["role"],
+    )
+    handler._send_json(HTTPStatus.OK, res)
+
+
+def handle_auth_reactivate(handler, body, user):
+    target_user = (body.get("username") or "").strip()
+    if not target_user:
+        raise ValueError("Thiếu username cần kích hoạt lại.")
+    res = handler.store.reactivate_user(target_user, actor_username=user["username"], actor_role=user["role"])
+    handler._send_json(HTTPStatus.OK, res)
+
+
+def handle_audit_logs(handler, query, user):
+    limit = int((query.get("limit") or ["100"])[0])
+    handler._send_json(HTTPStatus.OK, {"logs": handler.store.list_audit_logs(limit=limit)})
+
+
+def handle_invalidations(handler, query, user):
+    limit = int((query.get("limit") or ["100"])[0])
+    handler._send_json(HTTPStatus.OK, {"events": handler.store.list_invalidations(limit=limit)})
+
+
+def handle_governance(handler, query, user):
+    handler._send_json(HTTPStatus.OK, adapters.build_governance_payload(handler.store, user["role"]))
+
+
+def handle_compliance(handler, query, user):
+    handler._send_json(HTTPStatus.OK, get_compliance_report())
+
+
+def handle_lexicon_get(handler, query, user):
+    library = load_keyword_library(handler.store.config_dir)
+    handler._send_json(
+        HTTPStatus.OK,
+        {
+            "priority_rules": load_priority_rules(handler.store.config_dir),
+            "theme_keywords": library["theme_keywords"],
+            "negative_hints": library["negative_hints"],
+            "positive_hints": library["positive_hints"],
+            "taxonomy": load_taxonomy(handler.store.config_dir),
+        },
+    )
+
+
+def handle_lexicon_save(handler, body, user):
+    saved_rules = (
+        save_priority_rules(body["priority_rules"], handler.store.config_dir)
+        if "priority_rules" in body
+        else load_priority_rules(handler.store.config_dir)
+    )
+    saved_lib = save_keyword_library(body, handler.store.config_dir)
+    handler.store.audit(user["username"], user["role"], "lexicon.save", "config", "keyword_library", 200)
+    handler._send_json(
+        HTTPStatus.OK,
+        {
+            "priority_rules": saved_rules,
+            "theme_keywords": saved_lib["theme_keywords"],
+            "negative_hints": saved_lib["negative_hints"],
+            "positive_hints": saved_lib["positive_hints"],
+        },
+    )
+
+
+def handle_lexicon_test(handler, body, user):
+    from .. import app as app_module
+
+    use_ai = bool(body.get("use_ai", False))
+    result = app_module.analyze_with_ai_fallback(
+        body.get("text") or "",
+        config_dir=handler.store.config_dir,
+        use_ai=use_ai,
+    )
+    handler._send_json(HTTPStatus.OK, result)
+
+
+def handle_sample_load(handler, body, user):
+    if not demo_accounts_enabled():
+        handler._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin trong chế độ demo được nạp dữ liệu mẫu."})
+        return
+    results = handler.store.load_sample_data(actor=user["username"])
+    handler.store.audit(user["username"], user["role"], "intake.load_sample", "sample", "3_csvs", 201)
+    handler._send_json(HTTPStatus.CREATED, {"loaded": len(results), "batches": results})
+
+
+def handle_reset(handler, body, user):
+    handler.store.reset(actor_username=user["username"], actor_role=user["role"])
+    handler._send_json(HTTPStatus.OK, {"status": "reset"})
+
+
+def handle_ops_retention(handler, body, user):
+    res = apply_retention(
+        handler.store,
+        raw_days=int(body.get("raw_days", 90)),
+        corpus_days=int(body.get("corpus_days", 365)),
+        dry_run=bool(body.get("dry_run", True)),
+        actor=user["username"],
+    )
+    handler._send_json(HTTPStatus.OK, res)
+
+
+def handle_ops_backup(handler, body, user):
+    backup_dir = body.get("backup_dir") or str(handler.store.db_path.parent / "backups")
+    res = create_backup(handler.store, backup_dir=backup_dir, actor=user["username"])
+    handler._send_json(HTTPStatus.CREATED, res)
+
+
+def handle_ops_export_exit(handler, body, user):
+    out_dir = body.get("output_dir") or str(handler.store.db_path.parent / "exit_export")
+    res = export_portable_exit(
+        handler.store,
+        output_dir=out_dir,
+        actor=user["username"],
+        create_zip=bool(body.get("create_zip", True)),
+    )
+    handler._send_json(HTTPStatus.CREATED, res)

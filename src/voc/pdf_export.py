@@ -45,7 +45,23 @@ def render_report_pdf(report, summary=None, redact_contact=True):
     """Build a valid multi-page PDF-1.4 byte buffer with zero external libraries."""
     summary = summary or {}
     counts = summary.get("counts") or {}
-    themes = summary.get("themes") or []
+    if not counts and summary:
+        units = summary.get("units") or {}
+        manifest = summary.get("manifest") or {}
+        review_counts = summary.get("review_counts") or {}
+        counts = {
+            "valid_items": int(units.get("items", 0)),
+            "distinct_cases": int(units.get("cases", 0)),
+            "distinct_customers": int(units.get("known_customers", 0)),
+            "needs_review": int(review_counts.get("needs_review", 0)),
+            "priority_flagged": int(summary.get("priority_count", 0)),
+            "unanalyzed": int(manifest.get("unanalyzed", 0)),
+            "quarantined": int(manifest.get("quarantined", 0)),
+        }
+    themes = [
+        th for th in (summary.get("themes") or [])
+        if (th.get("theme_name") or th.get("theme_id") or "") != "spam"
+    ]
     structured = report.get("structured") or {}
     claims = structured.get("claims") or []
 

@@ -14,6 +14,7 @@ export interface FilterState {
   sentiment: string;
   q: string;
   page: number;
+  hide_spam: boolean;
 }
 
 interface FilterBarProps {

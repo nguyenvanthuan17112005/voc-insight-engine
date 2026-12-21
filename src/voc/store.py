@@ -18,6 +18,7 @@ from .auth import (
     ensure_auth_tables,
     list_audit_logs,
     list_users_with_sessions,
+    normalize_role,
     reactivate_user,
     record_audit,
     resolve_session,
@@ -25,7 +26,7 @@ from .auth import (
     revoke_user,
     seed_default_users,
 )
-from .counting import compute_period_trends, count_units, csat, nps, theme_share
+from .counting import SPAM_THEME, compute_period_trends, count_units, csat, is_spam_item, nps, nps_details, parse_event_period, theme_share
 from .intake_controls import (
     compute_content_hash,
     estimate_tokens,
@@ -76,7 +77,7 @@ def _normalize_review_date(value):
 
 
 def _can_view_restricted(role):
-    return (role or "analyst").strip().lower() in {"reviewer", "admin", "administrator"}
+    return normalize_role(role) in {"reviewer", "admin"}
 
 
 def _apply_sec04_summary_masking(summary, enforce_shared=True):
@@ -156,9 +157,12 @@ class VocStore:
 
     @contextmanager
     def _connect(self):
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=5.0)
         conn.row_factory = sqlite3.Row
         try:
+            conn.execute("PRAGMA busy_timeout=5000")
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA journal_mode=WAL")
             with conn:
                 yield conn
         finally:
@@ -1436,13 +1440,15 @@ class VocStore:
 
         Note: This is live override agreement monitoring, NOT the independent frozen holdout AT 01/02 test.
         """
-        all_accepted = self.list_items(status="accepted", role=role)
+        all_accepted = [i for i in self.list_items(status="accepted", role=role) if not is_spam_item(i)]
         reviewed_items = [
             i for i in all_accepted
             if (i.get("override_at") or "").strip() or i.get("review_status") == "approved"
         ]
         taxonomy = load_taxonomy(self.config_dir)
-        theme_names = [t["theme_name"] for t in taxonomy] or [
+        theme_names = [
+            t["theme_name"] for t in taxonomy if t.get("theme_name") != SPAM_THEME
+        ] or [
             "response_time",
             "quotation_clarity",
             "delivery_communication",
@@ -1545,10 +1551,16 @@ class VocStore:
             accepted = filter_fn(accepted)
             quarantined = filter_fn(quarantined)
 
+        spam_items = [i for i in accepted if is_spam_item(i)]
+        accepted = [i for i in accepted if not is_spam_item(i)]
+
         units = count_units(accepted)
+        units["spam_items"] = len(spam_items)
         labels_per_item = [i["themes"] for i in accepted]
         taxonomy = load_taxonomy(self.config_dir)
-        theme_names = [t["theme_name"] for t in taxonomy] or [
+        theme_names = [
+            t["theme_name"] for t in taxonomy if t.get("theme_name") != SPAM_THEME
+        ] or [
             "response_time",
             "quotation_clarity",
             "delivery_communication",
@@ -1613,11 +1625,14 @@ class VocStore:
 
         # SEC 04.4: Period differencing check (YYYY-MM buckets)
         period_customers = {}
+        unknown_date_items = 0
         for item in accepted:
-            ev = (item.get("event_time") or "").strip()
+            period = parse_event_period(item.get("event_time"))
+            if period is None:
+                unknown_date_items += 1
+                continue
             ck = (item.get("customer_key") or "").strip()
-            if len(ev) >= 7 and ck:
-                period = ev[:7]
+            if ck:
                 period_customers.setdefault(period, set()).add(ck)
         period_stats = []
         sorted_periods = sorted(period_customers.keys())
@@ -1652,6 +1667,7 @@ class VocStore:
             "ranking_safe": len(suppressed_theme_names) == 0 and units["known_customers"] >= 5,
             "period_differencing_safe": period_diff_safe,
             "periods": period_stats,
+            "unknown_date_items": unknown_date_items,
             "quote_preview_allowed": allow_restricted,
             "shared_mode_enforced": enforce_shared,
             "quote_policy_note": "5 khách hàng không làm trích dẫn nguyên văn trở nên an toàn; cần quyền case riêng (Reviewer/Admin) để xem trích dẫn gốc.",
@@ -1668,11 +1684,12 @@ class VocStore:
             for i in accepted
             if i["schema_name"] == "survey_response" and (i.get("rating_scale") or "").strip() == "1-5"
         ]
-        valid_ratings = [int(r) for r in nps_ratings if str(r).strip().isdigit() and 0 <= int(r) <= 10]
+        nps_info = nps_details(nps_ratings)
         nps_breakdown = {
-            "promoters": sum(1 for v in valid_ratings if v >= 9),
-            "passives": sum(1 for v in valid_ratings if 7 <= v <= 8),
-            "detractors": sum(1 for v in valid_ratings if v <= 6),
+            "promoters": nps_info["promoters"],
+            "passives": nps_info["passives"],
+            "detractors": nps_info["detractors"],
+            "invalid_ratings": nps_info["invalid_ratings"],
         }
         csat_result = csat(csat_entries, scale="1-5") if csat_entries else None
         trends_data = compute_period_trends(accepted, theme_names=theme_names)
@@ -1725,13 +1742,14 @@ class VocStore:
             "rejected": sum(1 for i in accepted if i["review_status"] == "rejected"),
         }
 
+        units["unknown_event_dates"] = unknown_date_items
         manifest_totals = {
             "batches": len(batches),
             "received": sum(b["received"] for b in batches),
             "accepted": len(accepted),
             "quarantined": len(quarantined),
             "duplicate_retries": sum(b["duplicate_retries"] for b in batches),
-            "unknown_date": sum(1 for i in accepted if not i["event_time"]),
+            "unknown_date": unknown_date_items,
             "unanalyzed": sum(b["unanalyzed"] for b in batches),
             "stale_items": sum(1 for i in accepted if i["is_stale"]),
             "denominator_accepted": len(accepted),
@@ -1746,8 +1764,10 @@ class VocStore:
             "disclosure": disclosure,
             "manifest": manifest_totals,
             "units": units,
-            "nps": nps(nps_ratings),
-            "rating_count": len(valid_ratings),
+            "spam_items": len(spam_items),
+            "nps": nps_info["score"],
+            "rating_count": nps_info["valid_responses"],
+            "invalid_rating_count": nps_info["invalid_ratings"],
             "nps_breakdown": nps_breakdown,
             "csat": csat_result,
             "trends": trends_data,
@@ -1764,7 +1784,7 @@ class VocStore:
     def create_report(self, title, notes="", role="analyst", max_context_items=25):
         summary = self.get_summary(role=role, view_mode="shared")
         allow_quotes = _can_view_restricted(role)
-        permitted_items = self.list_items(status="accepted", role=role)
+        permitted_items = [i for i in self.list_items(status="accepted", role=role) if not is_spam_item(i)]
         now = _utc_now()
         report_title = (title or "").strip() or f"Báo cáo VoC ({now[:10]})"
         structured = build_structured_report(

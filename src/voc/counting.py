@@ -1,5 +1,29 @@
 """Đếm xác định (DAT 05-07, ANL 06, ANL 07). Không dùng LLM cho bất kỳ con số nào."""
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import datetime
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import re
+
+
+SPAM_THEME = "spam"
+
+
+def is_spam_item(item) -> bool:
+    """Một phản hồi là tin rác khi chủ đề đã duyệt (hoặc chủ đề hiện tại) có nhãn 'spam'."""
+    if not isinstance(item, dict):
+        return False
+    labels = item.get("reviewed_themes")
+    if labels is None:
+        labels = item.get("themes")
+    if labels is None and isinstance(item.get("aspects"), list):
+        labels = [
+            (a.get("theme_id") or a.get("theme") or "")
+            for a in item.get("aspects") or []
+            if isinstance(a, dict)
+        ]
+    for lbl in labels or []:
+        if str(lbl or "").strip().lower() == SPAM_THEME:
+            return True
+    return False
 
 
 CSAT_SCALES = {
@@ -7,6 +31,23 @@ CSAT_SCALES = {
     "1-10": (1, 10, 8),
     "0-10": (0, 10, 8),
 }
+
+
+_ISO_DATE_PREFIX_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$")
+
+
+def parse_event_period(value):
+    """Chuẩn hóa event_time theo ISO YYYY-MM-DD[...] -> 'YYYY-MM'; ngày rỗng/unknown/sai định dạng -> None."""
+    s = (value or "").strip()
+    if not s or s.lower() in {"unknown", "n/a", "na", "none", "null"}:
+        return None
+    if not _ISO_DATE_PREFIX_RE.match(s):
+        return None
+    try:
+        datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    return s[:7]
 
 
 def _round_half_up_1(value):
@@ -36,20 +77,62 @@ def theme_share(labels_per_item, theme, denominator):
     return _round_half_up_1(100 * hits / denominator)
 
 
+def parse_integer_rating(value, low=0, high=10):
+    """Chuẩn hóa điểm nguyên (nhận '9', '9.0', '9,0', 9, 9.0); loại số thập phân lẻ như '8.5'."""
+    if value is None:
+        return None, "missing"
+    if isinstance(value, bool):
+        return None, "invalid"
+    s = str(value).strip().replace(",", ".")
+    if not s:
+        return None, "missing"
+    try:
+        dec = Decimal(s)
+    except InvalidOperation:
+        return None, "invalid"
+    if not dec.is_finite() or dec != dec.to_integral_value():
+        return None, "invalid"
+    iv = int(dec)
+    if low <= iv <= high:
+        return iv, "valid"
+    return None, "invalid"
+
+
+def nps_details(ratings):
+    """Tính NPS chuẩn 0-10 kèm số hợp lệ, promoters/passives/detractors và số điểm không hợp lệ."""
+    valid = []
+    invalid_ratings = 0
+    missing_ratings = 0
+    for r in ratings:
+        iv, status = parse_integer_rating(r, low=0, high=10)
+        if status == "valid":
+            valid.append(iv)
+        elif status == "missing":
+            missing_ratings += 1
+        else:
+            invalid_ratings += 1
+    promoters = sum(1 for v in valid if v >= 9)
+    passives = sum(1 for v in valid if 7 <= v <= 8)
+    detractors = sum(1 for v in valid if v <= 6)
+    score = None
+    if valid:
+        n = len(valid)
+        score = _round_half_up_1(100 * promoters / n - 100 * detractors / n)
+    return {
+        "score": score,
+        "valid_responses": len(valid),
+        "promoters": promoters,
+        "passives": passives,
+        "detractors": detractors,
+        "invalid_ratings": invalid_ratings,
+        "missing_ratings": missing_ratings,
+    }
+
+
 def nps(ratings):
     """NPS chuẩn 0-10: %9-10 trừ %0-6, mẫu số gồm cả 7-8.
     Chỉ nhận rating thật; trả None nếu không có rating hợp lệ."""
-    valid = []
-    for r in ratings:
-        s = str(r).strip() if r is not None else ""
-        if s.isdigit() and 0 <= int(s) <= 10:
-            valid.append(int(s))
-    if not valid:
-        return None
-    n = len(valid)
-    promoters = sum(1 for v in valid if v >= 9)
-    detractors = sum(1 for v in valid if v <= 6)
-    return _round_half_up_1(100 * promoters / n - 100 * detractors / n)
+    return nps_details(ratings)["score"]
 
 
 def csat(rating_entries, scale="1-5", satisfied_min=None):
@@ -76,12 +159,11 @@ def csat(rating_entries, scale="1-5", satisfied_min=None):
         else:
             raw_val = entry
 
-        s = str(raw_val).strip() if raw_val is not None else ""
-        if not s:
+        iv, status = parse_integer_rating(raw_val, low=low, high=high)
+        if status == "missing":
             missing += 1
-            continue
-        if s.isdigit() and low <= int(s) <= high:
-            valid.append(int(s))
+        elif status == "valid":
+            valid.append(iv)
         else:
             incompatible += 1
 
@@ -109,11 +191,10 @@ def compute_period_trends(items, theme_names=None):
     buckets = {}
     unknown_date_excluded = 0
     for item in items:
-        ev = (item.get("event_time") or "").strip()
-        if len(ev) < 7 or not ev[:4].isdigit() or ev[4] != "-" or not ev[5:7].isdigit():
+        period = parse_event_period(item.get("event_time"))
+        if period is None:
             unknown_date_excluded += 1
             continue
-        period = ev[:7]
         buckets.setdefault(period, []).append(item)
 
     sorted_periods = sorted(buckets.keys())

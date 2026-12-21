@@ -1,0 +1,301 @@
+﻿id,tap,cau_phan_hoi,chu_de,cam_xuc,da_duyet,ghi_chu,goi_y_chu_de,goi_y_cam_xuc
+GN-001,train,"Thiết bị BALDOR-NEMA tại dây chuyền 2, ca sáng #202 gặp sự cố rò rỉ dầu ở phớt trục, buộc phải dừng khẩn cấp để kiểm tra.",,,,,reported_product_concern,reported_product_concern=negative
+GN-002,train,"Kỹ thuật viên BALDOR-NEMA tại trạm bơm HVAC số 4 đã xử lý sự cố chuyên nghiệp, giải thích minh bạch nguyên nhân vận hành.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-003,train,"Kỹ thuật viên ABB-ACS880 đã hỗ trợ nhiệt tình trong việc bảo trì, chỉ trong 2 giờ đã khắc phục thành công lỗi kết nối biến tần tại dây chuyền 2, ca đêm số 18.",,,,,response_time;service_coordination;reported_product_concern,response_time=positive;service_coordination=positive;reported_product_concern=negative
+GN-004,train,"Hàng về đúng lịch, đóng gói chắc chắn.",,,,,delivery_communication,delivery_communication=positive
+GN-005,train,"Nhân viên hỗ trợ trả lời đúng trọng tâm, không phải hỏi lại.",,,,,response_time,response_time=positive
+GN-006,train,Chưa nhận được phiếu bảo hành và hướng dẫn sử dụng kèm theo máy.,,,,,product_documentation,product_documentation=negative
+GN-007,train,"Mô tơ rung hoạt động ổn định, lực rung đúng thông số.",,,,,reported_product_concern,reported_product_concern=positive
+GN-008,train,Xin cập nhật tình trạng đơn hàng và gửi kèm hóa đơn điều chỉnh.,,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-009,train,"[SN-0007] Tôi đã kiểm tra lại và xác nhận lại hiệu lực của báo giá ABB-ACS580, đồng thời đã gửi lịch giao hàng dự kiến đến kho Bắc Ninh.",,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-010,train,"Cảm ơn đội ngũ dịch vụ SongNhat đã giúp cân chỉnh đồng tâm trục BALDOR-NEMA hiệu quả hôm nay tại Đồng Nai, đảm bảo rằng dây chuyền đang vận hành trơn tru.",,,,,service_coordination,service_coordination=positive
+GN-011,train,"Báo giá tách rõ giá thiết bị, phí vận chuyển và VAT, dễ trình sếp duyệt.",,,,,quotation_clarity,quotation_clarity=neutral
+GN-012,train,"Đơn vị Bảo trì A, ca chiều #14, đã báo cáo về trường hợp chập điện của tủ điều khiển DODGE-SLEEVOIL khi vận hành với tải nặng tại nhà máy Bình Dương.",,,,,service_coordination;reported_product_concern,service_coordination=negative;reported_product_concern=negative
+GN-013,train,Mã hàng trên báo giá không khớp với datasheet gửi kèm.,,,,,quotation_clarity;product_documentation,quotation_clarity=negative;product_documentation=neutral
+GN-014,train,Đơn hàng giao làm 3 đợt mà không báo trước.,,,,,delivery_communication,delivery_communication=negative
+GN-015,train,Lịch bảo trì đến giờ vẫn chưa được chốt.,,,,,service_coordination,service_coordination=negative
+GN-016,train,mo to rung keu to bat thuong sau 2 tuan su dung,,,,,delivery_communication;reported_product_concern,delivery_communication=negative;reported_product_concern=negative
+GN-017,train,"giao hang tre, bao gia cung khong ro rang",,,,,quotation_clarity;delivery_communication,quotation_clarity=negative;delivery_communication=negative
+GN-018,train,"Giao hàng linh kiện ABB-ACS580 đúng hẹn ba ngày trước như dự kiến, không gặp phải bất kỳ sự cố nào từ phía kho Hải Phòng. Tình hình tại Xưởng cơ điện, ca đêm #139 vẫn ổn định.",,,,,delivery_communication;reported_product_concern,delivery_communication=positive;reported_product_concern=positive
+GN-019,train,"Báo giá ABB-ACS880 minh bạch, dễ đối chiếu; tuy nhiên, tốc độ phản hồi qua email vẫn cần được cải thiện nhanh chóng. (Tổ bảo trì B #135)",,,,,response_time;quotation_clarity;service_coordination,response_time=positive;quotation_clarity=mixed;service_coordination=positive
+GN-020,train,"Phản hồi sau khiếu nại rất chậm, gần 10 ngày.",,,,,response_time,response_time=negative
+GN-021,train,"Tủ điều khiển ABB-ACS880 gặp sự cố chập điện khi khởi động tải nặng, cần được kiểm tra ngay tại nhà máy Long An, trong kỳ bảo dưỡng tháng #278 của tổ bảo trì A.",,,,,service_coordination;reported_product_concern,service_coordination=negative;reported_product_concern=negative
+GN-022,train,Đã chuyển khoản tạm ứng theo báo giá số BG-1102.,,,,,quotation_clarity,quotation_clarity=neutral
+GN-023,train,Nhờ bên mình gửi báo giá thay thế cho model ACS580-01-012A.,,,,,quotation_clarity,quotation_clarity=neutral
+GN-024,train,"Cảm ơn đội ngũ Service SongNhat đã giúp cân chỉnh đồng tâm trục ABB-M2BAX hiệu quả hôm nay tại Bình Dương, làm cho dây chuyền hoạt động ổn định.",,,,,service_coordination,service_coordination=positive
+GN-025,train,"Đã nhận được bản vẽ và hướng dẫn, cảm ơn.",,,,,product_documentation,product_documentation=neutral
+GN-026,train,"Bên em đã nhận thành công đầy đủ các chứng từ CO/CQ và manual của ABB-ACS580, đồng thời đội giao nhận tại cổng nhà máy Bình Dương đã phối hợp vô cùng hiệu quả.",,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-027,train,Sổ tay hướng dẫn có tiếng Việt nhưng dịch sai nhiều thuật ngữ.,,,,,product_documentation,product_documentation=neutral
+GN-028,train,Thời gian bảo hành ghi trên báo giá rõ ràng.,,,,,quotation_clarity,quotation_clarity=positive
+GN-029,train,"Động cơ mới lắp đã kêu to, chờ cả tuần mới có người trả lời.",,,,,response_time;reported_product_concern,response_time=negative;reported_product_concern=negative
+GN-030,train,"Đã nhận phản ánh tại Hải Phòng, đội kỹ thuật đang kiểm tra cách điện và tải thực tế cho BALDOR-NEMA trên dây chuyền 1, đợt kiểm tra định kỳ #265.",,,,,service_coordination,service_coordination=neutral
+GN-031,train,Hộp số Dodge bị rò dầu ở phớt trục ra.,,,,,reported_product_concern,reported_product_concern=negative
+GN-032,train,"Đã tiếp nhận phản ánh tại Bình Dương, đội kỹ thuật đang kiểm tra cách điện và tải thực tế cho BALDOR-NEMA, đảm bảo hoạt động ổn định cho máy móc tại khu vực đóng gói, ca chiều số 173.",,,,,service_coordination,service_coordination=neutral
+GN-033,train,"Hẹn bảo trì định kỳ ba lần đều bị dời, máy vẫn chưa ai kiểm tra.",,,,,response_time;service_coordination,response_time=negative;service_coordination=negative
+GN-034,train,"Dây chuyền sản xuất sử dụng thiết bị ABB-M3BP đã phải dừng khẩn cấp do rò rỉ dầu từ phớt trục, và tổ bảo trì A đang tiến hành kiểm tra tại ca chiều #294.",,,,,service_coordination;reported_product_concern,service_coordination=neutral;reported_product_concern=negative
+GN-035,train,"Báo giá gửi file ảnh chụp, mờ quá không đọc được số.",,,,,quotation_clarity;product_documentation,quotation_clarity=neutral;product_documentation=negative
+GN-036,train,"Phần chiết khấu trên báo giá trình bày khó hiểu, không biết đã trừ hay chưa.",,,,,quotation_clarity,quotation_clarity=negative
+GN-037,train,"Động cơ chạy tốt, tài liệu hướng dẫn cũng đầy đủ.",,,,,product_documentation;reported_product_concern,product_documentation=positive;reported_product_concern=positive
+GN-038,train,"Bên em đã gửi yêu cầu qua form website hôm qua, nhờ kiểm tra giúp.",,,,,response_time,response_time=neutral
+GN-039,train,"Motor ABB-M2BAX tại xưởng Long An chạy 2 giờ đã báo hiệu sự cố với nhiệt độ tăng cao và mùi khét nhẹ từ hộp đấu dây. (Phạm vi: Xưởng cơ điện, ca chiều #51).",,,,,reported_product_concern,reported_product_concern=negative
+GN-040,train,"Biến tần chạy ổn, lần giao này cũng đúng hẹn.",,,,,delivery_communication;reported_product_concern,delivery_communication=positive;reported_product_concern=mixed
+GN-041,train,Bơm chạy được 2 ngày thì cháy cuộn dây.,,,,,reported_product_concern,reported_product_concern=negative
+GN-042,train,"nv ky thuat lam viec chuyen nghiep, don dep sach se sau khi lap",,,,,service_coordination,service_coordination=positive
+GN-043,train,"phan hoi rat nhanh, cam on team sale",,,,,response_time,response_time=positive
+GN-044,train,Vòng bi gối đỡ nóng bất thường khi chạy liên tục.,,,,,reported_product_concern,reported_product_concern=negative
+GN-045,train,Nhờ sắp xếp kỹ thuật xuống khảo sát mặt bằng vào thứ năm.,,,,,service_coordination,service_coordination=neutral
+GN-046,train,"Catalogue và chứng nhận CO, CQ gửi kèm đầy đủ theo lô hàng.",,,,,delivery_communication;product_documentation,delivery_communication=positive;product_documentation=positive
+GN-047,train,Rất hài lòng với tiến độ giao hàng ABB-M2BAX cùng thái độ phối hợp tuyệt vời của đội dịch vụ SongNhat tại xưởng cơ điện #291.,,,,,delivery_communication,delivery_communication=positive
+GN-048,train,"Đã xác nhận hiệu lực báo giá ABB-M3BP và đã gửi lịch giao dự kiến cho kho Long An, mã thiết bị [SN-0089].",,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-049,train,"Lần này giao sớm hơn hẹn, có điều không gọi báo trước nên không ai ra nhận.",,,,,delivery_communication,delivery_communication=negative
+GN-050,train,Kỹ thuật sửa xong nhanh nhưng không để lại biên bản.,,,,,service_coordination,service_coordination=mixed
+GN-051,train,"Kỹ thuật viên xử lý sự cố DODGE-SLEEVOIL tại Xưởng cơ điện #251 đã làm việc chuyên nghiệp, giải thích rõ nguyên nhân vận hành của lỗi.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=mixed
+GN-052,train,"Đã tiếp nhận phản ánh tại Long An, đội kỹ thuật đang kiểm tra cách điện và tải thực tế cho ABB-ACS880 tại khu vực đóng gói, đợt kiểm tra định kỳ #269.",,,,,service_coordination,service_coordination=neutral
+GN-053,train,"Bên mình chủ động báo hàng về sớm 2 ngày, rất tiện cho tụi em.",,,,,delivery_communication,delivery_communication=positive
+GN-054,train,"Chất lượng thiết bị ABB-M3BP ổn định, nhưng tài liệu hướng dẫn bảo trì tiếng Việt còn thiếu thốn. (Dây chuyền 1 #65).",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=negative;service_coordination=negative;reported_product_concern=mixed
+GN-055,train,"Dây chuyền sản xuất ABB-ACH580 đã phải dừng khẩn cấp do rò rỉ dầu từ phớt trục, thuộc phạm vi kiểm tra định kỳ khu vực đóng gói số #149.",,,,,reported_product_concern,reported_product_concern=negative
+GN-056,train,"[SN-0078] Cảm ơn đội ngũ dịch vụ SongNhat đã giúp chúng tôi điều chỉnh đồng tâm trục ABB-ACH580 sáng hôm qua tại Bắc Ninh, hiện dây chuyền đã hoạt động ổn định và hiệu quả.",,,,,service_coordination,service_coordination=positive
+GN-057,train,Động cơ không quá nóng như lô trước.,,,,,reported_product_concern,reported_product_concern=positive
+GN-058,train,Tài liệu chẳng có phần nào nói về đấu nối.,,,,,product_documentation,product_documentation=negative
+GN-059,train,cho em xin ban ve kich thuoc hop so Dodge,,,,,product_documentation,product_documentation=neutral
+GN-060,train,"Lịch giao được gửi qua email rõ ràng, có cả mã vận đơn để theo dõi.",,,,,quotation_clarity;delivery_communication,quotation_clarity=positive;delivery_communication=positive
+GN-061,train,"Yêu cầu báo giá gửi từ thứ hai, đến thứ sáu vẫn chưa nhận được.",,,,,quotation_clarity;response_time,quotation_clarity=negative;response_time=negative
+GN-062,train,"Bản vẽ kích thước gối đỡ Dodge gửi sang là bản cũ, không khớp hàng thực tế.",,,,,product_documentation,product_documentation=neutral
+GN-063,train,"Đầu mối cũ nghỉ việc, gọi số mới thì không ai nắm được việc của bên em.",,,,,response_time;delivery_communication,response_time=negative;delivery_communication=negative
+GN-064,train,"Thiết bị chạy ổn định, chỉ mong bên mình gửi lịch bảo trì sớm hơn.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-065,train,"Tài liệu hướng dẫn biến tần chỉ có tiếng Anh, thợ bên em đọc không hiểu.",,,,,product_documentation,product_documentation=negative
+GN-066,train,Hiện chưa có nhận xét về ABB-M3BP nhưng Kho vật tư #296 phản ánh rằng quy trình xuất hóa đơn vẫn còn chậm.,,,,,response_time;quotation_clarity,response_time=negative;quotation_clarity=negative
+GN-067,train,"Đã nhận phản ánh tại Bình Dương, đội kỹ thuật đang kiểm tra cách điện và tải thực tế cho ABB-ACS580, đảm bảo hoạt động ổn định trong khu vực đóng gói theo đợt kiểm tra định kỳ số 29.",,,,,service_coordination,service_coordination=neutral
+GN-068,train,Kỹ thuật viên không hề đến như đã hẹn.,,,,,service_coordination,service_coordination=negative
+GN-069,train,"Nhân viên trả lời nhanh, tiếc là phải hỏi lại mấy lần mới đúng ý.",,,,,response_time,response_time=positive
+GN-070,train,Bên em muốn đổi người nhận báo giá sang chị Lan phòng mua hàng.,,,,,quotation_clarity,quotation_clarity=neutral
+GN-071,train,"Lỗi giao hàng linh kiện cho thiết bị DODGE-MAXUM-XTR đã xảy ra, dẫn đến tình trạng giao hàng trễ so với cam kết, gây ảnh hưởng đến kế hoạch bảo trì định kỳ tại xưởng Bình Dương (Trạm bơm HVAC #204).",,,,,delivery_communication;service_coordination;reported_product_concern,delivery_communication=negative;service_coordination=negative;reported_product_concern=negative
+GN-072,train,Kỹ thuật bên mình tư vấn chọn công suất động cơ rất đúng.,,,,,service_coordination,service_coordination=positive
+GN-073,train,Đề nghị lên lịch bảo trì định kỳ quý 1 cho hai máy nén.,,,,,service_coordination,service_coordination=neutral
+GN-074,train,Biến tần báo lỗi quá dòng liên tục khi chạy tải nặng.,,,,,reported_product_concern,reported_product_concern=negative
+GN-075,train,"Bộ hồ sơ CO CQ gửi sớm, kịp nộp cho chủ đầu tư.",,,,,product_documentation,product_documentation=neutral
+GN-076,train,"Hiện chưa có đánh giá mới về ABB-ACH580, nhưng phản hồi từ Tổ bảo trì A #134 cho thấy quy trình xuất hóa đơn vẫn còn chậm.",,,,,response_time;service_coordination;quotation_clarity,response_time=negative;service_coordination=negative;quotation_clarity=negative
+GN-077,train,"Chất lượng thiết bị ABB-ACH580 ổn định, tuy nhiên tài liệu hướng dẫn bảo trì tiếng Việt còn hạn chế. Cần có thêm thông tin để nhân viên vận hành dễ dàng hơn. (Dây chuyền 2 #266)",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=positive;service_coordination=positive;reported_product_concern=mixed
+GN-078,train,"Cảm ơn đội ngũ Service SongNhat đã hỗ trợ hiệu chỉnh đồng tâm trục ABB-M3BP thành công sáng hôm nay tại Hải Phòng, giúp dây chuyền vận hành trơn tru.",,,,,response_time;service_coordination,response_time=neutral;service_coordination=positive
+GN-079,train,"Mã thiết bị Motor DODGE-SLEEVOIL tại xưởng Hải Phòng, đang vận hành 2 giờ đã phát hiện nhiệt độ tăng cao bất thường cùng với mùi khét nhẹ từ hộp đấu dây. Tình trạng này được báo cáo cho Tổ bảo trì A, ca sáng số #86.",,,,,service_coordination;reported_product_concern,service_coordination=negative;reported_product_concern=negative
+GN-080,train,"giao hang tre qua, hen thu 3 ma thu 6 moi toi",,,,,delivery_communication,delivery_communication=negative
+GN-081,train,"Cảm ơn bên mình đã giao gấp động cơ Baldor trong ngày, kịp cho ca đêm.",,,,,delivery_communication,delivery_communication=positive
+GN-082,train,"Báo giá chưa bao gồm thuế, lúc ký hợp đồng mới biết.",,,,,quotation_clarity,quotation_clarity=neutral
+GN-083,train,"[SN-0107] Chào anh/chị, chúng tôi chuyển tiếp lại phản ánh về lô BALDOR-NEMA bị rung lắc khi chạy tải cao. Mong đội bảo hành sắp xếp lịch trong tuần này.",,,,,reported_product_concern,reported_product_concern=negative
+GN-084,train,"Báo giá ABB-M3BP minh bạch, dễ đối chiếu nhưng phản hồi qua email chậm, mong được cải thiện. (Tổ bảo trì B #295)",,,,,response_time;quotation_clarity;service_coordination,response_time=negative;quotation_clarity=mixed;service_coordination=negative
+GN-085,train,"Thông báo xưởng nghỉ Tết từ 25/1, nhờ bên mình không giao hàng trong thời gian này.",,,,,delivery_communication,delivery_communication=neutral
+GN-086,train,"Hộp số chạy êm, chưa phải thay dầu sau 6 tháng.",,,,,reported_product_concern,reported_product_concern=mixed
+GN-087,train,"Phản hồi nhanh nhưng trả lời chung chung, chưa giải quyết được vấn đề.",,,,,response_time,response_time=positive
+GN-088,train,Chưa ai liên hệ lại về đơn hàng bị giao thiếu.,,,,,response_time;delivery_communication,response_time=negative;delivery_communication=negative
+GN-089,train,"Báo giá không ghi thời hạn hiệu lực, tháng sau hỏi lại thì giá đã khác.",,,,,quotation_clarity,quotation_clarity=neutral
+GN-090,train,"[SN-0083] Bạn có thể liên hệ trực tiếp với bộ phận kinh doanh để được cập nhật chính xác thời điểm xuất kho cho đơn hàng phụ tùng bảo trì BALDOR-NEMA, hotline hiện tại có vẻ bận.",,,,,service_coordination;response_time,service_coordination=neutral;response_time=negative
+GN-091,train,chua thay phan hoi gi het,,,,,response_time,response_time=neutral
+GN-092,train,tai lieu cai dat thong so thieu phan cau hinh PID,,,,,product_documentation,product_documentation=negative
+GN-093,train,"Đã nhận phản ánh về vấn đề tại Đồng Nai, đội kỹ thuật đang tiến hành kiểm tra cách điện và tải thực tế cho thiết bị ABB-ACH580 trên dây chuyền 2, ca chiều số 50.",,,,,service_coordination,service_coordination=neutral
+GN-094,train,"Lịch giao hàng và lịch lắp đặt khớp nhau, xưởng không phải dừng lâu.",,,,,response_time;delivery_communication;service_coordination,response_time=neutral;delivery_communication=positive;service_coordination=positive
+GN-095,train,Báo giá không có gì phải phàn nàn.,,,,,quotation_clarity,quotation_clarity=positive
+GN-096,train,Kỹ thuật viên làm kỹ nhưng đến trễ gần 2 tiếng so với lịch.,,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=negative
+GN-097,train,"Kỹ thuật đã thực hiện bảo trì định kỳ tuần trước, tuy nhiên, phản hồi về báo giá phụ tùng BALDOR-NEMA vẫn chậm hơn mong đợi. (Phạm vi: Dây chuyền 2, ca chiều #290).",,,,,response_time;quotation_clarity;service_coordination,response_time=negative;quotation_clarity=negative;service_coordination=negative
+GN-098,train,[SN-0096] Báo giá BALDOR-NEMA đã được xác nhận và chúng tôi đã gửi lịch giao hàng dự kiến cho kho Đồng Nai.,,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-099,train,"Mã thiết bị ABB-ACS880 đã giao trễ so với cam kết, gây bất tiện cho kế hoạch bảo trì định kỳ tại xưởng Bình Dương, khiến Tổ bảo trì B #263 gặp khó khăn.",,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=negative
+GN-100,train,Cho em xin file manual ACS880 bản PDF.,,,,,product_documentation,product_documentation=neutral
+GN-101,train,Trả lời email nhanh nhưng báo giá gửi sang lại sai mã hàng.,,,,,response_time;quotation_clarity,response_time=positive;quotation_clarity=negative
+GN-102,train,"Bảo hành mất 3 tuần mới có kết quả, không ai cập nhật tình trạng.",,,,,response_time,response_time=negative
+GN-103,train,"Cảm ơn đội dịch vụ SongNhat đã giúp cân chỉnh đồng tâm trục ABB-M3BP sáng nay, dây chuyền tại Bình Dương đã hoạt động ổn định.",,,,,service_coordination,service_coordination=positive
+GN-104,train,"Thiết bị BALDOR-NEMA tại Xưởng Cơ Điện, ca chiều #11, gặp sự cố rò rỉ dầu ở phớt trục, buộc phải dừng dây chuyền khẩn cấp để kiểm tra.",,,,,reported_product_concern,reported_product_concern=negative
+GN-105,train,"Cảm ơn đội ngũ Service SongNhat đã hỗ trợ cân chỉnh đồng tâm trục ABB-ACH580 cho dây chuyền tại Hải Phòng sáng nay, hiện tại hệ thống đã vận hành ổn định và hiệu quả.",,,,,response_time;service_coordination,response_time=positive;service_coordination=positive
+GN-106,train,Đã nhận đủ hàng theo đơn số 0457.,,,,,delivery_communication;product_documentation,delivery_communication=neutral;product_documentation=neutral
+GN-107,train,"Hàng về đúng hẹn nhưng thiếu CO, CQ để nghiệm thu.",,,,,delivery_communication;product_documentation,delivery_communication=positive;product_documentation=negative
+GN-108,train,"bao gia chi tiet, co dieu hoi kho doc",,,,,quotation_clarity,quotation_clarity=mixed
+GN-109,train,"Giao hàng linh kiện ABB-ACS880 đúng hẹn sau ba ngày như đã hẹn, nhưng kho Long An không nhận bất kỳ thông báo nào về việc thiếu hụt. (Phạm vi: Dây chuyền 1, đợt kiểm tra định kỳ #65).",,,,,delivery_communication,delivery_communication=positive
+GN-110,train,Máy đang báo lỗi F0021 mà danh sách mã lỗi trong tài liệu không có.,,,,,product_documentation;reported_product_concern,product_documentation=negative;reported_product_concern=negative
+GN-111,train,"Hiện chưa có đánh giá cụ thể về ABB-M2BAX, nhưng phản hồi về quy trình xuất hóa đơn vẫn còn chậm ở tổ bảo trì A (#30).",,,,,response_time;service_coordination;quotation_clarity,response_time=negative;service_coordination=negative;quotation_clarity=negative
+GN-112,train,"hen sua chua ma khong toi, cung khong bao huy",,,,,service_coordination,service_coordination=negative
+GN-113,train,"Bên em đã nhận đầy đủ chứng từ CO/CQ và manual của ABB-M2BAX, đội giao nhận đã phối hợp vô cùng tốt tại cổng nhà máy Long An.",,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-114,train,Rất hài lòng với tiến độ giao hàng ABB-M3BP và thái độ phối hợp tuyệt vời của đội dịch vụ SongNhat tại khu vực đóng gói #237.,,,,,delivery_communication,delivery_communication=positive
+GN-115,train,"Biến tần lỗi ngay khi lắp, tài liệu cũng không có mã lỗi để tra.",,,,,product_documentation;reported_product_concern,product_documentation=neutral;reported_product_concern=negative
+GN-116,train,"Thiết bị DODGE-SLEEVOIL phát hiện rò rỉ dầu tại phớt trục, yêu cầu dây chuyền dừng khẩn cấp để tổ bảo trì A thực hiện kiểm tra trong ca sáng số 6.",,,,,service_coordination;reported_product_concern,service_coordination=neutral;reported_product_concern=negative
+GN-117,train,"Dịch vụ giao hàng linh kiện ABB-ACH580 đã trễ so với cam kết ban đầu, gây ảnh hưởng đến kế hoạch bảo trì định kỳ tại xưởng Bắc Ninh (dây chuyền 1 #209), khiến cho tiến độ sản xuất gặp khó khăn.",,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=negative
+GN-118,train,Nhờ kiểm tra giúp số serial động cơ để làm thủ tục bảo hành.,,,,,service_coordination,service_coordination=negative
+GN-119,train,"Thiết bị ABB-ACS880 đã mang lại hiệu suất ổn định cho hệ thống HVAC và bơm quạt, nhưng tài liệu hướng dẫn cài đặt thông số tiếng Việt vẫn còn thiếu. Cần lưu ý cho tổ bảo trì A trong đợt kiểm tra định kỳ #150.",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=negative;service_coordination=mixed;reported_product_concern=mixed
+GN-120,train,Đội bảo trì làm cẩn thận nhưng dời lịch một lần.,,,,,service_coordination,service_coordination=mixed
+GN-121,train,"Kho vật tư #56 thông báo giao hàng linh kiện DODGE-SLEEVOIL trễ so với cam kết, gây ảnh hưởng đến kế hoạch bảo trì định kỳ tại xưởng Bắc Ninh.",,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=negative
+GN-122,train,"Báo giá có đủ hạng mục, chỉ có phần thuế ghi chưa rõ.",,,,,quotation_clarity,quotation_clarity=mixed
+GN-123,train,"Chất lượng thiết bị ABB-M3BP được đánh giá ổn định, nhưng tài liệu hướng dẫn bảo trì tiếng Việt vẫn còn thiếu thốn đáng kể, gây khó khăn cho đội bảo trì A #270.",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=negative;service_coordination=negative;reported_product_concern=mixed
+GN-124,train,"dong co nong qua, cham tay khong duoc",,,,,reported_product_concern,reported_product_concern=negative
+GN-125,train,"Rất nhanh đấy, đặt hàng chắn dầu và bạc đạn cho ABB-M3BP từ đầu tháng mà hôm nay mới nhận được, đúng vào đợt kiểm tra định kỳ #30 của Tổ bảo trì A.",,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=positive
+GN-126,train,"Motor ABB-M2BAX tại xưởng Bắc Ninh hoạt động 2 giờ đã phát hiện nhiệt độ tăng cao và có mùi khét nhẹ từ hộp đấu dây, cần kiểm tra ngay trong kỳ bảo dưỡng tháng #120 của kho vật tư.",,,,,reported_product_concern,reported_product_concern=negative
+GN-127,train,"Hàng giao đủ số lượng nhưng thùng bị móp, may thiết bị bên trong không sao.",,,,,delivery_communication,delivery_communication=mixed
+GN-128,train,Biến tần báo lỗi mà gọi tổng đài hai ngày không ai nghe.,,,,,reported_product_concern,reported_product_concern=negative
+GN-129,train,"Thiết bị ABB-ACS880 trên dây chuyền 1 (#33) gặp sự cố rò rỉ và quá nhiệt, cần dừng hoạt động ngay để bảo hành.",,,,,reported_product_concern,reported_product_concern=negative
+GN-130,train,Tài liệu bảo trì tiếng Việt do bên mình biên soạn rất hữu ích.,,,,,product_documentation;service_coordination,product_documentation=positive;service_coordination=neutral
+GN-131,train,Động cơ chạy khỏe nhưng hơi nóng khi chạy quá 8 tiếng.,,,,,reported_product_concern,reported_product_concern=mixed
+GN-132,train,"Thiết bị ABB-ACS580 tại xưởng cơ điện #131 đang gặp sự cố rò rỉ và quá nhiệt, buộc phải tạm ngưng dây chuyền để tiến hành bảo hành.",,,,,reported_product_concern,reported_product_concern=negative
+GN-133,train,"Giao hàng chậm và không có ai thông báo, gọi hỏi thì không ai bắt máy.",,,,,response_time;delivery_communication,response_time=negative;delivery_communication=negative
+GN-134,train,"Chào bạn, về tình trạng đơn hàng phụ tùng ABB-ACH580, tôi xin thông báo rằng sản phẩm thường được xuất kho trong vòng 3-5 ngày làm việc kể từ khi đặt hàng. Bạn có thể liên hệ trực tiếp với bộ phận kinh doanh để cập nhật tình hình cụ thể hơn, hoặc gửi yêu cầu đến địa chỉ email hỗ trợ của chúng tôi.",,,,,response_time;delivery_communication,response_time=negative;delivery_communication=neutral
+GN-135,train,"Gọi lại hỏi tiến độ thì được trả lời ngay, có cập nhật cụ thể.",,,,,response_time,response_time=positive
+GN-136,train,"Chào bạn, hiện đơn hàng phụ tùng bảo trì ABB-ACS880 đang trong quá trình chuẩn bị. Bạn có thể liên hệ trực tiếp với bộ phận vận chuyển để được cập nhật tình trạng cụ thể, tránh trường hợp hotline quá tải.",,,,,service_coordination;response_time,service_coordination=neutral;response_time=negative
+GN-137,train,"Mỗi lần gọi lại gặp một kỹ thuật khác, phải kể lại từ đầu.",,,,,service_coordination,service_coordination=negative
+GN-138,train,"Van bị kẹt sau 1 tháng, đã báo nhưng chưa thấy ai phản hồi.",,,,,response_time;reported_product_concern,response_time=negative;reported_product_concern=negative
+GN-139,train,"Mail gửi 3 lần không thấy hồi âm, phải nhờ người quen hỏi giúp.",,,,,response_time,response_time=negative
+GN-140,train,"Hiện chưa có đánh giá mới về ABB-ACH580, nhưng vẫn còn tồn tại khó khăn trong quy trình xuất hóa đơn, đặc biệt ở khu vực đóng gói #181.",,,,,quotation_clarity,quotation_clarity=negative
+GN-141,train,"Tình trạng giao hàng linh kiện BALDOR-NEMA chậm hơn dự kiến đã gây ra sự trễ trong kế hoạch bảo trì định kỳ tại xưởng Bình Dương, liên quan đến trạm bơm HVAC số 12.",,,,,response_time;delivery_communication;service_coordination,response_time=negative;delivery_communication=negative;service_coordination=negative
+GN-142,train,Máy không còn rung sau khi cân chỉnh lại.,,,,,reported_product_concern,reported_product_concern=negative
+GN-143,train,"Thiết bị ABB-M2BAX hoạt động ổn định, với độ ồn giảm so với dòng trước, đáp ứng yêu cầu vận hành liên tục 3 ca. Kết quả kiểm tra tại dây chuyền 1, kỳ bảo dưỡng tháng #273.",,,,,reported_product_concern,reported_product_concern=positive
+GN-144,train,"Chào bạn, về tình trạng đơn hàng phụ tùng ABB-M2BAX SN-0271, tôi sẽ kiểm tra và cập nhật cho bạn. Hiện tại, chưa có thông tin cụ thể về thời điểm xuất kho. Bạn có thể liên hệ trực tiếp với bộ phận hỗ trợ khách hàng để được giải đáp nhanh chóng, tránh gọi đến số điện thoại hotline mà không nhận được cuộc gọi.",,,,,response_time,response_time=positive
+GN-145,train,[SN-0101] Bên em đã nhận đủ chứng từ CO/CQ và manual của ABB-ACS580. Đội giao nhận phối hợp rất tốt tại cổng nhà máy Long An.,,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-146,train,"mo to rung bi nong, ky thuat hen hoai chua xuong",,,,,reported_product_concern,reported_product_concern=negative
+GN-147,train,"Kỹ thuật viên BALDOR-NEMA đã hỗ trợ bảo trì nhiệt tình, khắc phục lỗi kết nối biến tần chỉ trong 2 giờ, tại dây chuyền 2, ca chiều #130.",,,,,response_time;service_coordination;reported_product_concern,response_time=positive;service_coordination=positive;reported_product_concern=negative
+GN-148,train,"khong co tai lieu huong dan dau day mo to rung, phai tu mo mam",,,,,product_documentation,product_documentation=negative
+GN-149,train,"[SN-0094] Cảm ơn đội dịch vụ SongNhat đã giúp chúng tôi cân chỉnh đồng tâm trục BALDOR-NEMA thành công sáng hôm qua tại Hải Phòng, hiện dây chuyền đã hoạt động trơn tru.",,,,,service_coordination,service_coordination=positive
+GN-150,train,Tủ điện bị giật nhẹ khi chạm vào vỏ biến tần.,,,,,reported_product_concern,reported_product_concern=negative
+GN-151,train,"Thiết bị ABB-M3BP của dây chuyền đã gặp sự cố với rò rỉ và nhiệt độ tăng cao, buộc phải tạm ngưng hoạt động để gửi cho tổ bảo trì số 54 tiến hành bảo hành.",,,,,service_coordination;reported_product_concern,service_coordination=neutral;reported_product_concern=negative
+GN-152,train,"Bảo hành xử lý được, nhưng mất hơn hai tuần.",,,,,service_coordination,service_coordination=mixed
+GN-153,train,[SN-0138] Báo giá ABB-ACS880 đã được xác nhận lại và chúng tôi đã gửi lịch giao hàng dự kiến cho kho Long An.,,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-154,train,"Động cơ chạy êm, nhiệt độ ổn định sau 3 tháng vận hành.",,,,,reported_product_concern,reported_product_concern=positive
+GN-155,train,"Báo giá ABB-ACS580 rõ ràng, tiện lợi cho so sánh nhưng phản hồi qua email vẫn cần nhanh chóng hơn nhiều. (Kho vật tư #152)",,,,,response_time;quotation_clarity,response_time=positive;quotation_clarity=positive
+GN-156,train,Bảng giá có đủ mã hàng nhưng điều khoản thanh toán còn mập mờ.,,,,,quotation_clarity,quotation_clarity=mixed
+GN-157,train,"Hiện chưa có nhận xét cụ thể về ABB-M3BP, nhưng Kho vật tư #112 phản ánh rằng quy trình xuất hóa đơn vẫn còn chậm.",,,,,response_time;quotation_clarity,response_time=negative;quotation_clarity=negative
+GN-158,train,Biến tần chạy ổn nhưng quạt tản nhiệt hơi ồn.,,,,,reported_product_concern,reported_product_concern=mixed
+GN-159,train,"Thiết bị ABB-M3BP của trạm bơm HVAC #140 gặp sự cố rò rỉ và quá nhiệt, buộc phải tạm dừng dây chuyền để tiến hành bảo hành.",,,,,reported_product_concern,reported_product_concern=negative
+GN-160,train,[SN-0154] Cho hỏi đơn hàng phụ tùng bảo trì ABB-ACS880 bao giờ xuất kho vậy em? Gọi hotline không thấy ai nghe máy.,,,,,response_time;service_coordination,response_time=negative;service_coordination=neutral
+GN-161,train,Cảm ơn bạn đã liên hệ. Đơn hàng phụ tùng bảo trì ABB-ACS580 thường xuất kho sau 3-5 ngày làm việc kể từ khi đặt hàng. Bạn có thể thử gọi lại vào thời điểm khác để tránh bị nhỡ máy.,,,,,delivery_communication;service_coordination;response_time,delivery_communication=neutral;service_coordination=neutral;response_time=negative
+GN-162,train,"Công ty chúng tôi đã nhận đầy đủ chứng từ CO/CQ và manual của ABB-ACH580, đội giao nhận tại cổng nhà máy Hải Phòng đã phối hợp vô cùng hiệu quả.",,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-163,train,Cho hỏi đơn hàng gối đỡ Dodge tuần sau giao được chưa ạ?,,,,,response_time;delivery_communication,response_time=negative;delivery_communication=negative
+GN-164,train,"ETA đổi 3 lần trong một tuần, bên em không lên được kế hoạch lắp đặt.",,,,,service_coordination;reported_product_concern;delivery_communication,service_coordination=negative;reported_product_concern=negative;delivery_communication=negative
+GN-165,train,Hỏi một câu đơn giản mà phải chờ gần một tuần mới có phản hồi.,,,,,response_time,response_time=negative
+GN-166,train,Giá cạnh tranh nhưng báo giá không ghi rõ thời gian giao hàng.,,,,,quotation_clarity;delivery_communication,quotation_clarity=mixed;delivery_communication=neutral
+GN-167,train,Bản vẽ gửi chậm nên đội lắp đặt phải chờ cả buổi.,,,,,response_time;product_documentation;service_coordination,response_time=negative;product_documentation=negative;service_coordination=negative
+GN-168,train,Báo giá rõ ràng nhưng giao hàng trễ 1 tuần.,,,,,quotation_clarity;delivery_communication,quotation_clarity=positive;delivery_communication=negative
+GN-169,train,"Chất lượng thiết bị DODGE-SLEEVOIL được đánh giá ổn định, tuy nhiên tài liệu hướng dẫn bảo trì tiếng Việt còn hạn chế, cần bổ sung thêm để thuận tiện cho quá trình sử dụng và bảo dưỡng. (Dây chuyền 1 #217)",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=positive;service_coordination=positive;reported_product_concern=mixed
+GN-170,train,Báo giá bị sai thuế suất VAT 8% thành 10%.,,,,,quotation_clarity,quotation_clarity=negative
+GN-171,train,Giao hàng không trễ lần nào trong năm nay.,,,,,delivery_communication,delivery_communication=neutral
+GN-172,train,Hồ sơ CO CQ chưa nhận được dù hàng đã về một tuần.,,,,,product_documentation,product_documentation=negative
+GN-173,train,nhan tin zalo 2 ngay chua thay ai rep,,,,,response_time,response_time=negative
+GN-174,train,Lịch kiểm tra định kỳ tháng 12 vẫn giữ nguyên như đã thống nhất.,,,,,service_coordination,service_coordination=neutral
+GN-175,train,Báo giá OK nhưng phải nhắc 3 lần mới gửi.,,,,,quotation_clarity;response_time,quotation_clarity=positive;response_time=negative
+GN-176,train,Hàng giao sớm hơn dự kiến nhưng thùng hàng không có hướng dẫn sử dụng.,,,,,product_documentation;delivery_communication,product_documentation=negative;delivery_communication=positive
+GN-177,train,"Hỗ trợ kỹ thuật rất tốt, phản hồi trong ngày.",,,,,response_time;service_coordination,response_time=positive;service_coordination=positive
+GN-178,train,"Giao hàng linh kiện BALDOR-NEMA tre 3 ngày như hẹn, không thấy bên kho Long An báo trước. Mọi thứ diễn ra đúng lịch tại xưởng cơ điện, ca sáng #203.",,,,,delivery_communication,delivery_communication=negative
+GN-179,train,"Mã thiết bị Motor ABB-ACH580 tại dây chuyền 1, ca sáng #201 của xưởng Đồng Nai đang hoạt động 2 giờ và gặp sự cố nóng máy với mùi khét nhẹ từ hộp đấu dây.",,,,,reported_product_concern,reported_product_concern=negative
+GN-180,train,"Rất nhanh, đặt phốt chắn dầu và bạc đạn cho ABB-ACS880 từ đầu tháng mà chỉ có hôm cuối tháng mới nhận được hàng. (Dây chuyền 1, đợt kiểm tra định kỳ #25)",,,,,delivery_communication,delivery_communication=negative
+GN-181,test,"Kỹ thuật viên BALDOR-NEMA đã hỗ trợ bảo trì nhiệt tình, nhanh chóng khắc phục lỗi kết nối biến tần chỉ trong 2 giờ, tại kho vật tư ca sáng #248.",,,,,response_time;service_coordination;reported_product_concern,response_time=positive;service_coordination=positive;reported_product_concern=mixed
+GN-182,test,"Tài liệu đầy đủ nhưng toàn bản scan mờ, khó đọc.",,,,,product_documentation,product_documentation=positive
+GN-183,test,"Dây chuyền tại Xưởng Cơ Điện #123 đã phải dừng do thiết bị ABB-ACS580 rò rỉ và quá nhiệt, cần bảo hành ngay lập tức.",,,,,reported_product_concern,reported_product_concern=negative
+GN-184,test,Cho em xin báo giá cập nhật theo tỷ giá tháng này.,,,,,quotation_clarity,quotation_clarity=neutral
+GN-185,test,[SN-0104] Chúng tôi đã nhận đầy đủ các chứng từ CO/CQ và manual từ DODGE-SLEEVOIL. Đội giao nhận của bên chúng tôi đã phối hợp vô cùng hiệu quả tại cổng nhà máy Long An.,,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-186,test,"Giao hàng linh kiện BALDOR-NEMA trở về đúng hẹn trong 3 ngày, không gặp phải bất kỳ sự cố nào từ phía kho Đồng Nai. (Phạm vi: Khu vực đóng gói, ca chiều #93).",,,,,delivery_communication;reported_product_concern,delivery_communication=positive;reported_product_concern=positive
+GN-187,test,"Thiết bị hoạt động bình thường, chưa ghi nhận sự cố.",,,,,reported_product_concern,reported_product_concern=neutral
+GN-188,test,"Giao hàng linh kiện ABB-M3BP đúng hẹn trong 3 ngày, không nhận được thông báo từ kho Long An. (Dây chuyền 1, ca đêm #257)",,,,,delivery_communication,delivery_communication=positive
+GN-189,test,Không thể liên lạc được với bộ phận kinh doanh suốt tuần.,,,,,response_time,response_time=negative
+GN-190,test,"Báo giá thiếu phí lắp đặt, đến lúc nghiệm thu mới phát sinh thêm.",,,,,quotation_clarity;service_coordination,quotation_clarity=negative;service_coordination=negative
+GN-191,test,"[SN-0095] Cảm ơn đội ngũ Service SongNhat đã hỗ trợ điều chỉnh đồng tâm trục ABB-M2BAX sáng nay tại Bình Dương, giúp dây chuyền vận hành suôn sẻ.",,,,,response_time;service_coordination,response_time=neutral;service_coordination=positive
+GN-192,test,"Tủ điều khiển ABB-ACH580 gặp sự cố chập điện khi vận hành với tải nặng trên dây chuyền 1, nhà máy Đồng Nai, trong đợt kiểm tra định kỳ số #145.",,,,,reported_product_concern,reported_product_concern=negative
+GN-193,test,"Hàng giao đủ, hồ sơ chứng từ đầy đủ, kỹ thuật lắp đặt gọn gàng.",,,,,service_coordination;delivery_communication;product_documentation,service_coordination=positive;delivery_communication=positive;product_documentation=positive
+GN-194,test,Đã hoàn tất kiểm tra định kỳ hệ thống bơm tháng 11.,,,,,service_coordination,service_coordination=neutral
+GN-195,test,Cảm ơn SN-0011 đã gửi đầy đủ CO/CQ và manual ABB-ACS880. Đội giao nhận tại nhà máy Bình Dương đã phối hợp vô cùng hiệu quả tại cổng.,,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-196,test,Biến tần tự ngắt khi điện áp lưới dao động.,,,,,reported_product_concern,reported_product_concern=negative
+GN-197,test,Cho em xin số điện thoại kỹ thuật phụ trách khu vực Bình Dương.,,,,,service_coordination,service_coordination=neutral
+GN-198,test,"Xe giao hàng đến đúng giờ, tài xế hỗ trợ hạ hàng xuống tận kho.",,,,,response_time;delivery_communication,response_time=neutral;delivery_communication=positive
+GN-199,test,"Kỹ thuật viên ABB-M2BAX đã thể hiện tinh thần phục vụ nhiệt tình, nhanh nhạy trong việc khắc phục lỗi kết nối biến tần chỉ trong vòng 2 giờ, góp phần đáng kể vào kỳ bảo dưỡng tháng #79 của tổ bảo trì B.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=mixed
+GN-200,test,"Hướng dẫn lắp đặt có hình minh họa từng bước, làm theo rất dễ.",,,,,product_documentation;service_coordination,product_documentation=positive;service_coordination=neutral
+GN-201,test,"Đội bảo trì xử lý sự cố nhanh, máy chạy lại trong ngày.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-202,test,"Dự án tổ bảo trì B ca đêm #263, thiết bị ABB-M2BAX gặp sự cố rò rỉ dầu ở phớt trục, yêu cầu dừng dây chuyền khẩn cấp để kiểm tra.",,,,,service_coordination;reported_product_concern,service_coordination=neutral;reported_product_concern=negative
+GN-203,test,Gọi hotline từ sáng tới chiều không ai bắt máy.,,,,,response_time,response_time=negative
+GN-204,test,"Hiện chưa có nhận xét mới về ABB-M3BP, nhưng vẫn tồn tại vấn đề về quy trình xuất hóa đơn chậm ở dây chuyền 2 số 114.",,,,,response_time;quotation_clarity,response_time=negative;quotation_clarity=negative
+GN-205,test,"Thiết bị đã qua bảo hành vẫn được kiểm tra miễn phí, rất cảm kích.",,,,,service_coordination,service_coordination=positive
+GN-206,test,"ky thuat vien nhiet tinh, huong dan ca cong nhan van hanh",,,,,product_documentation;service_coordination,product_documentation=positive;service_coordination=positive
+GN-207,test,"Hướng dẫn lắp đặt dễ hiểu, riêng phần cài thông số còn sơ sài.",,,,,product_documentation;service_coordination,product_documentation=neutral;service_coordination=neutral
+GN-208,test,Tổng đài bắt máy ngay và chuyển đúng người phụ trách.,,,,,response_time,response_time=mixed
+GN-209,test,"Thiết bị ABB-M2BAX hoạt động ổn định, với độ ồn thấp hơn so với dòng cũ và đáp ứng yêu cầu vận hành 3 ca, được đánh giá cao tại Tổ bảo trì B trong đợt kiểm tra định kỳ #151.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-210,test,"Bên em dự kiến đặt thêm 5 bộ biến tần vào tháng sau, nhờ giữ giá.",,,,,quotation_clarity,quotation_clarity=neutral
+GN-211,test,"Hàng nhập khẩu báo 4 tuần nhưng 8 tuần chưa thấy, hỏi thì chỉ nói đang về.",,,,,delivery_communication,delivery_communication=negative
+GN-212,test,Hotline bắt máy ngay nhưng chuyển máy lòng vòng mãi mới gặp người phụ trách.,,,,,response_time,response_time=mixed
+GN-213,test,"Đã xác nhận lại hiệu lực báo giá ABB-ACS880 và đã gửi lịch giao dự kiến cho kho Bình Dương, mã thiết bị [SN-0129].",,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-214,test,Kỹ thuật viên nhiệt tình nhưng gọi hotline rất khó gặp người.,,,,,response_time;service_coordination,response_time=negative;service_coordination=positive
+GN-215,test,"Giao hàng linh kiện ABB-ACS580 đúng hẹn ba ngày, không nhận được thông báo từ kho Bình Dương trước. Việc này liên quan đến tổ bảo trì A, ca đêm #222.",,,,,delivery_communication;service_coordination,delivery_communication=positive;service_coordination=positive
+GN-216,test,"Mã thiết bị Motor ABB-ACH580 tại xưởng Long An hoạt động 2 giờ gặp sự cố nóng quá mức và phát ra mùi khét từ hộp đấu dây, cần kiểm tra ngay trong đợt kiểm tra định kỳ số 148 của trạm bơm HVAC.",,,,,reported_product_concern,reported_product_concern=negative
+GN-217,test,gia bao cao hon lan truoc ma khong giai thich ly do,,,,,quotation_clarity,quotation_clarity=negative
+GN-218,test,"Báo giá gửi kèm thông số kỹ thuật từng model, so sánh rất nhanh.",,,,,quotation_clarity;product_documentation,quotation_clarity=positive;product_documentation=positive
+GN-219,test,"Sửa chữa động cơ xong đúng tiến độ, có biên bản kiểm tra kèm theo.",,,,,service_coordination,service_coordination=positive
+GN-220,test,"Kỹ thuật viên xử lý sự cố ABB-M3BP chuyên nghiệp tại hiện trường, giải thích rõ nguyên nhân vận hành, nhận được đánh giá cao từ Tổ bảo trì A số 158.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-221,test,"Báo giá DODGE-SLEEVOIL minh bạch, dễ đối chiếu, nhưng tốc độ phản hồi qua email trên dây chuyền 1 #273 cần được cải thiện.",,,,,response_time;quotation_clarity,response_time=neutral;quotation_clarity=mixed
+GN-222,test,"Đã nhận phản ánh tại Bắc Ninh, đội kỹ thuật đang tiến hành kiểm tra cách điện và tải thực tế cho máy ABB-M3BP, thuộc tổ bảo trì A, ca chiều #54.",,,,,service_coordination,service_coordination=neutral
+GN-223,test,"Máy chạy tốt, tiết kiệm điện rõ so với loại cũ.",,,,,reported_product_concern,reported_product_concern=positive
+GN-224,test,[SN-0124] Tôi đã xác minh lại hiệu lực của báo giá ABB-ACS880 và đã gửi lịch giao hàng dự kiến cho kho Bắc Ninh.,,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-225,test,Đề nghị gửi lại phiếu giao hàng có chữ ký vì bản cũ bị mất.,,,,,delivery_communication,delivery_communication=neutral
+GN-226,test,"Thiết bị BALDOR-NEMA tại dây chuyền 2, ca chiều #250 gặp sự cố rò rỉ dầu ở phớt trục, buộc phải dừng dây chuyền khẩn cấp để kiểm tra.",,,,,reported_product_concern,reported_product_concern=negative
+GN-227,test,"Thiết bị ABB-ACH580 đã được lắp đặt hiệu quả cho hệ thống HVAC và bơm quạt, nhưng tài liệu hướng dẫn cài đặt thông số tiếng Việt vẫn còn thiếu, cần lưu ý trong kỳ bảo dưỡng tháng #200.",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=negative;service_coordination=negative;reported_product_concern=mixed
+GN-228,test,"Đơn PO 2311 trễ hẹn 5 ngày mà không ai thông báo, xưởng phải dừng chờ.",,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=negative
+GN-229,test,"Hồ sơ nghiệm thu thiếu giấy chứng nhận xuất xưởng, chủ đầu tư chưa ký.",,,,,product_documentation,product_documentation=negative
+GN-230,test,"Thiết bị ABB-ACH580 hoạt động ổn định trong hệ thống HVAC và bơm quạt, nhưng tài liệu hướng dẫn cài đặt thông số tiếng Việt vẫn chưa đầy đủ. Cần lưu ý vấn đề này trong đợt kiểm tra định kỳ #186 tại dây chuyền 2.",,,,,product_documentation;reported_product_concern,product_documentation=negative;reported_product_concern=mixed
+GN-231,test,"Kỹ thuật viên đến đúng hẹn, cài đặt biến tần xong trong buổi sáng.",,,,,service_coordination,service_coordination=positive
+GN-232,test,"Tài liệu có mã QR để tải bản mới nhất, rất tiện.",,,,,product_documentation,product_documentation=negative
+GN-233,test,"Kỹ thuật viên xử lý sự cố DODGE-SLEEVOIL tại khu vực đóng gói #29 chuyên nghiệp, giải thích rõ nguyên nhân vận hành và đưa ra phương án khắc phục hiệu quả.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-234,test,"Đơn giá trên báo giá và trên hóa đơn lệch nhau, kế toán không đối chiếu được.",,,,,quotation_clarity,quotation_clarity=negative
+GN-235,test,"Chất lượng thiết bị ABB-ACS580 được đánh giá cao, tuy nhiên, tài liệu hướng dẫn bảo trì tiếng Việt còn hạn chế. (Xưởng cơ điện #51)",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=neutral;service_coordination=neutral;reported_product_concern=mixed
+GN-236,test,Giao hàng nhanh nhưng thiếu phiếu xuất kho đi kèm.,,,,,delivery_communication,delivery_communication=positive
+GN-237,test,Nhờ xác nhận lại địa chỉ giao hàng mới ở KCN Tân Bình.,,,,,delivery_communication,delivery_communication=neutral
+GN-238,test,"Báo giá ABB-ACH580 rõ ràng, tiện lợi cho so sánh nhưng cần tăng tốc độ phản hồi qua email (Dây chuyền 2 #154).",,,,,response_time;quotation_clarity,response_time=positive;quotation_clarity=positive
+GN-239,test,"giao hang dung hen, nhung bao gia thieu phi van chuyen",,,,,quotation_clarity;delivery_communication,quotation_clarity=positive;delivery_communication=positive
+GN-240,test,"Hàng chưa giao, cũng chưa có lịch dự kiến.",,,,,delivery_communication,delivery_communication=negative
+GN-241,test,Hỗ trợ từ xa qua điện thoại giúp xưởng chạy lại máy trong 15 phút.,,,,,response_time;service_coordination,response_time=neutral;service_coordination=positive
+GN-242,test,"Motor ABB-M3BP tại xưởng Long An hoạt động 2 giờ đã phát hiện tình trạng quá nhiệt và có mùi khét nhẹ ở hộp đấu dây, cần kiểm tra ngay trong kỳ bảo dưỡng tháng #35.",,,,,reported_product_concern,reported_product_concern=negative
+GN-243,test,"Giao đúng hẹn nhưng giao nhầm địa chỉ nhà xưởng cũ, phải chở lại.",,,,,delivery_communication,delivery_communication=positive
+GN-244,test,"Bên em đã nhận thành công đầy đủ chứng từ CO/CQ và manual của ABB-ACH580, đồng thời đội giao nhận tại cổng nhà máy Hải Phòng cũng phối hợp vô cùng hiệu quả.",,,,,product_documentation;delivery_communication,product_documentation=positive;delivery_communication=positive
+GN-245,test,"bao gia ko ghi ro bao hanh bao lau, phai hoi lai",,,,,quotation_clarity,quotation_clarity=neutral
+GN-246,test,"bao gia ro rang, gia hop ly",,,,,quotation_clarity,quotation_clarity=positive
+GN-247,test,"Biến tần chạy êm, chỉ có màn hình hiển thị hơi mờ.",,,,,reported_product_concern,reported_product_concern=mixed
+GN-248,test,[SN-0196] Chúng tôi đã xác minh lại hiệu lực của báo giá ABB-ACS580 và đã gửi lịch giao hàng dự kiến cho kho Bình Dương.,,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-249,test,Động cơ bốc khói và có mùi khét khi khởi động.,,,,,reported_product_concern,reported_product_concern=negative
+GN-250,test,"Rất nhanh chóng, đặt hàng thiết bị chắn dầu và bạc đạn cho BALDOR-NEMA từ đầu tháng mà hôm cuối tháng mới nhận được. (Kho vật tư, đợt kiểm tra định kỳ #192)",,,,,delivery_communication,delivery_communication=negative
+GN-251,test,"Máy đang chạy ở tải 70%, nhờ tư vấn có cần thay biến tần lớn hơn không.",,,,,reported_product_concern,reported_product_concern=negative
+GN-252,test,"Đã nhận phản ánh tại Long An, đội kỹ thuật đang kiểm tra cách điện và tải thực tế cho ABB-ACS580 trên dây chuyền 2, đợt kiểm tra định kỳ số 106.",,,,,service_coordination,service_coordination=neutral
+GN-253,test,Xin gửi lại bản catalogue mới nhất của dòng động cơ Baldor.,,,,,product_documentation,product_documentation=neutral
+GN-254,test,"Máy hỏng chờ bảo hành 3 tuần, kỹ thuật không cập nhật gì.",,,,,reported_product_concern,reported_product_concern=negative
+GN-255,test,"Hiện chưa có nhận xét thêm về ABB-ACH580, nhưng phản hồi từ Tổ bảo trì A #86 chỉ ra rằng quy trình xuất hóa đơn vẫn còn chậm.",,,,,response_time;service_coordination;quotation_clarity,response_time=negative;service_coordination=negative;quotation_clarity=negative
+GN-256,test,"Dấu hiệu chập điện khi khởi động tải nặng trên tủ điều khiển ABB-M3BP tại dây chuyền 1, nhà máy Bắc Ninh, trong kỳ bảo dưỡng tháng #233, cần được chú trọng và khắc phục ngay.",,,,,reported_product_concern,reported_product_concern=negative
+GN-257,test,"Hướng dẫn cài đặt dễ hiểu, kỹ thuật bên mình còn hỗ trợ qua điện thoại.",,,,,response_time;product_documentation;service_coordination,response_time=neutral;product_documentation=neutral;service_coordination=positive
+GN-258,test,Thông số trong catalogue không khớp với nhãn trên động cơ.,,,,,product_documentation,product_documentation=negative
+GN-259,test,[SN-0157] Chúng tôi đã xác nhận lại hiệu lực của báo giá DODGE-SLEEVOIL và đã gửi lịch giao dự kiến cho kho Bắc Ninh.,,,,,quotation_clarity;delivery_communication,quotation_clarity=neutral;delivery_communication=neutral
+GN-260,test,"Động cơ êm, nhưng lần bảo trì vừa rồi kỹ thuật làm khá vội.",,,,,service_coordination;reported_product_concern,service_coordination=negative;reported_product_concern=positive
+GN-261,test,"Chị phụ trách kinh doanh trả lời nhanh cả ngoài giờ, rất cảm ơn.",,,,,response_time,response_time=positive
+GN-262,test,"Báo giá rõ ràng, hàng cũng giao sớm, rất hài lòng.",,,,,quotation_clarity;delivery_communication,quotation_clarity=positive;delivery_communication=positive
+GN-263,test,"Thiết bị ABB-ACS880 trên trạm bơm HVAC #188 gặp sự cố rò rỉ và quá nhiệt, cần ngừng dây chuyền để tiến hành bảo hành.",,,,,reported_product_concern,reported_product_concern=negative
+GN-264,test,"Hàng biến tần ACS580 về đúng ngày hẹn, bên giao còn gọi báo trước 1 tiếng.",,,,,delivery_communication,delivery_communication=positive
+GN-265,test,"Bên em đã nhận email, sẽ phản hồi sau khi họp nội bộ.",,,,,response_time,response_time=neutral
+GN-266,test,giao thieu 2 mo to rung Italvibras so voi phieu xuat kho,,,,,delivery_communication,delivery_communication=negative
+GN-267,test,"Kỹ thuật viên chuyên nghiệp xử lý sự cố DODGE-MAXUM-XTR tại xưởng cơ điện #211, giải thích rõ nguyên nhân vận hành một cách chuyên sâu.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-268,test,"Kỹ thuật viên xử lý sự cố DODGE-MAXUM-XTR tại hiện trường chuyên nghiệp, giải thích rõ nguyên nhân vận hành. (Dây chuyền 1 #105).",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-269,test,[SN-0023] Bạn vui lòng liên hệ trực tiếp với nhà cung cấp để được cập nhật chính xác về thời điểm xuất kho của đơn hàng phụ tùng bảo trì DODGE-MAXUM-XTR. Tôi khuyên bạn nên thử gọi vào giờ cao điểm hoặc kiểm tra trang web chính thức của nhà cung cấp.,,,,,service_coordination;response_time,service_coordination=neutral;response_time=negative
+GN-270,test,"Email hỏi tồn kho được trả lời trong 30 phút, rất chuyên nghiệp.",,,,,response_time;delivery_communication,response_time=positive;delivery_communication=positive
+GN-271,test,"Đội kỹ thuật đến nhưng không mang theo phụ tùng, phải hẹn lại hôm khác.",,,,,response_time;service_coordination,response_time=negative;service_coordination=positive
+GN-272,test,"Chất lượng thiết bị ABB-M3BP được đánh giá cao, nhưng tài liệu hướng dẫn bảo trì tiếng Việt vẫn còn thiếu thốn đáng kể, gây khó khăn cho người sử dụng và nhân viên bảo trì tại kho vật tư #160.",,,,,product_documentation;service_coordination;reported_product_concern,product_documentation=negative;service_coordination=negative;reported_product_concern=mixed
+GN-273,test,Xin gửi giúp datasheet động cơ Baldor 7.5HP để làm hồ sơ thiết kế.,,,,,product_documentation,product_documentation=neutral
+GN-274,test,"Mã hàng trên báo giá ghi sai model, suýt nữa đặt nhầm.",,,,,quotation_clarity,quotation_clarity=negative
+GN-275,test,"Thiết bị ABB-ACH580 hoạt động hiệu quả trong hệ thống HVAC và bơm quạt, nhưng tài liệu hướng dẫn cài đặt thông số tiếng Việt vẫn còn thiếu, gây khó khăn cho nhân viên xưởng cơ điện làm việc vào buổi tối #179.",,,,,product_documentation;reported_product_concern,product_documentation=negative;reported_product_concern=mixed
+GN-276,test,"Chào bạn, về tình trạng đơn hàng phụ tùng ABB-M3BP SN-0197, có thể đang gặp trục trặc trong quá trình vận chuyển hoặc kiểm tra chất lượng. Bạn có thể liên hệ trực tiếp với bộ phận hỗ trợ khách hàng của nhà cung cấp để được cập nhật chính xác hơn, tránh gọi hotline vào giờ cao điểm vì có thể không nghe máy.",,,,,response_time,response_time=negative
+GN-277,test,"Kỹ thuật viên ABB-ACH580 tại Xưởng Cơ Điện #227 xử lý sự cố chuyên nghiệp, giải thích rõ nguyên nhân vận hành một cách chi tiết.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-278,test,"Giao hàng linh kiện ABB-ACS880 trễ hơn cam kết ban đầu, ảnh hưởng kế hoạch bảo trì định kỳ của xưởng Hải Phòng. (Khu vực đóng gói #189).",,,,,delivery_communication;service_coordination,delivery_communication=negative;service_coordination=negative
+GN-279,test,"Hiện chưa có phản hồi mới về DODGE-MAXUM-XTR, nhưng quy trình xuất hóa đơn vẫn đang gặp trục trặc tại dây chuyền 2 số 242.",,,,,response_time;quotation_clarity,response_time=neutral;quotation_clarity=negative
+GN-280,test,Cho em hỏi đơn hàng số 0612 đã xuất kho chưa?,,,,,response_time,response_time=negative
+GN-281,test,"Van Vortex đóng mở nhẹ nhàng, không bị kẹt hạt như van cũ.",,,,,reported_product_concern,reported_product_concern=negative
+GN-282,test,giao dung hen nhung thieu 1 thung phu kien,,,,,delivery_communication,delivery_communication=positive
+GN-283,test,Kỹ thuật đến đúng hẹn nhưng máy sửa xong vẫn còn rung.,,,,,service_coordination,service_coordination=positive
+GN-284,test,"Motor BALDOR-NEMA tại xưởng Hải Phòng vận hành 2 giờ đã phát hiện nhiệt độ tăng cao và có mùi khét nhẹ từ hộp đấu dây. (Phạm vi: Tổ bảo trì B, ca chiều #175).",,,,,service_coordination;reported_product_concern,service_coordination=negative;reported_product_concern=negative
+GN-285,test,"Rất nhanh phải không, đặt hàng chắn dầu và bạc đạn cho DODGE-SLEEVOIL từ đầu tháng rồi, mà đến cuối tháng mới nhận được hàng. (Khu vực đóng gói, đợt kiểm tra định kỳ #189).",,,,,delivery_communication,delivery_communication=negative
+GN-286,test,"Báo giá phức tạp quá, gọi hỏi thì nhân viên trả lời rất nhanh và rõ.",,,,,response_time;quotation_clarity,response_time=positive;quotation_clarity=positive
+GN-287,test,"Tài liệu kỹ thuật đầy đủ nhưng file quá nặng, tải mãi không được.",,,,,product_documentation,product_documentation=positive
+GN-288,test,"Lịch lắp đặt được xác nhận trước, đội thi công làm gọn gàng.",,,,,service_coordination,service_coordination=neutral
+GN-289,test,"Kỹ thuật viên hỗ trợ bảo trì DODGE-SLEEVOIL đã thể hiện sự nhiệt tình khi xử lý lỗi kết nối biến tần chỉ trong 2 giờ, tại trạm bơm HVAC trong đợt kiểm tra định kỳ #228.",,,,,response_time;service_coordination;reported_product_concern,response_time=mixed;service_coordination=mixed;reported_product_concern=mixed
+GN-290,test,"Báo giá chi tiết, có cả phương án thay thế rẻ hơn để bên em cân nhắc.",,,,,quotation_clarity,quotation_clarity=mixed
+GN-291,test,"Có hiện tượng chập điện trên tủ điều khiển ABB-ACS580 khi khởi động tải nặng vào buổi sáng tại xưởng cơ điện nhà máy Đồng Nai, cụ thể là ca sáng #43.",,,,,reported_product_concern,reported_product_concern=negative
+GN-292,test,"Nhân viên giao hàng không gọi trước, đến lúc nghỉ trưa không có ai nhận.",,,,,delivery_communication,delivery_communication=negative
+GN-293,test,"Sau khi thay bo mạch, máy đã chạy lại bình thường.",,,,,service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=positive
+GN-294,test,"Tài liệu hướng dẫn tiếng Việt đã có, nhưng bảo hành vẫn xử lý chậm.",,,,,response_time;product_documentation;service_coordination,response_time=negative;product_documentation=negative;service_coordination=negative
+GN-295,test,Nhờ gửi giúp báo giá 2 bộ biến tần ACH580 22kW cho dự án HVAC.,,,,,quotation_clarity,quotation_clarity=neutral
+GN-296,test,"Báo giá có cả thời gian giao hàng dự kiến, nhưng thực tế giao trễ hơn.",,,,,quotation_clarity;delivery_communication,quotation_clarity=positive;delivery_communication=negative
+GN-297,test,"[SN-0053] Cảm ơn đội service SongNhat đã hỗ trợ cân chỉnh đồng tâm trục DODGE-SLEEVOIL sáng nay tại Hải Phòng, dây chuyền đã chạy ổn định.",,,,,response_time;service_coordination,response_time=positive;service_coordination=positive
+GN-298,test,"sale tra loi nhanh, gia ro rang, giao hang dung ngay",,,,,response_time;quotation_clarity;delivery_communication,response_time=positive;quotation_clarity=positive;delivery_communication=positive
+GN-299,test,Biến tần hiển thị mã lỗi quá áp khi giảm tốc nhanh.,,,,,reported_product_concern,reported_product_concern=mixed
+GN-300,test,Hàng giao đến nơi bị ướt do xe không có bạt che.,,,,,delivery_communication,delivery_communication=negative

@@ -1,9 +1,11 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+import os
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -318,7 +320,7 @@ class WebAppTests(unittest.TestCase):
             "POST",
             "/api/lexicon/test",
             {"text": "Chưa nhận được hóa đơn VAT từ bộ phận kế toán."},
-            role="analyst",
+            role="reviewer",
         )
         self.assertEqual(status, 200)
         self.assertIn("quotation_clarity", analyzed["themes"])
@@ -381,21 +383,22 @@ class WebAppTests(unittest.TestCase):
             self.assertTrue(cfg["enabled"])
             self.assertTrue(cfg["has_token"])
 
-            status, health = self._request("POST", "/api/ai/health", {}, role="admin")
-            self.assertEqual(status, 200)
-            self.assertTrue(health["ok"])
+            with patch.dict(os.environ, {"VOC_ALLOW_EXTERNAL_CALLS": "true"}):
+                status, health = self._request("POST", "/api/ai/health", {}, role="admin")
+                self.assertEqual(status, 200)
+                self.assertTrue(health["ok"])
 
-            status, res = self._request(
-                "POST",
-                "/api/lexicon/test",
-                {"text": "Phần giấy tờ thanh toán chưa khớp, gọi 0912345678 giúp tôi.", "use_ai": True},
-                role="analyst",
-            )
-            self.assertEqual(status, 200)
-            self.assertTrue(res["ai_used"])
-            self.assertIn("quotation_clarity", res["themes"])
-            self.assertNotIn("0912345678", received_payloads[0])
-            self.assertIn("[PHONE]", received_payloads[0])
+                status, res = self._request(
+                    "POST",
+                    "/api/lexicon/test",
+                    {"text": "Phần giấy tờ thanh toán chưa khớp, gọi 0912345678 giúp tôi.", "use_ai": True},
+                    role="reviewer",
+                )
+                self.assertEqual(status, 200)
+                self.assertTrue(res["ai_used"])
+                self.assertIn("quotation_clarity", res["themes"])
+                self.assertNotIn("0912345678", received_payloads[0])
+                self.assertIn("[PHONE]", received_payloads[0])
         finally:
             mock_ai.shutdown()
             mock_ai.server_close()

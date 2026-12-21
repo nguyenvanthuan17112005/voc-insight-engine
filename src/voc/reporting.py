@@ -16,6 +16,7 @@ THEME_VN_LABELS = {
     "product_documentation": "Tài liệu sản phẩm",
     "service_coordination": "Phối hợp dịch vụ",
     "reported_product_concern": "Vấn đề sản phẩm được phản ánh",
+    "spam": "Tin rác / không liên quan",
 }
 
 PROHIBITED_DIAGNOSIS_PATTERNS = [

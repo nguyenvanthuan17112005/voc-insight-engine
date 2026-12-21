@@ -72,6 +72,8 @@ NEGATIVE_HINTS = [
     "lâu hơn dự kiến", "quá lâu", "lâu quá", "mới tới", "mới giao", "mới có hàng",
     # missed appointment / item not received
     "không đến", "không tới", "chưa nhận được",
+    "chưa thấy ai phản hồi", "chưa thấy phản hồi", "chưa ai phản hồi",
+    "chưa nhận được phản hồi", "không ai trả lời",
     # SongNhat draft: unclear offers, missed appointments, equipment symptoms, stock-outs
     "chưa ghi rõ", "chưa rõ", "không rõ", "không đúng hẹn", "trễ hẹn", "lỡ hẹn", "sai hẹn",
     "rung mạnh", "rung bất thường", "vẫn rung", "kêu to", "tiếng kêu", "đã kêu", "bị kêu",
@@ -82,6 +84,25 @@ POSITIVE_HINTS = [
     "rõ ràng", "tốt", "nhanh", "hài lòng", "chu đáo", "nhiệt tình",
     "ổn định", "chuyên nghiệp", "ổn", "ok",
     "tận tình", "đúng hẹn", "đầy đủ",
+    "minh bạch", "dễ đối chiếu", "dễ hiểu", "nhanh chóng",
+    "kịp thời", "chi tiết", "hợp lý", "đúng hạn",
+]
+
+# Cụm không dấu nhiều chữ an toàn cho văn bản không có dấu (tránh trùng chữ đơn như "chăm"/"chậm", "chạy"/"cháy")
+UNACCENTED_NEGATIVE_HINTS = [
+    "phan hoi cham", "tra loi cham", "xu ly cham", "rat cham", "qua cham",
+    "cham tre", "cham tien do", "giao tre", "giao cham", "tre hen",
+    "khong ro rang", "chua ro rang", "thieu thong tin", "khong hai long",
+    "chua hai long", "khong minh bach", "chua kip thoi", "qua lau", "lau qua",
+    "khong dung hen", "khong ai tra loi", "chua thay phan hoi",
+    "chua thay ai phan hoi", "chua ai phan hoi", "chua nhan duoc phan hoi",
+]
+
+UNACCENTED_POSITIVE_HINTS = [
+    "ro rang", "minh bach", "de doi chieu", "de hieu", "nhiet tinh",
+    "hai long", "chuyen nghiep", "dung hen", "dung han", "on dinh",
+    "chu dao", "tan tinh", "nhanh chong", "kip thoi", "hop ly", "day du",
+    "rat tot", "phan hoi nhanh", "giao nhanh",
 ]
 
 # ANL 03: "an absence of complaint is not positive sentiment". These statements carry no theme
@@ -252,7 +273,7 @@ SELF_NEGATED_PREFIXES = ("không ", "chưa ", "khong ", "chua ")
 def _valid_theme_names(config_dir=None):
     taxonomy = load_taxonomy(config_dir)
     if taxonomy:
-        return [t["theme_name"] for t in taxonomy[:MAX_TAXONOMY_THEMES]]
+        return [t["theme_name"] for t in taxonomy[:MAX_TAXONOMY_THEMES] if t.get("mode") != "manual_only"]
     return list(THEME_KEYWORDS.keys())
 
 
@@ -327,6 +348,8 @@ def load_taxonomy(config_dir=None):
                     "description": (row.get("description") or "").strip(),
                     "exclusions": (row.get("exclusions") or "").strip(),
                     "example": (row.get("example") or "").strip(),
+                    # manual_only themes (e.g. T07 spam) are assigned by reviewers, never by keyword rules.
+                    "mode": (row.get("mode") or "auto").strip().lower() or "auto",
                 })
     return themes
 
@@ -349,7 +372,10 @@ def _score_sentiment_window(window, negative_hints, positive_hints, counts=None)
     """
     neg_hits = 0
     pos_hits = 0
-    for kw in negative_hints:
+    use_unaccented = not _has_vietnamese_diacritics(window)
+    eff_neg = _dedupe_words(list(negative_hints) + (UNACCENTED_NEGATIVE_HINTS if use_unaccented else []))
+    eff_pos = _dedupe_words(list(positive_hints) + (UNACCENTED_POSITIVE_HINTS if use_unaccented else []))
+    for kw in eff_neg:
         kw_lower = kw.lower().strip()
         spans = _find_all_spans(window, kw)
         if not spans:
@@ -362,7 +388,7 @@ def _score_sentiment_window(window, negative_hints, positive_hints, counts=None)
                 neg_hits += 1
             elif counts is not None:
                 counts["negated"] = counts.get("negated", 0) + 1
-    for kw in positive_hints:
+    for kw in eff_pos:
         spans = _find_all_spans(window, kw)
         if not spans:
             continue
@@ -406,14 +432,15 @@ def scan_priority_only(text, config_dir=None):
 # to keep product context separate; these mentions are context only and never change a theme or a
 # sentiment. Patterns are case-insensitive and need word boundaries.
 PRODUCT_PATTERNS = [
-    ("brand", r"ABB|Baldor|Dodge|RBC|Italvibras|Vortex|MACHsense(?:-P)?"),
+    ("model", r"(?:ABB|Baldor|Dodge|RBC|Italvibras|Vortex)[\s-]+(?:AC[SHQ]\s?-?\d{3}|M[23][A-Z]{2,3}|NEMA|SLEEVOIL|Tigear(?:-2)?|Maxum(?:\s+XTR)?|TBB-EED)"),
     ("model", r"AC[SHQ]\s?-?\d{3}"),                       # ABB drives: ACS580, ACH580, ACQ580
     ("model", r"M[23][A-Z]{2,3}"),                          # ABB LV motors: M2BAX, M3BP, M3AA, M2QA
     ("model", r"Tigear(?:-2)?|Maxum(?:\s+XTR)?|TBB-EED"),  # Dodge gear units, ABB geared motors
+    ("brand", r"ABB|Baldor|Dodge|RBC|Italvibras|Vortex|MACHsense(?:-P)?"),
     ("efficiency", r"IE[1-5]"),
     ("rating", r"\d+(?:[.,]\d+)?\s?kW"),
 ]
-_PRODUCT_RE = [(kind, re.compile(r"(?<![\w-])(?:" + pat + r")(?![\w-])", re.IGNORECASE)) for kind, pat in PRODUCT_PATTERNS]
+_PRODUCT_RE = [(kind, re.compile(r"(?<![A-Za-z0-9_])(?:" + pat + r")(?![A-Za-z0-9_])", re.IGNORECASE)) for kind, pat in PRODUCT_PATTERNS]
 
 
 def extract_product_mentions(text):
@@ -432,21 +459,35 @@ def extract_product_mentions(text):
     return found
 
 
+_TRAILING_TEAM_SIG_RE = re.compile(
+    r"\s*\(\s*(?:Tổ|To|Nhóm|Nhom|Phòng|Phong|Bộ\s+phận|Bo\s+phan|Ca)\b[^()]*\)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _strip_trailing_team_signature(text):
+    if not text:
+        return ""
+    m = _TRAILING_TEAM_SIG_RE.search(text)
+    return text[: m.start()] if m else text
+
+
 def analyze_text(text, config_dir=None):
     """Return rule-based priority flags, themes, exact evidence spans, and sentiment hint."""
     text = text or ""
+    analysis_text = _strip_trailing_team_signature(text)
     library = load_keyword_library(config_dir)
     theme_keywords = library["theme_keywords"]
     negative_hints = library["negative_hints"]
     positive_hints = library["positive_hints"]
 
-    priority_flags, evidence = scan_priority_only(text, config_dir=config_dir)
+    priority_flags, evidence = scan_priority_only(analysis_text, config_dir=config_dir)
 
     themes = []
     for theme_name, keywords in theme_keywords.items():
         matched = False
         for kw in keywords:
-            spans = _find_all_spans(text, kw)
+            spans = _find_all_spans(analysis_text, kw)
             if spans:
                 matched = True
                 for start, end, quote in spans:
@@ -461,7 +502,7 @@ def analyze_text(text, config_dir=None):
             themes.append(theme_name)
 
     clause_break_re = re.compile(r"[.,;!?\n]+|\b(?:nhưng|tuy nhiên|nhung|tuy nhien|but)\b", re.IGNORECASE)
-    clauses = [c.strip() for c in clause_break_re.split(text) if c.strip()] or [text]
+    clauses = [c.strip() for c in clause_break_re.split(analysis_text) if c.strip()] or [analysis_text]
     neg_hits = 0
     pos_hits = 0
     item_counts = {}
@@ -469,7 +510,7 @@ def analyze_text(text, config_dir=None):
         cn, cp = _score_sentiment_window(cl, negative_hints, positive_hints, item_counts)
         neg_hits += cn
         pos_hits += cp
-    no_complaint = any(_find_all_spans(text, p) for p in NO_COMPLAINT_PATTERNS)
+    no_complaint = any(_find_all_spans(analysis_text, p) for p in NO_COMPLAINT_PATTERNS)
 
     if priority_flags or (neg_hits > 0 and pos_hits == 0):
         sentiment_hint = "negative"
@@ -485,7 +526,7 @@ def analyze_text(text, config_dir=None):
     # Per-aspect sentiment heuristic scoped to the clause containing each theme span
     aspect_sentiments = {}
     # "rule": the clause around the theme had sentiment cues (or a negated cue), so the rule label
-    # is grounded and a model must not overwrite it. "fallback": no cue, label copied from the item.
+    # is grounded and a model must not overwrite it. "fallback": no cue, defaults to neutral.
     aspect_basis = {}
     for theme_name in themes:
         if priority_flags and theme_name == "reported_product_concern":
@@ -498,17 +539,17 @@ def analyze_text(text, config_dir=None):
         local_counts = {}
         seen_windows = set()
         for sp in theme_spans:
-            before = text[: sp["start"]]
-            after = text[sp["end"] :]
+            before = analysis_text[: sp["start"]]
+            after = analysis_text[sp["end"] :]
             prev_breaks = list(clause_break_re.finditer(before))
             win_start = prev_breaks[-1].end() if prev_breaks else 0
             next_break = clause_break_re.search(after)
-            win_end = sp["end"] + next_break.start() if next_break else len(text)
+            win_end = sp["end"] + next_break.start() if next_break else len(analysis_text)
             win_key = (win_start, win_end)
             if win_key in seen_windows:
                 continue
             seen_windows.add(win_key)
-            window = text[win_start:win_end]
+            window = analysis_text[win_start:win_end]
             wn, wp = _score_sentiment_window(window, negative_hints, positive_hints, local_counts)
             local_neg += wn
             local_pos += wp
@@ -524,13 +565,13 @@ def analyze_text(text, config_dir=None):
             # positive (ANL 03) and never the item's overall polarity.
             aspect_sentiments[theme_name] = "neutral"
         else:
-            aspect_sentiments[theme_name] = sentiment_hint
+            aspect_sentiments[theme_name] = "neutral"
             aspect_basis[theme_name] = "fallback"
 
     if no_complaint and not themes and not priority_flags:
         sentiment_hint = "neutral"
     sentiment_basis = "rule" if (neg_hits or pos_hits or item_counts.get("negated") or priority_flags or no_complaint) else "fallback"
-    has_contrast = any(_find_all_spans(text, c) for c in CONTRAST_CUES)
+    has_contrast = any(_find_all_spans(analysis_text, c) for c in CONTRAST_CUES)
 
     needs_review = False
     needs_review_reason = ""

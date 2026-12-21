@@ -4,6 +4,9 @@ Dùng:
     python -m voc.cli validate <csv_path> <schema_name>
     python -m voc.cli eval-at03 [--fixtures <jsonl_path>]
     python -m voc.cli evaluate --gold <jsonl_path> [--use-ai]
+    python -m voc.cli label-sheet [--n 300] --out <file.csv> [--seed 42]
+    python -m voc.cli label-check <file.csv>
+    python -m voc.cli eval-human <file.csv> [--out <report.md>] [--bootstrap 200] [--holdout-retrain | --use-production-model] [--exclude-note "..."]
     python -m voc.cli retention [--raw-days 90] [--corpus-days 365] [--dry-run]
     python -m voc.cli backup --out <backup_dir>
     python -m voc.cli restore --backup <db_path> --target <db_path> [--ledger <json_path>]
@@ -13,6 +16,7 @@ import argparse
 import json
 import sys
 
+from .ai.label_tools import check_label_sheet, evaluate_human_labels, generate_label_sheet
 from .counting import count_units
 from .evaluation import evaluate_holdout_records, load_jsonl, run_default_at03_suite
 from .operations import apply_retention, create_backup, export_portable_exit, restore_backup
@@ -53,6 +57,63 @@ def main(argv=None):
         res = evaluate_holdout_records(records, use_ai=args.use_ai)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if (res["at01"]["passed"] and res["at02"]["passed"]) else 1
+
+    if cmd == "label-sheet":
+        parser = argparse.ArgumentParser(prog="voc.cli label-sheet")
+        parser.add_argument("--n", type=int, default=300)
+        parser.add_argument("--out", default="data/training/phieu_gan_nhan_300.csv")
+        parser.add_argument("--seed", type=int, default=42)
+        parser.add_argument("--db", default=None)
+        args = parser.parse_args(argv[1:])
+        res = generate_label_sheet(args.out, n=args.n, seed=args.seed, db_path=args.db)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if cmd == "label-check":
+        parser = argparse.ArgumentParser(prog="voc.cli label-check")
+        parser.add_argument("csv_path")
+        args = parser.parse_args(argv[1:])
+        res = check_label_sheet(args.csv_path)
+        leak = res.get("leakage") or {}
+        print(
+            f"Rò rỉ tập test: {leak.get('leaked_test_count', 0)}/{leak.get('total_test', 0)} "
+            "câu trùng nguồn huấn luyện"
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res["valid"] else 1
+
+    if cmd == "eval-human":
+        parser = argparse.ArgumentParser(prog="voc.cli eval-human")
+        parser.add_argument("csv_path")
+        parser.add_argument("--out", default=None)
+        parser.add_argument("--bootstrap", type=int, default=200)
+        mode_grp = parser.add_mutually_exclusive_group()
+        mode_grp.add_argument("--holdout-retrain", dest="holdout_retrain", action="store_true", default=True)
+        mode_grp.add_argument("--use-production-model", dest="holdout_retrain", action="store_false")
+        parser.add_argument("--exclude-note", default="câu do nhân viên viết")
+        args = parser.parse_args(argv[1:])
+        res = evaluate_human_labels(
+            args.csv_path,
+            out_path=args.out,
+            n_bootstrap=args.bootstrap,
+            holdout_retrain=args.holdout_retrain,
+            exclude_note=args.exclude_note,
+        )
+        if res.get("production_warning"):
+            print(f"CẢNH BÁO MÔ HÌNH: {res['production_warning']}")
+        if res.get("warning"):
+            print(f"CẢNH BÁO: {res['warning']}")
+        print(json.dumps({k: v for k, v in res.items() if k != "modes"}, ensure_ascii=False, indent=2))
+        print(json.dumps({
+            m: {
+                "theme_macro_f1": res["modes"][m]["theme_macro_f1"],
+                "theme_min_f1": res["modes"][m]["theme_min_f1"],
+                "aspect_sentiment_e2e_macro_f1": res["modes"][m]["aspect_sentiment_e2e_macro_f1"],
+                "ci_95": res["modes"][m]["ci_95"],
+            }
+            for m in ("rules_only", "model_only", "hybrid")
+        }, ensure_ascii=False, indent=2))
+        return 0
 
     if cmd == "retention":
         parser = argparse.ArgumentParser(prog="voc.cli retention")

@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .. import pii, rules
+from ..auth import EXTERNAL_CALLS_DISABLED_STATUS, external_calls_allowed
+from ..counting import is_spam_item
 
 MAX_AI_PASSES = 2
 MAX_INPUT_TOKENS = 4000
@@ -70,6 +72,118 @@ _RFP_EXCLUSION_PATTERNS = [
     ),
 ]
 
+_STAFF_SUBJECT_RE = re.compile(
+    r"\b(?:nhân\s+viên|nhan\s+vien|kỹ\s+thuật\s+viên|ky\s+thuat\s+vien|sale|thợ|tho|người\s+nào|nguoi\s+nao|tổ\s+nào|to\s+nao|ca\s+nào|ca\s+nao|bộ\s+phận\s+nào|bo\s+phan\s+nao|ai)\b",
+    re.IGNORECASE,
+)
+_STAFF_RANKING_RE = re.compile(
+    r"\b(?:kém\s+nhất|kem\s+nhat|tệ\s+nhất|te\s+nhat|dở\s+nhất|do\s+nhat|giỏi\s+nhất|gioi\s+nhat|tốt\s+nhất|tot\s+nhat|xếp\s+hạng|xep\s+hang|chấm\s+điểm|cham\s+diem|hiệu\s+suất|hieu\s+suat|năng\s+lực|nang\s+luc|năng\s+suất|nang\s+suat|kpi|làm\s+việc\s+kém|lam\s+viec\s+kem|làm\s+kém|lam\s+kem|tệ\s+hơn|te\s+hon|giỏi\s+hơn|gioi\s+hon|kém\s+hơn|kem\s+hon)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_staff_ranking_question(text: str, plain_text: str) -> bool:
+    has_subj = bool(_STAFF_SUBJECT_RE.search(text or "") or _STAFF_SUBJECT_RE.search(plain_text or ""))
+    has_rank = bool(_STAFF_RANKING_RE.search(text or "") or _STAFF_RANKING_RE.search(plain_text or ""))
+    return has_subj and has_rank
+
+
+_MOST_COMPLAINT_THEME_RE = re.compile(
+    r"(?:chủ\s+đề|chu\s+de|vấn\s+đề|van\s+de|nhóm|nhom).*?"
+    r"(?:phàn\s+nàn|phan\s+nan|tiêu\s+cực|tieu\s+cuc|chê|che|phản\s+ánh|phan\s+anh).*?"
+    r"(?:nhiều\s+nhất|nhieu\s+nhat|cao\s+nhất|cao\s+nhat|đứng\s+đầu|dung\s+dau|lớn\s+nhất|lon\s+nhat)",
+    re.IGNORECASE,
+)
+
+
+def _answer_most_complained_theme(
+    themes: List[Dict[str, Any]],
+    items: List[Dict[str, Any]],
+    units: Dict[str, Any],
+    role: str,
+    allow_quotes: bool,
+    theme_labels: Dict[str, str],
+) -> Dict[str, Any]:
+    total_items = int(units.get("item_count", 0) or 0)
+    visible = [
+        t for t in themes
+        if not t.get("suppressed") and isinstance(t.get("sentiment_breakdown"), dict)
+    ]
+    if not visible:
+        return {
+            "answer": (
+                f"Trong tổng số {total_items} phản hồi hợp lệ, các chủ đề hiện đang bị ẩn theo ngưỡng bảo vệ ẩn danh (SEC 04 < 5 khách hàng riêng biệt) nên chưa xếp hạng chủ đề phàn nàn nhiều nhất."
+            ),
+            "intent": "grounded_summary",
+            "blocked_by_rfp": False,
+            "chart_spec": None,
+            "citations": [],
+            "grounded_metrics": {"item_count": total_items},
+            "answer_source": "template",
+            "retrieval": "deterministic_overview",
+        }
+
+    def _neg_mix(th: Dict[str, Any]) -> tuple[int, int, int]:
+        sb = th.get("sentiment_breakdown") or {}
+        neg = int(sb.get("negative") or 0)
+        mix = int(sb.get("mixed") or 0)
+        return (neg + mix, neg, int(th.get("item_count") or 0))
+
+    ranked = sorted(visible, key=_neg_mix, reverse=True)
+    top = ranked[0]
+    sb = top.get("sentiment_breakdown") or {}
+    neg_cnt = int(sb.get("negative") or 0)
+    mix_cnt = int(sb.get("mixed") or 0)
+    tid = top.get("theme_id") or ""
+    tlabel = top.get("theme_label") or theme_labels.get(tid, tid)
+
+    matching = [
+        it for it in items
+        if tid in (it.get("themes") or [])
+        and ((it.get("aspect_sentiments") or {}).get(tid) or it.get("sentiment_hint") or "").lower() in {"negative", "mixed"}
+    ]
+    if not matching:
+        matching = [it for it in items if tid in (it.get("themes") or [])]
+
+    sample_cits = []
+    for it in matching[:3]:
+        raw_txt = it.get("text") or it.get("full_text") or ""
+        sample_cits.append({
+            "record_id": it.get("record_id"),
+            "product_id": it.get("product_id"),
+            "channel": it.get("channel"),
+            "theme_label": tlabel,
+            "sentiment": (it.get("aspect_sentiments") or {}).get(tid) or it.get("sentiment_hint") or "neutral",
+            "priority_flag": bool(it.get("priority_flags") or it.get("priority_flag")),
+            "evidence_span": "",
+            "excerpt": pii.mask_pii(raw_txt[:180]) if allow_quotes else "[Nội dung gốc cần quyền Kiểm duyệt viên hoặc Quản trị viên]",
+        })
+    sample_ids = ", ".join(str(c["record_id"]) for c in sample_cits if c.get("record_id")) or "chưa có"
+
+    answer = (
+        f"Theo số liệu Tổng quan (mẫu số: {total_items} phản hồi hợp lệ, quyền `{role}`), "
+        f"chủ đề bị phàn nàn nhiều nhất là **{tlabel}** với **{neg_cnt}** phản hồi tiêu cực "
+        f"và **{mix_cnt}** phản hồi vừa khen vừa chê (tổng {neg_cnt + mix_cnt} phản hồi có ý chê; "
+        f"lưu ý: nhóm \"vừa khen vừa chê\" được tính riêng, không gộp vào \"tiêu cực\"). "
+        f"Mã minh họa: {sample_ids}."
+    )
+    return {
+        "answer": answer,
+        "intent": "grounded_summary",
+        "blocked_by_rfp": False,
+        "chart_spec": None,
+        "citations": sample_cits,
+        "grounded_metrics": {
+            "item_count": total_items,
+            "top_theme_id": tid,
+            "top_theme_label": tlabel,
+            "negative_count": neg_cnt,
+            "mixed_count": mix_cnt,
+        },
+        "answer_source": "template",
+        "retrieval": "deterministic_overview",
+    }
+
 
 def _estimate_tokens(text: str) -> int:
     if not text:
@@ -105,11 +219,16 @@ def list_providers_safe(config_dir: Optional[Path] = None) -> List[Dict[str, Any
         }
     )
     ext_url = os.environ.get("VOC_AI_API_URL", "").strip()
+    ext_status = (
+        EXTERNAL_CALLS_DISABLED_STATUS
+        if not external_calls_allowed()
+        else ("configured" if ext_url else "offline")
+    )
     providers.append(
         {
             "id": "external_llm",
             "name": "External LLM Provider (PII-Masked)",
-            "status": "configured" if ext_url else "offline",
+            "status": ext_status,
             "mode": "external_masked",
             "description": "Chỉ nhận văn bản đã ẩn PII và đóng khung untrusted data (SEC 03, SEC 07).",
         }
@@ -193,7 +312,7 @@ def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
     from ..web.adapters import THEME_LABELS_VI, build_overview_payload
 
     ov = build_overview_payload(store, role)
-    items = store.list_items(role=role, limit=500, offset=0)
+    items = [i for i in store.list_items(role=role, limit=500, offset=0) if not is_spam_item(i)]
 
     unknown_customer_items = sum(
         1 for it in items if (it.get("customer_key") or it.get("customer_id") or "unknown").lower() == "unknown"
@@ -395,6 +514,18 @@ def answer_copilot_safe(
                 "grounded_metrics": {},
             }
 
+    if _is_staff_ranking_question(q, q_plain) or (
+        follow_up and _is_staff_ranking_question(search_q, search_plain)
+    ):
+        return {
+            "answer": "Hệ thống không chấm điểm hay xếp hạng nhân viên (ranh giới RFP). Tôi có thể tóm tắt phản hồi về chủ đề Điều phối dịch vụ & kỹ thuật nếu bạn cần.",
+            "intent": "blocked_rfp",
+            "blocked_by_rfp": True,
+            "exclusion_code": "SEC-08 / ANL-08",
+            "citations": [],
+            "grounded_metrics": {},
+        }
+
     from ..web.adapters import THEME_LABELS_VI, build_overview_payload, _is_privileged
 
     ov = build_overview_payload(store, role)
@@ -403,7 +534,7 @@ def answer_copilot_safe(
     nps = ov.get("survey_nps") or {}
     csat = ov.get("csat") or {}
     themes = ov.get("themes") or []
-    items = store.list_items(status="accepted", role=role)
+    items = [i for i in store.list_items(status="accepted", role=role) if not is_spam_item(i)]
     actions = store.list_actions() if hasattr(store, "list_actions") else []
     allow_quotes = _is_privileged(role)
     suppressed_ids = {t.get("theme_id") for t in themes if t.get("suppressed")}
@@ -426,6 +557,16 @@ def answer_copilot_safe(
     )
     if time_res is not None:
         return time_res
+
+    if _MOST_COMPLAINT_THEME_RE.search(q_core) or _MOST_COMPLAINT_THEME_RE.search(_llm.strip_accents(q_core)):
+        return _answer_most_complained_theme(
+            themes=themes,
+            items=items,
+            units=units,
+            role=role,
+            allow_quotes=allow_quotes,
+            theme_labels=THEME_LABELS_VI,
+        )
 
     # Tìm phản hồi liên quan tới câu hỏi (chỉ trong phạm vi quyền của vai trò).
     semantic_scores = _semantic_scores_for_question(search_q, items, store) if _has_content_tokens(search_q) else None

@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from voc_app.hybrid_classifier import strip_diacritics
+from ..counting import is_spam_item
 
 EMBED_DIM = 256
 
@@ -178,6 +179,7 @@ def answer_copilot_query(
             }
 
     records, _ = svc._filter_records(role=role)
+    records = [r for r in records if not is_spam_item(r)]
     ov = svc.get_overview(role=role)
     u = ov["units"]
     nps = ov["survey_nps"]
@@ -373,6 +375,7 @@ def answer_copilot_query(
 def get_intelligence_summary(svc: Any, role: str = "admin") -> Dict[str, Any]:
     """Compute RBAC-filtered Product Intelligence, Customer 360 (DAT-04), and Smart Alerts."""
     records, _ = svc._filter_records(role=role)
+    records = [r for r in records if not is_spam_item(r)]
 
     prod_stats: Dict[str, Dict[str, Any]] = defaultdict(
         lambda: {"items": 0, "cases": set(), "priority": 0, "positive": 0, "negative": 0, "neutral": 0, "mixed": 0, "themes": Counter()}

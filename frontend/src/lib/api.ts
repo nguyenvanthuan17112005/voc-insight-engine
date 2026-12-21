@@ -9,6 +9,7 @@ export const THEME_LABELS: Record<string, string> = {
   product_documentation: "Tài liệu kỹ thuật sản phẩm",
   service_coordination: "Điều phối dịch vụ & kỹ thuật",
   reported_product_concern: "Phản ánh về sản phẩm / thiết bị",
+  spam: "Tin rác / không liên quan",
 };
 
 export function displayOrUnknown(val?: string | null): string {

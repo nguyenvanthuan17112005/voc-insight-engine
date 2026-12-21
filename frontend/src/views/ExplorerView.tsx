@@ -178,6 +178,16 @@ export function ExplorerView({
               <option value="negative">Tiêu cực</option>
             </select>
 
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-200">
+              <input
+                type="checkbox"
+                checked={filters.hide_spam}
+                onChange={(e) => onChangeFilter({ hide_spam: e.target.checked, page: 1 })}
+                className="h-3.5 w-3.5 accent-emerald-600"
+              />
+              Ẩn tin rác
+            </label>
+
             <Button
               variant="primary"
               onClick={onSearch}
