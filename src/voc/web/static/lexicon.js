@@ -488,9 +488,46 @@ document.getElementById("btn-check-ai").addEventListener("click", async () => {
   }
 });
 
+async function refreshSimBankBadge() {
+  const badge = document.getElementById("sim-bank-badge");
+  if (!badge) return;
+  try {
+    const res = await api("/api/sim/presets", { suppressAuthModal: true });
+    const tb = res.text_bank || {};
+    badge.textContent = tb.exists
+      ? `Bank: ${tb.total_templates || 0} câu (${tb.source_model || "Colab"})`
+      : "Bank: 0 câu (mặc định)";
+  } catch {
+    badge.textContent = "Bank: --";
+  }
+}
+
+document.getElementById("btn-gen-sim-bank")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btn-gen-sim-bank");
+  const count = Number(document.getElementById("sim-gen-count")?.value || 6);
+  btn.disabled = true;
+  btn.textContent = "Đang gọi Colab /generate...";
+  try {
+    const res = await api("/api/sim/generate-bank", {
+      method: "POST",
+      body: JSON.stringify({ count_per_bucket: count }),
+    });
+    const tb = res.text_bank || {};
+    showToast(`Đã lưu kho câu mô phỏng từ Colab Pro (${tb.total_templates || 0} câu) cho 00_SIM_ENV.`);
+    await refreshSimBankBadge();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sinh kho câu mô phỏng (/generate)";
+  }
+});
+
 mountTopbar("lexicon", () => {
   renderLexicon();
   loadAiConfig();
+  refreshSimBankBadge();
 });
 loadLexicon();
 loadAiConfig();
+refreshSimBankBadge();

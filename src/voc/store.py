@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import uuid
 
-from .ai_client import analyze_with_ai_fallback
+from .ai_client import analyze_batch_with_ai_fallback, analyze_with_ai_fallback
 from .auth import (
     VALID_ROLES,
     authenticate_user,
@@ -710,7 +710,7 @@ class VocStore:
     # ------------------------------------------------------------------
     # Controlled Intake (DAT 01-08)
     # ------------------------------------------------------------------
-    def ingest_rows(self, rows, schema_name, source_name="manual", tombstones=None, actor="system"):
+    def ingest_rows(self, rows, schema_name, source_name="manual", tombstones=None, actor="system", use_ai=True):
         manifest = validate_rows(rows, schema_name)
         batch_id = f"B-{uuid.uuid4().hex[:8]}"
         created_at = _utc_now()
@@ -848,14 +848,25 @@ class VocStore:
                 ),
             )
 
-            # 4. Append-only raw_records + insert accepted items
+            # 4. Append-only raw_records + precompute batch analysis + insert accepted items
+            prepared_accepted = []
             for row, chash in final_accepted_rows:
                 raw_text = row.get("text") or ""
                 clean_text, excluded_text, quote_ver = strip_quoted_history(raw_text)
                 imp_time = (row.get("import_time") or "").strip() or created_at
                 ext_time = (row.get("extraction_time") or "").strip()
                 stale_flag = 1 if is_stale_extraction(ext_time, imp_time) else 0
+                prepared_accepted.append((row, chash, raw_text, clean_text, excluded_text, quote_ver, stale_flag))
 
+            batch_analyses = analyze_batch_with_ai_fallback(
+                [p[3] for p in prepared_accepted],
+                config_dir=self.config_dir,
+                use_ai=use_ai,
+            )
+
+            for (row, chash, raw_text, clean_text, excluded_text, quote_ver, stale_flag), analysis in zip(
+                prepared_accepted, batch_analyses
+            ):
                 conn.execute(
                     """
                     INSERT INTO raw_records (
@@ -885,7 +896,6 @@ class VocStore:
                     ),
                 )
 
-                analysis = analyze_with_ai_fallback(clean_text, config_dir=self.config_dir)
                 conn.execute(
                     """
                     INSERT INTO items (
@@ -1069,7 +1079,7 @@ class VocStore:
             "created_items": created_rows,
         }
 
-    def ingest_csv_text(self, csv_text, schema_name, source_name="upload.csv", tombstones=None, actor="system"):
+    def ingest_csv_text(self, csv_text, schema_name, source_name="upload.csv", tombstones=None, actor="system", use_ai=True):
         if schema_name not in SCHEMAS:
             raise ValueError(f"Schema không hợp lệ: {schema_name}")
         cleaned = csv_text.lstrip("\ufeff")
@@ -1077,7 +1087,7 @@ class VocStore:
         missing = [c for c in SCHEMAS[schema_name] if c not in (reader.fieldnames or [])]
         if missing:
             raise ValueError(f"Thiếu cột: {missing}")
-        return self.ingest_rows(list(reader), schema_name, source_name=source_name, tombstones=tombstones, actor=actor)
+        return self.ingest_rows(list(reader), schema_name, source_name=source_name, tombstones=tombstones, actor=actor, use_ai=use_ai)
 
     def ingest_single_feedback(self, payload, source_name="web_form", actor="system"):
         schema_name = (payload.get("schema") or "service_case_feedback").strip()

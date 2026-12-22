@@ -16,6 +16,7 @@ const THEME_LABELS = {
   product_documentation: "Tài liệu sản phẩm",
   service_coordination: "Phối hợp dịch vụ",
   reported_product_concern: "Vấn đề sản phẩm",
+  spam: "Tin rác (Spam)",
 };
 
 const SENTIMENT_LABELS = {
@@ -352,6 +353,7 @@ function mountTopbar(activeKey, onRoleChange) {
   window.__vocActivePageKey = activeKey;
   window.__vocOnAuthChange = onRoleChange;
   const navItems = [
+    { key: "simulation", href: "/employee/simulation", label: "00_SIM_ENV" },
     { key: "intake", href: "/employee/intake", label: "01_INTAKE" },
     { key: "classification", href: "/employee/classification", label: "02_CLASSIFY" },
     { key: "measurement", href: "/employee/measurement", label: "03_MEASURE" },

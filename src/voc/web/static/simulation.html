@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>00_SIM_ENV // VoC Insight Engine</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[00 // SIMULATION_ENVIRONMENT]</div>
+        <h1>Môi trường đầu vào mô phỏng (Synthetic Data Sandbox)</h1>
+        <p class="subtitle">
+          Sinh dữ liệu phản hồi B2B công nghiệp tiếng Việt có seed cố định để mô phỏng toàn bộ đường ống 01 -> 07 khi chưa có dữ liệu thật của Song Nhật.
+        </p>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-preview" class="btn btn-secondary">Xem trước (Preview)</button>
+        <button id="btn-inject" class="btn btn-ok">Bơm dữ liệu vào 01_INTAKE</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="panel" style="margin-bottom: 16px; border-color: var(--yellow);">
+      <div class="mono" style="font-size: 12px; color: var(--yellow);">
+        [TRANSPARENCY NOTICE] DỮ LIỆU MÔ PHỎNG TỔNG HỢP — KHÔNG PHẢI DỮ LIỆU THẬT CỦA SONG NHẬT
+      </div>
+      <p class="subtitle" style="margin: 6px 0 0 0;">
+        Mọi bản ghi sinh từ môi trường này được gắn tiền tố <code>SIM_</code> và <code>source_system=sim_env_00_*</code> để tách bạch tuyệt đối với dữ liệu thực. Không sử dụng kết quả mô phỏng để báo cáo độ chính xác nghiệm thu thật (AT 01 / AT 02 cổng G1).
+      </p>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Tổng dòng mô phỏng</span>
+        <strong id="sim-kpi-total" class="kpi-value">0</strong>
+        <span id="sim-kpi-schemas" class="kpi-sub">SVC: 0 | COR: 0 | SRV: 0</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Khách hàng (SEC 04)</span>
+        <strong id="sim-kpi-customers" class="kpi-value">0</strong>
+        <span id="sim-kpi-sec04" class="kpi-sub">Ngưỡng >= 5 KH</span>
+      </div>
+      <div class="kpi-card kpi-warn kpi-static">
+        <span class="kpi-label">An toàn &amp; Restricted</span>
+        <strong id="sim-kpi-safety" class="kpi-value">0</strong>
+        <span id="sim-kpi-restricted" class="kpi-sub">Restricted: 0</span>
+      </div>
+      <div class="kpi-card kpi-quarantine kpi-static">
+        <span class="kpi-label">Ca biên &amp; Cách ly</span>
+        <strong id="sim-kpi-edge" class="kpi-value">0</strong>
+        <span id="sim-kpi-edge-sub" class="kpi-sub">Lỗi: 0 | Retry: 0 | Inj: 0</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">SIM_* trong DB hiện tại</span>
+        <strong id="sim-kpi-db" class="kpi-value">0</strong>
+        <span class="kpi-sub">raw_records (sim_env_00)</span>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <aside class="sidebar">
+        <div class="panel">
+          <h2>Kịch bản mẫu (Presets)</h2>
+          <div id="sim-presets" class="form-stack"></div>
+        </div>
+
+        <div class="panel">
+          <h2>Cấu hình sinh dữ liệu</h2>
+          <form id="sim-config-form" class="form-stack">
+            <div class="form-row">
+              <label>
+                Seed (tái lập)
+                <input id="sim-seed" type="number" min="1" max="999999999" value="20261221">
+              </label>
+              <label>
+                Số khách hàng
+                <input id="sim-customers" type="number" min="1" max="200" value="18">
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                Service Cases
+                <input id="sim-svc" type="number" min="0" max="500" value="32">
+              </label>
+              <label>
+                Correspondence
+                <input id="sim-cor" type="number" min="0" max="500" value="20">
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                Surveys
+                <input id="sim-srv" type="number" min="0" max="500" value="24">
+              </label>
+              <label>
+                Số ngày (Span)
+                <input id="sim-days" type="number" min="1" max="365" value="60">
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                Ngày bắt đầu
+                <input id="sim-date-start" type="date" value="2026-10-01">
+              </label>
+              <label>
+                Thang khảo sát
+                <select id="sim-scale-mode">
+                  <option value="mixed">Hỗn hợp (0-10 &amp; 1-5)</option>
+                  <option value="0-10">NPS (0-10)</option>
+                  <option value="1-5">CSAT (1-5)</option>
+                  <option value="series_break">Series Break (đổi thang)</option>
+                </select>
+              </label>
+            </div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px;">
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-safety" type="checkbox" checked style="width: auto;"> Cờ an toàn / dừng máy (ANL 05 / AT 03)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-pii" type="checkbox" checked style="width: auto;"> Gắn PII giả lập SĐT/Email/MST (SEC 03)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-injection" type="checkbox" checked style="width: auto;"> Prompt Injection test (SEC 07)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-spam" type="checkbox" checked style="width: auto;"> Tin rác / quảng cáo (T07 spam)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-quarantine" type="checkbox" checked style="width: auto;"> Dòng lỗi, trùng retry, ngày trống (DAT 02-07)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-quoted" type="checkbox" checked style="width: auto;"> Trích dẫn email cũ (quoted history)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+                <input id="sim-mixed" type="checkbox" checked style="width: auto;"> Cảm xúc hỗn hợp (mixed sentiment)
+              </label>
+            </div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px;">
+              <label style="flex-direction: row; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); cursor: pointer;">
+                <input id="sim-use-ai" type="checkbox" style="width: auto;">
+                Gọi Colab Pro AI fallback khi bơm (mặc định tắt để bơm nhanh)
+              </label>
+              <label style="flex-direction: row; align-items: center; gap: 8px; font-size: 12px; color: var(--red); cursor: pointer;">
+                <input id="sim-reset-before" type="checkbox" style="width: auto;">
+                Xóa DB trước khi bơm (chỉ vai trò Admin)
+              </label>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>Tải xuống 3 file CSV</h2>
+          <div class="form-stack">
+            <a id="dl-svc" class="btn btn-secondary btn-sm" href="#">service_case_feedback.csv</a>
+            <a id="dl-cor" class="btn btn-secondary btn-sm" href="#">curated_correspondence.csv</a>
+            <a id="dl-srv" class="btn btn-secondary btn-sm" href="#">survey_response.csv</a>
+          </div>
+        </div>
+      </aside>
+
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel" id="sim-result-panel" style="display: none;">
+          <div class="panel-header">
+            <h2 style="margin: 0;">Kết quả bơm vào 01_INTAKE</h2>
+            <a href="/employee/intake" class="btn btn-primary btn-sm">Mở 01_INTAKE kiểm tra</a>
+          </div>
+          <div id="sim-inject-results" class="table-wrap"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 style="margin: 0;">Bản xem trước mẫu (tối đa 4 dòng / schema)</h2>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span id="sim-bank-status" class="badge mono">Colab Bank: 0 câu</span>
+              <span id="sim-preview-tag" class="mono" style="font-size: 11px; color: var(--cyan);">PRESET: standard_pilot</span>
+            </div>
+          </div>
+          <div id="sim-preview-tables" style="display: flex; flex-direction: column; gap: 16px;"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/common.js"></script>
+  <script src="/static/simulation.js"></script>
+</body>
+</html>

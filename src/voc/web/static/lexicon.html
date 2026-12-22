@@ -48,6 +48,12 @@
         <button id="btn-save-ai" type="button" class="btn btn-primary btn-sm" data-i18n="lexicon.ai_save_btn" data-i18n-inline></button>
         <button id="btn-check-ai" type="button" class="btn btn-secondary btn-sm" data-i18n="lexicon.ai_check_btn" data-i18n-inline></button>
       </div>
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <span class="mono" style="font-size: 12px; color: var(--cyan);">COLAB -> 00_SIM_ENV TEXT BANK</span>
+        <input id="sim-gen-count" type="number" min="1" max="8" value="3" style="width: 72px;" title="Số câu mỗi nhóm (18 nhóm)">
+        <button id="btn-gen-sim-bank" type="button" class="btn btn-ok btn-sm">Sinh kho câu mô phỏng (/generate)</button>
+        <span id="sim-bank-badge" class="badge mono">Bank: 0 câu</span>
+      </div>
     </section>
 
     <section class="panel" style="margin-bottom: 18px;">

@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from ..ai_client import (
     analyze_with_ai_fallback,
     check_colab_health,
+    generate_sim_text_bank,
     load_ai_config,
     public_ai_config,
     save_ai_config,
@@ -50,6 +51,15 @@ from ..rules import (
     save_taxonomy,
 )
 from ..schemas import SCHEMAS
+from ..simulator import (
+    SIM_RECORD_PREFIX,
+    SIM_SOURCE_TAG,
+    generate_simulation_bundle,
+    list_presets,
+    load_sim_text_bank,
+    save_sim_text_bank,
+    summarize_sim_text_bank,
+)
 from ..store import VocStore
 
 
@@ -64,6 +74,9 @@ PAGE_ROUTES = {
     "/employee/intake": "intake.html",
     "/employee/intake.html": "intake.html",
     "/employee/index.html": "intake.html",
+    "/employee/sim": "simulation.html",
+    "/employee/simulation": "simulation.html",
+    "/employee/simulation.html": "simulation.html",
     "/employee/classification": "classification.html",
     "/employee/classification.html": "classification.html",
     "/employee/measurement": "measurement.html",
@@ -422,6 +435,42 @@ def make_handler(store):
                     self._send_json(HTTPStatus.OK, get_compliance_report(db_path=store.db_path))
                     return
 
+                if path == "/api/sim/presets":
+                    with store._connect() as conn:
+                        sim_count = conn.execute(
+                            "SELECT COUNT(*) AS c FROM raw_records WHERE record_id LIKE ?",
+                            (f"{SIM_RECORD_PREFIX}%",),
+                        ).fetchone()["c"]
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "presets": list_presets(),
+                            "current_simulated_raw_count": sim_count,
+                            "source_tag": SIM_SOURCE_TAG,
+                            "text_bank": summarize_sim_text_bank(load_sim_text_bank(store.config_dir)),
+                        },
+                    )
+                    return
+
+                if path == "/api/sim/download":
+                    schema_name = (query.get("schema") or ["service_case_feedback"])[0].strip()
+                    if schema_name not in SCHEMAS:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Schema không hợp lệ: {schema_name}"})
+                        return
+                    preset = (query.get("preset") or ["standard_pilot"])[0].strip()
+                    seed = (query.get("seed") or [None])[0]
+                    bundle = generate_simulation_bundle({"preset": preset, "seed": seed}, config_dir=store.config_dir)
+                    csv_bytes = bundle["csvs"][schema_name].encode("utf-8-sig")
+                    filename = f"sim_{preset}_{schema_name}.csv"
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "text/csv; charset=utf-8")
+                    self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                    self.send_header("Content-Length", str(len(csv_bytes)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(csv_bytes)
+                    return
+
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy đường dẫn: {path}"})
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
@@ -632,6 +681,103 @@ def make_handler(store):
                     results = store.load_sample_data(actor=actor)
                     store.audit(actor, role, "intake.load_sample", "sample", "3_csvs", 201)
                     self._send_json(HTTPStatus.CREATED, {"loaded": len(results), "batches": results})
+                    return
+
+                if path == "/api/sim/generate-bank":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(
+                            HTTPStatus.FORBIDDEN,
+                            {"error": "Chỉ Reviewer hoặc Admin được gọi Colab Pro sinh kho câu mô phỏng."},
+                        )
+                        return
+                    body = self._read_json()
+                    count_per_bucket = int(body.get("count_per_bucket") or 6)
+                    style_notes = body.get("style_notes") or ""
+                    try:
+                        raw_bank = generate_sim_text_bank(
+                            config_dir=store.config_dir,
+                            count_per_bucket=count_per_bucket,
+                            style_notes=style_notes,
+                        )
+                    except Exception as exc:
+                        self._send_json(
+                            HTTPStatus.BAD_GATEWAY,
+                            {"error": f"Không sinh được kho câu từ Colab Pro (/generate): {exc}"},
+                        )
+                        return
+                    _, summary = save_sim_text_bank(raw_bank, config_dir=store.config_dir)
+                    store.audit(
+                        actor,
+                        role,
+                        "sim.generate_bank",
+                        "sim_text_bank",
+                        "sim_text_bank.json",
+                        201,
+                        summary,
+                    )
+                    self._send_json(HTTPStatus.CREATED, {"ok": True, "text_bank": summary})
+                    return
+
+                if path == "/api/sim/preview":
+                    body = self._read_json()
+                    bundle = generate_simulation_bundle(body, config_dir=store.config_dir)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "config": bundle["config"],
+                            "stats": bundle["stats"],
+                            "preview": bundle["preview"],
+                            "disclaimer": bundle["disclaimer"],
+                        },
+                    )
+                    return
+
+                if path == "/api/sim/inject":
+                    body = self._read_json()
+                    reset_before = bool(body.get("reset_before"))
+                    use_ai = bool(body.get("use_ai", False))
+                    if reset_before:
+                        if role != "admin":
+                            self._send_json(
+                                HTTPStatus.FORBIDDEN,
+                                {"error": "Chỉ vai trò Admin được bật tùy chọn xóa dữ liệu trước khi bơm mô phỏng."},
+                            )
+                            return
+                        store.reset(actor_username=actor, actor_role=role)
+                    bundle = generate_simulation_bundle(body, config_dir=store.config_dir)
+                    batches = []
+                    for schema_name, csv_text in bundle["csvs"].items():
+                        res = store.ingest_csv_text(
+                            csv_text,
+                            schema_name,
+                            source_name=f"sim_{bundle['config']['preset']}_{schema_name}.csv",
+                            actor=actor,
+                            use_ai=use_ai,
+                        )
+                        batches.append(res)
+                    store.audit(
+                        actor,
+                        role,
+                        "sim.inject",
+                        "simulation",
+                        bundle["config"]["preset"],
+                        201,
+                        {
+                            "seed": bundle["config"]["seed"],
+                            "reset_before": reset_before,
+                            "use_ai": use_ai,
+                            "total_rows": bundle["stats"]["total_rows"],
+                        },
+                    )
+                    self._send_json(
+                        HTTPStatus.CREATED,
+                        {
+                            "config": bundle["config"],
+                            "stats": bundle["stats"],
+                            "disclaimer": bundle["disclaimer"],
+                            "batches": batches,
+                        },
+                    )
                     return
 
                 if path == "/api/reset":
@@ -923,6 +1069,8 @@ def make_handler(store):
                     return
 
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy đường dẫn: {path}"})
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                return
             except PermissionError as exc:
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
             except KeyError as exc:
@@ -930,7 +1078,10 @@ def make_handler(store):
             except (ValueError, json.JSONDecodeError) as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             except Exception as exc:
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi máy chủ: {exc}"})
+                try:
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi máy chủ: {exc}"})
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    return
 
     return VocRequestHandler
 
