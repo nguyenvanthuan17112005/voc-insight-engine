@@ -192,6 +192,32 @@ async function runPreview() {
   }
 }
 
+async function runAiGenerate() {
+  const btn = document.getElementById("btn-ai-generate");
+  const out = document.getElementById("sim-ai-result");
+  btn.disabled = true;
+  btn.textContent = "AI đang viết...";
+  out.textContent = "Có thể mất đến 2 phút.";
+  try {
+    const res = await api("/api/sim/generate-bank", {
+      method: "POST",
+      body: JSON.stringify({
+        count_per_bucket: Number(document.getElementById("sim-ai-count").value || 3),
+        style_notes: document.getElementById("sim-ai-notes").value.trim(),
+      }),
+    });
+    const bank = res.text_bank || {};
+    out.textContent = `Xong. Kho câu AI hiện có ${bank.total_templates || 0} câu (${bank.source_model || "Colab"}).`;
+    await runPreview();
+  } catch (err) {
+    out.textContent = err.message;
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "AI sinh câu (generate)";
+  }
+}
+
 async function runInject() {
   const cfg = getSimConfigFromForm();
   const btn = document.getElementById("btn-inject");
@@ -253,6 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-preview").addEventListener("click", runPreview);
   document.getElementById("btn-inject").addEventListener("click", runInject);
+  document.getElementById("btn-ai-generate").addEventListener("click", runAiGenerate);
   document.getElementById("sim-seed").addEventListener("change", updateDownloadLinks);
 
   setTimeout(async () => {

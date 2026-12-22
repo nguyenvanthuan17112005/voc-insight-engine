@@ -167,6 +167,27 @@
       </aside>
 
       <div style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel" id="sim-ai-panel">
+          <h2>AI sinh câu phản hồi (generate)</h2>
+          <p class="subtitle" style="margin: 0 0 10px 0;">
+            AI viết thêm câu mẫu cho 00_SIM_ENV. Xem trước ở bảng bên dưới, rồi bấm "Bơm dữ liệu vào 01_INTAKE".
+          </p>
+          <div class="form-stack">
+            <label>
+              Số câu mỗi nhóm (18 nhóm)
+              <input id="sim-ai-count" type="number" min="1" max="8" value="3">
+            </label>
+            <label>
+              Yêu cầu thêm cho AI (không bắt buộc)
+              <input id="sim-ai-notes" type="text" maxlength="500" placeholder="Ví dụ: giọng khách nhà máy thực phẩm, câu ngắn">
+            </label>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
+            <button id="btn-ai-generate" type="button" class="btn btn-ok">AI sinh câu (generate)</button>
+            <span id="sim-ai-result" class="subtitle" style="margin: 0;" aria-live="polite"></span>
+          </div>
+        </section>
+
         <section class="panel" id="sim-result-panel" style="display: none;">
           <div class="panel-header">
             <h2 style="margin: 0;">Kết quả bơm vào 01_INTAKE</h2>
