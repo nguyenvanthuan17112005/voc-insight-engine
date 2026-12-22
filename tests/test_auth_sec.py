@@ -153,16 +153,17 @@ class AuthAndSec04Tests(unittest.TestCase):
         # Period counts < 5 MUST also be stripped to None server-side
         self.assertTrue(all(p["distinct_customers"] is None for p in a_sum["disclosure"]["periods"]))
 
-        # Analyst reading /api/items sees masked PII and redacted customer/case keys
+        # Analyst reading /api/items sees SEC 04 redacted placeholder and redacted customer/case keys (H2)
         _, a_items = self._raw_req("GET", "/api/items?status=accepted", headers={"Authorization": f"Bearer {analyst_tok}"})
         self.assertEqual(a_items["count"], 3)
         first = a_items["items"][0]
         self.assertTrue(first["case_preview_redacted"])
         self.assertEqual(first["customer_key"], "[REDACTED]")
         self.assertEqual(first["case_key"], "[REDACTED]")
-        self.assertIn("[PHONE]", first["text"])
-        self.assertIn("[EMAIL]", first["text"])
+        self.assertEqual(first["text"], "[SEC 04: Nội dung chi tiết cần quyền Reviewer hoặc Administrator]")
         self.assertNotIn("091234567", first["text"])
+        for ev in first.get("evidence") or []:
+            self.assertEqual(ev.get("quote"), "")
 
         # Admin requesting mode=internal CAN inspect internal counts, sentiment_breakdown, and channel_mix
         _, adm_sum = self._raw_req(

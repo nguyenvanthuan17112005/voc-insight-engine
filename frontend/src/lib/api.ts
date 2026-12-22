@@ -62,8 +62,21 @@ export const AUDIT_ACTION_VI: Record<string, string> = {
   "intake.csv": "Nhập tệp CSV",
   "intake.ingest": "Nhập dữ liệu",
   "intake.single": "Nhập phản hồi lẻ",
+  "sim.inject": "Tạo dữ liệu giả",
+  "sim.delete": "Xóa dữ liệu giả",
+  "sim.generate_bank": "AI viết câu cho dữ liệu giả",
   "action.create": "Tạo đề xuất hành động",
   "action.update": "Cập nhật hành động",
+  "action.status": "Cập nhật hành động",
+  "report.create": "Tạo báo cáo",
+  "intake.google_sheet": "Nhập từ Google Sheet",
+  "intake.load_sample": "Nạp dữ liệu mẫu",
+  "intake.public_single": "Nhập phản hồi lẻ",
+  "intake.webhook": "Nhận dữ liệu tự động",
+  "data.tombstone": "Xóa dữ liệu theo yêu cầu",
+  "ai.config_save": "Đổi cấu hình AI",
+  "ai.local_model_toggle": "Bật hoặc tắt mô hình AI",
+  "ai.local_model_retrain": "Huấn luyện lại mô hình AI",
 };
 
 export function auditActionVi(raw?: string | null): string {
@@ -79,7 +92,7 @@ export function auditActionVi(raw?: string | null): string {
     else if (code.startsWith("copilot.")) actionLabel = "Hỏi trợ lý AI";
     else if (code.startsWith("intake.")) actionLabel = "Nhập dữ liệu";
     else if (code.startsWith("action.")) actionLabel = "Cập nhật hành động";
-    else actionLabel = s;
+    else actionLabel = "Thao tác hệ thống";
   }
   if (parts.length > 1) {
     const rest = parts.slice(1).join(" ");

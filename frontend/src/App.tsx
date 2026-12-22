@@ -49,6 +49,7 @@ import type { AIProviderInfo, FeedbackItem, OverviewData, RoleType, ViewType } f
 import { LandingPage } from "@/views/LandingPage";
 import { LoginPage } from "@/views/LoginPage";
 import type { PublicRoute } from "@/components/landing/PublicNav";
+import { DEFAULT_REVIEW_QUERY, type ReviewQueueData, type ReviewQueueQuery } from "@/lib/reviewQueue";
 
 const OverviewView = lazy(() => import("@/views/OverviewView").then((m) => ({ default: m.OverviewView })));
 const ExplorerView = lazy(() => import("@/views/ExplorerView").then((m) => ({ default: m.ExplorerView })));
@@ -58,6 +59,7 @@ const IntakeView = lazy(() => import("@/views/IntakeView").then((m) => ({ defaul
 const ReportsView = lazy(() => import("@/views/ReportsView").then((m) => ({ default: m.ReportsView })));
 const GovernanceView = lazy(() => import("@/views/GovernanceView").then((m) => ({ default: m.GovernanceView })));
 const CopilotView = lazy(() => import("@/views/CopilotView").then((m) => ({ default: m.CopilotView })));
+const LiveView = lazy(() => import("@/views/LiveView").then((m) => ({ default: m.LiveView })));
 
 const prefetchWorkspace = () => {
   void import("@/views/OverviewView");
@@ -108,7 +110,16 @@ const DEFAULT_FILTERS: FilterState = {
   q: "",
   page: 1,
   hide_spam: true,
+  handling: "all",
 };
+
+/** Search, theme and sentiment belong to one list. They start fresh on every view change. */
+const LIST_FILTER_RESET: Partial<FilterState> = { theme_id: "all", sentiment: "all", q: "", page: 1, handling: "all" };
+
+/** Views whose numbers follow the period/site/channel/product filters, so the filter bar must be visible. */
+const FILTERED_VIEWS: ViewType[] = ["overview", "explorer", "priority", "themes"];
+
+const REVIEW_PAGE_SIZE = 20;
 
 function MinimalSessionCheck() {
   const [visible, setVisible] = useState(false);
@@ -166,14 +177,18 @@ export default function App() {
     initialParsed.kind === "workspace" ? initialParsed.view : null,
   );
   const [view, setView] = useState<ViewType>("overview");
+  const [reportsTab, setReportsTab] = useState<"reports" | "actions">("reports");
+  const viewRef = useRef<ViewType>(view);
+  viewRef.current = view;
   const [role, setRole] = useState<RoleType>(() => {
     return normalizeFrontendRole(getSessionAuth()?.role) || "analyst";
   });
   const [sessionNotice, setSessionNotice] = useState<string>("");
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem("voc-theme");
+    // The saved choice wins; with none, follow the system setting. index.html applies the same rule before first paint.
     if (saved === "dark" || saved === "light") return saved === "dark";
-    return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
   });
   const [density, setDensity] = useState<DensityMode>(
     () => (localStorage.getItem("voc_density") === "compact" ? "compact" : "comfortable")
@@ -185,7 +200,7 @@ export default function App() {
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
-  const [reviewHideSpam, setReviewHideSpam] = useState<boolean>(true);
+  const [reviewQuery, setReviewQuery] = useState<ReviewQueueQuery>(DEFAULT_REVIEW_QUERY);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [toasts, setToasts] = useState<Array<{ id: number; msg: string }>>([]);
@@ -193,10 +208,7 @@ export default function App() {
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const delayedContentDim = useDelayedLoading(loading && Boolean(overview), 150, 300);
   const [explorerData, setExplorerData] = useState<{ total: number; items: FeedbackItem[] }>({ total: 0, items: [] });
-  const [reviewQueue, setReviewQueue] = useState<{ total_matching: number; priority_total?: number; items: FeedbackItem[] }>({
-    total_matching: 0,
-    items: [],
-  });
+  const [reviewQueue, setReviewQueue] = useState<ReviewQueueData>({ total_matching: 0, items: [] });
   const [intakeData, setIntakeData] = useState<any>(null);
   const [reportsData, setReportsData] = useState<any>(null);
   const [actionsList, setActionsList] = useState<any[]>([]);
@@ -208,7 +220,6 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("voc-theme", dark ? "dark" : "light");
   }, [dark]);
 
   useEffect(() => {
@@ -338,6 +349,7 @@ export default function App() {
         }
         if (hasSession) {
           const dest = resolvePostAuthDestination(role, parsed.view);
+          if (dest.view !== viewRef.current) setFilters((f) => ({ ...f, ...LIST_FILTER_RESET }));
           setView(dest.view);
           setSurfaceMode("workspace");
           if (dest.deniedRequested) {
@@ -406,11 +418,16 @@ export default function App() {
 
   const toggleDarkTheme = () => {
     const nextDark = !dark;
+    // Saved only when the user chooses, so a first visit keeps following the system setting.
+    localStorage.setItem("voc-theme", nextDark ? "dark" : "light");
+    // Homepage and login change colour in place with CSS transitions (keeps animations, scroll and input);
+    // the workspace keeps its page cross-fade.
+    const onPublicPage = Boolean(document.querySelector(".pub-theme-root"));
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     const startVT = (document as any).startViewTransition?.bind(document);
-    if (startVT && !prefersReduced) {
+    if (startVT && !prefersReduced && !onPublicPage) {
       startVT(() => {
         setDark(nextDark);
       });
@@ -419,7 +436,11 @@ export default function App() {
     }
   };
 
+  const loadSeqRef = useRef(0);
   const loadView = useCallback(async () => {
+    // Only the newest request may update the screen; a slower, older one is dropped.
+    const seq = ++loadSeqRef.current;
+    const isStale = () => seq !== loadSeqRef.current;
     setLoading(true);
     setErrorMsg("");
     try {
@@ -429,8 +450,16 @@ export default function App() {
         channel: filters.channel,
         product_id: filters.product_id,
       });
+      // The top bar and menu counts come from the overview, also when a page is opened directly.
+      if (!overview && !FILTERED_VIEWS.includes(view)) {
+        apiRequest<OverviewData>(`/api/overview?${ovQ}`, role)
+          .then((ov) => !isStale() && setOverview(ov))
+          .catch(() => {});
+      }
       if (view === "overview") {
-        setOverview(await apiRequest<OverviewData>(`/api/overview?${ovQ}`, role));
+        const ov = await apiRequest<OverviewData>(`/api/overview?${ovQ}`, role);
+        if (isStale()) return;
+        setOverview(ov);
       } else if (view === "explorer" || view === "priority") {
         if (!overview) setOverview(await apiRequest<OverviewData>(`/api/overview?${ovQ}`, role));
         const eq = new URLSearchParams({
@@ -441,25 +470,38 @@ export default function App() {
           theme_id: filters.theme_id,
           sentiment: filters.sentiment,
           priority_only: view === "priority" ? "true" : "false",
+          handling: view === "priority" ? filters.handling : "all",
           hide_spam: filters.hide_spam ? "true" : "false",
           q: filters.q,
           page: String(filters.page),
           page_size: "20",
         });
-        setExplorerData(await apiRequest(`/api/explorer?${eq}`, role));
+        const found = await apiRequest<{ total: number; items: FeedbackItem[] }>(`/api/explorer?${eq}`, role);
+        if (isStale()) return;
+        setExplorerData(found);
       } else if (view === "themes") {
         const [ov, pv, ev] = await Promise.all([
           apiRequest<OverviewData>(`/api/overview?${ovQ}`, role),
           apiRequest<{ providers: AIProviderInfo[] }>("/api/ai/providers", role),
           apiRequest<any>("/api/ai/evaluation", role).catch(() => null),
         ]);
+        if (isStale()) return;
         setOverview(ov);
         setProviders(pv.providers || []);
         setEvalSummary(ev);
       } else if (view === "review") {
-        setReviewQueue(
-          await apiRequest(`/api/review/queue?mode=needs_review&limit=25&hide_spam=${reviewHideSpam ? "true" : "false"}`, role),
-        );
+        const rq = new URLSearchParams({
+          mode: "needs_review",
+          limit: String(REVIEW_PAGE_SIZE),
+          page: String(reviewQuery.page),
+          q: reviewQuery.q,
+          priority_only: String(reviewQuery.priorityOnly),
+          hide_spam: String(reviewQuery.hideSpam),
+          record: reviewQuery.record,
+        });
+        const queue = await apiRequest<ReviewQueueData>(`/api/review/queue?${rq}`, role);
+        if (isStale()) return;
+        setReviewQueue(queue);
       } else if (view === "intake") {
         setIntakeData(await apiRequest("/api/intake", role));
       } else if (view === "reports") {
@@ -475,16 +517,38 @@ export default function App() {
         setIntelData(await apiRequest("/api/intelligence/summary", role));
       }
     } catch (e: any) {
-      setErrorMsg(e.message);
+      if (!isStale()) setErrorMsg(e.message);
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
-  }, [filters, overview, reviewHideSpam, role, view]);
+  }, [filters, overview, reviewQuery, role, view]);
+  const loadViewRef = useRef(loadView);
+  loadViewRef.current = loadView;
 
   useEffect(() => {
     if (surfaceMode !== "workspace") return;
     loadView();
-  }, [surfaceMode, view, role, filters.period, filters.site, filters.channel, filters.product_id, filters.theme_id, filters.sentiment, filters.page, filters.hide_spam, reviewHideSpam]);
+  }, [surfaceMode, view, role, filters.period, filters.site, filters.channel, filters.product_id, filters.theme_id, filters.sentiment, filters.q, filters.page, filters.hide_spam, filters.handling, reviewQuery]);
+
+  /** After a feedback item got an owner: refresh the list, the open drawer and the counts in the menu. */
+  const handleAssigned = async (recordId: string) => {
+    showToast("Đã giao xử lý. Theo dõi tiếp ở sổ hành động trong màn Báo cáo.");
+    if (drawerItem?.record_id === recordId) openItemDrawer(recordId);
+    if (view === "explorer" || view === "priority" || view === "overview" || view === "reports") loadView();
+    if (view !== "overview") {
+      const ovQ = new URLSearchParams({
+        period: filters.period,
+        site: filters.site,
+        channel: filters.channel,
+        product_id: filters.product_id,
+      });
+      try {
+        setOverview(await apiRequest<OverviewData>(`/api/overview?${ovQ}`, role));
+      } catch {
+        // The assignment is saved; the counts refresh on the next load.
+      }
+    }
+  };
 
   const openItemDrawer = async (recordId: string) => {
     try {
@@ -567,14 +631,43 @@ export default function App() {
     setSurfaceMode("login");
   };
 
-  const handleSelectView = (nextView: ViewType) => {
+  const openActions = () => {
+    setReportsTab("actions");
+    handleSelectView("reports");
+  };
+  useEffect(() => {
+    if (view !== "reports") setReportsTab("reports");
+  }, [view]);
+
+  const handleSelectView = (nextView: ViewType, listFilters?: Partial<FilterState>) => {
     if (!isViewAllowedForRole(role, nextView)) {
       showToast("Bạn không có quyền truy cập mục này.");
       return;
     }
+    if (listFilters || nextView !== view) {
+      setFilters((f) => ({ ...f, ...LIST_FILTER_RESET, ...listFilters }));
+    }
     setView(nextView);
     window.location.hash = `workspace/${nextView}`;
   };
+
+  // Correct the labels of one feedback item, then return to the same list with its filters untouched.
+  const labelReturnView = useRef<ViewType>("explorer");
+  const switchKeepingFilters = (next: ViewType) => {
+    setView(next);
+    // pushState fires no hashchange, whose handler clears the list filters.
+    window.history.pushState(null, "", `#workspace/${next}`);
+  };
+  const canEditLabels = role !== "analyst" && isViewAllowedForRole(role, "review");
+  const openLabelEditor = (recordId: string) => {
+    if (view !== "review") labelReturnView.current = view;
+    setDrawerItem(null);
+    setReviewQuery({ ...DEFAULT_REVIEW_QUERY, record: recordId });
+    switchKeepingFilters("review");
+  };
+  useEffect(() => {
+    if (view !== "review") setReviewQuery((q) => (q.record ? DEFAULT_REVIEW_QUERY : q));
+  }, [view]);
 
   const handleSignOut = async () => {
     await logoutSession();
@@ -727,7 +820,7 @@ export default function App() {
       data-density={density}
       className={`flex ${
         view === "copilot" ? "h-dvh overflow-hidden" : "min-h-screen"
-      } bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#111318] dark:text-zinc-100`}
+      } bg-[#FAF9F6] text-ink transition-colors dark:bg-[#111318]`}
     >
       <div>
         <Suspense fallback={null}>
@@ -740,7 +833,7 @@ export default function App() {
             loadingView={delayedContentDim ? view : null}
             onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
             onCloseMobile={() => setMobileOpen(false)}
-            onSelectView={handleSelectView}
+            onSelectView={(next) => handleSelectView(next)}
             onBackToSite={() => {
               openGuideSection("top");
             }}
@@ -761,8 +854,6 @@ export default function App() {
             onToggleDensity={() => setDensity((d) => (d === "comfortable" ? "compact" : "comfortable"))}
             onOpenMobile={() => setMobileOpen(true)}
             onRefresh={loadView}
-            onGoReports={() => setView("reports")}
-            onGoExplorer={() => setView("explorer")}
           />
         </Suspense>
         <WorkspaceProgressBar loading={loading} />
@@ -779,13 +870,14 @@ export default function App() {
             {loading ? `Đang tải ${VI_VN.nav[view]}…` : ""}
           </div>
 
-          {(view === "overview" || view === "explorer") && (
+          {FILTERED_VIEWS.includes(view) && (
             <Suspense fallback={null}>
               <FilterBar
                 filters={filters}
                 overview={overview}
+                list={view === "explorer" || view === "priority" ? view : undefined}
+                total={explorerData.total}
                 onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
-                onRefresh={loadView}
                 onReset={() => setFilters(DEFAULT_FILTERS)}
               />
             </Suspense>
@@ -809,14 +901,11 @@ export default function App() {
               <OverviewView
                 overview={overview}
                 dark={dark}
-                onSelectTheme={(tid) => {
-                  setFilters((f) => ({ ...f, theme_id: tid, page: 1 }));
-                  setView("explorer");
-                }}
-                onGoExplorer={() => setView("explorer")}
-                onGoReview={() => setView("review")}
-                onGoPriority={() => setView("priority")}
-                onGoReports={() => setView("reports")}
+                onSelectTheme={(tid) => handleSelectView("explorer", { theme_id: tid })}
+                onGoExplorer={() => handleSelectView("explorer")}
+                onGoReview={isViewAllowedForRole(role, "review") ? () => handleSelectView("review") : undefined}
+                onGoPriority={() => handleSelectView("priority", { handling: "unassigned" })}
+                onGoReports={openActions}
               />
             )}
 
@@ -828,9 +917,11 @@ export default function App() {
               data={explorerData}
               loading={loading}
               error={errorMsg}
-              onChangeFilter={(patch) => setFilters((f) => ({ ...f, ...patch }))}
-              onSearch={loadView}
+              onPage={(page) => setFilters((f) => ({ ...f, page }))}
               onInspect={openItemDrawer}
+              onAssigned={handleAssigned}
+              onGoReports={openActions}
+              onEditLabels={canEditLabels ? openLabelEditor : undefined}
             />
           )}
 
@@ -840,10 +931,7 @@ export default function App() {
               overview={overview}
               providers={providers}
               evalSummary={evalSummary}
-              onDrillTheme={(tid) => {
-                setFilters((f) => ({ ...f, theme_id: tid, page: 1 }));
-                setView("explorer");
-              }}
+              onDrillTheme={(tid) => handleSelectView("explorer", { theme_id: tid })}
               onError={(m) => showToast(`Lỗi: ${m}`)}
             />
           ) : (
@@ -854,9 +942,10 @@ export default function App() {
             <ReviewView
               role={role}
               queue={reviewQueue}
-              hideSpam={reviewHideSpam}
-              onToggleHideSpam={setReviewHideSpam}
-              onReload={loadView}
+              query={reviewQuery}
+              onChangeQuery={(patch) => setReviewQuery((q) => ({ ...q, page: 1, ...patch }))}
+              onReload={() => loadViewRef.current()}
+              onExitRecord={() => switchKeepingFilters(labelReturnView.current)}
               onToast={showToast}
             />
           )}
@@ -866,6 +955,7 @@ export default function App() {
               role={role}
               data={intakeData}
               onToast={showToast}
+              onGoReview={() => handleSelectView("review")}
               onRefresh={async () => {
                 const ovQ = new URLSearchParams({
                   period: filters.period,
@@ -888,6 +978,8 @@ export default function App() {
           {view === "reports" && (
             <ReportsView
               role={role}
+              tab={reportsTab}
+              onTab={setReportsTab}
               reportsData={reportsData}
               actionsList={actionsList}
               loading={loading}
@@ -904,10 +996,17 @@ export default function App() {
             <TableSkeleton />
           ))}
 
+          {view === "live" && <LiveView role={role} onError={(m) => showToast(`Lỗi: ${m}`)} />}
+
           {view === "copilot" && (
             <CopilotView
               role={role}
               intelData={intelData}
+              onOpenLink={(l) =>
+                l.view === "reports"
+                  ? openActions()
+                  : handleSelectView(l.view, { period: "all", site: "all", channel: "all", product_id: "all", ...l.filters })
+              }
               onInspectRecord={openItemDrawer}
               onToast={showToast}
             />
@@ -920,6 +1019,13 @@ export default function App() {
       <Suspense fallback={null}>
         <EvidenceDrawer
           item={drawerItem}
+          role={role}
+          onAssigned={handleAssigned}
+          onGoReports={() => {
+            setDrawerItem(null);
+            openActions();
+          }}
+          onEditLabels={canEditLabels ? openLabelEditor : undefined}
           onClose={() => setDrawerItem(null)}
           onCopyId={(id) => {
             navigator.clipboard?.writeText(id);

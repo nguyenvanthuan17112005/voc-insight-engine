@@ -117,6 +117,18 @@ class QaFixTests(unittest.TestCase):
         self.assertTrue(body["reconciled"])
         self.assertEqual(self._item_count(), before, "validate must not write items")
 
+    def test_validate_auto_detects_the_source(self):
+        before = self._item_count()
+        status, body = self._call("POST", "/api/intake/validate", "reviewer",
+                                  {"schema_name": "auto", "csv_text": self.csv_text, "filename": "s.csv"})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["schema"], "service_case_feedback")
+        self.assertEqual(self._item_count(), before, "validate must not write items")
+        status, body = self._call("POST", "/api/intake/validate", "reviewer",
+                                  {"schema_name": "auto", "csv_text": "a,b\n1,2\n", "filename": "la.csv"})
+        self.assertEqual(status, 400)
+        self.assertIn("la.csv", body.get("error", ""))
+
     def test_validate_reports_missing_columns(self):
         status, body = self._call("POST", "/api/intake/validate", "reviewer",
                                   {"schema_name": "service_case_feedback", "csv_text": "record_id,text\nA,xin chao\n"})

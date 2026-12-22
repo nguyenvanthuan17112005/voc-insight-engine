@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import "./LoginIllustration.css";
 
 const slides = [
-  { image: "inbox", heading: <>Tiếp nhận phản hồi</>, text: "Khảo sát, thư trao đổi và phiếu dịch vụ." },
-  { image: "feedback", heading: <>“Báo giá <em>rõ ràng</em>,<br/>nhưng tôi phải <b>chờ quá lâu</b>.”</>, text: "Một phản hồi có thể vừa khen, vừa góp ý." },
-  { image: "analysis", heading: <>Theo dõi xu hướng</>, text: "So sánh phản ánh về thời gian chờ báo giá qua từng tháng." },
+  { image: "inbox", heading: <>Tiếp nhận phản hồi</>, text: "Khảo sát, email và phiếu dịch vụ." },
+  { image: "feedback", heading: <>“Báo giá <em>rõ ràng</em>,<br/>nhưng tôi phải <b>chờ quá lâu</b>.”</>, text: <>Một phản hồi có thể vừa khen, vừa góp ý: <em>rõ ràng</em> là ý tích cực, <b>chờ quá lâu</b> là ý tiêu cực.</> },
+  { image: "analysis", heading: <>Theo dõi xu hướng</>, text: "Xem chủ đề nào nhận nhiều phản hồi tiêu cực nhất." },
 ];
 
 // Pass the existing brand mark and current input focus. This component has no timers.
@@ -14,9 +14,10 @@ export function LoginIllustration({ brand, inputFocused = false }: {
   inputFocused?: boolean;
 }) {
   const [slide, setSlide] = useState(1);
-  const move = (step: number) => setSlide(s => (s + step + slides.length) % slides.length);
+  const [dir, setDir] = useState<"next" | "prev" | "">("");
+  const move = (step: number) => { setDir(step > 0 ? "next" : "prev"); setSlide(s => (s + step + slides.length) % slides.length); };
   return (
-    <aside aria-label="Giới thiệu hệ thống" className="snv-art" data-paused={String(inputFocused)}
+    <aside aria-label="Giới thiệu hệ thống" className="snv-art" data-paused={String(inputFocused)} data-dir={dir || undefined}
       onKeyDown={event => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {

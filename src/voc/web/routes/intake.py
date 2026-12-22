@@ -1,5 +1,6 @@
 """Các route nhập liệu CSV, lô CSV, Google Sheet, webhook và tombstone."""
 import csv
+import hmac
 from http import HTTPStatus
 import io
 import os
@@ -52,11 +53,13 @@ def handle_webhook(handler, body, user):
         handler._send_json(HTTPStatus.FORBIDDEN, {"error": "OPT: Webhook trực tiếp nằm ngoài phạm vi Core RFP."})
         return
     expected_wh = os.environ.get("VOC_WEBHOOK_TOKEN", "").strip()
-    if expected_wh:
-        got_wh = (handler.headers.get("X-Webhook-Token") or "").strip()
-        if got_wh != expected_wh:
-            handler._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Webhook token không hợp lệ."})
-            return
+    if not expected_wh:
+        handler._send_json(HTTPStatus.FORBIDDEN, {"error": "Webhook đang tắt. Đặt VOC_WEBHOOK_TOKEN trên máy chủ để bật."})
+        return
+    got_wh = (handler.headers.get("X-Webhook-Token") or "").strip()
+    if not hmac.compare_digest(got_wh.encode("utf-8"), expected_wh.encode("utf-8")):
+        handler._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Webhook token không hợp lệ."})
+        return
     parsed_body = handler._read_json()
     mapped = app_module._extract_webhook_payload(parsed_body)
     result = handler.store.ingest_single_feedback(mapped, source_name="webhook", actor="webhook")
@@ -103,7 +106,7 @@ def handle_intake_csv(handler, body, user):
 
 
 def handle_intake_csv_bundle(handler, body, user):
-    from ...schemas import SCHEMAS
+    from ...schemas import SCHEMAS, missing_columns_message
     from .. import app as app_module
 
     files = body.get("files") if isinstance(body, dict) else None
@@ -121,7 +124,7 @@ def handle_intake_csv_bundle(handler, body, user):
         header = next(csv.reader(io.StringIO(checked_csv.lstrip("\ufeff"))), [])
         missing = [c for c in SCHEMAS[checked_schema] if c not in header]
         if missing:
-            raise ValueError(f"Tệp {fname} thiếu cột: {missing}")
+            raise ValueError(f"Tệp {fname}: {missing_columns_message(missing)}")
     results = [_ingest_csv_item(handler, user, item) for item in files]
     summary = {
         key: sum(int((r.get("manifest") or {}).get(key, 0) or 0) for r in results)
@@ -170,18 +173,22 @@ def handle_tombstones(handler, body, user):
 
 
 def handle_intake_validate(handler, body, user):
-    from ...schemas import SCHEMAS
+    from ...schemas import SCHEMAS, missing_columns_message
     from ...validator import validate_rows
 
     schema_name = (body.get("schema_name") or body.get("schema") or "service_case_feedback").strip()
+    csv_text = body.get("csv_text") or ""
+    if csv_text:
+        from .. import app as app_module
+
+        csv_text, schema_name = app_module._prepare_csv_payload(csv_text, schema_name, body.get("filename") or "")
     if schema_name not in SCHEMAS:
         raise ValueError(f"Schema không hợp lệ: {schema_name}")
-    csv_text = body.get("csv_text") or ""
     if csv_text:
         reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
         missing = [c for c in SCHEMAS[schema_name] if c not in (reader.fieldnames or [])]
         if missing:
-            raise ValueError(f"Thiếu cột: {missing}")
+            raise ValueError(missing_columns_message(missing))
         rows = list(reader)
     else:
         rows = body.get("rows") or []

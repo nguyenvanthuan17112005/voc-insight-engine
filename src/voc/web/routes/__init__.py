@@ -1,14 +1,16 @@
 """Bảng định tuyến tập trung cho VoC Web Server."""
 from dataclasses import dataclass
 from typing import Callable, Optional
+from urllib.parse import unquote
 
-from . import admin, ai, auth, intake, overview, reports, review
+from . import admin, ai, auth, intake, overview, reports, review, simulation
 
 PUBLIC_ROUTE = None
 ANY_AUTHENTICATED = frozenset({"analyst", "reviewer", "admin"})
 REVIEWER_OR_ADMIN = frozenset({"reviewer", "admin"})
 ADMIN_ONLY = frozenset({"admin"})
 ALL_VALID_ROLES = frozenset({"analyst", "reviewer", "admin"})
+SIM_FORBIDDEN = "Chỉ Reviewer hoặc Administrator được tạo hoặc xóa dữ liệu giả."
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,7 @@ class PrefixRouteSpec:
 
 def _match_item_detail(path: str):
     if path.startswith("/api/item/"):
-        return (path[len("/api/item/") :].strip("/"),)
+        return (unquote(path[len("/api/item/") :].strip("/")),)
     return None
 
 
@@ -197,6 +199,7 @@ def build_route_tables():
             RouteSpec(ai.handle_ai_config_save, ADMIN_ONLY, "Chỉ Admin được cấu hình kết nối AI."),
         ),
         ("POST", "/api/ai/analyze", RouteSpec(ai.handle_ai_analyze, ANY_AUTHENTICATED)),
+        ("POST", "/api/ai/live", RouteSpec(ai.handle_ai_live, ANY_AUTHENTICATED)),
         ("POST", "/api/ai/health", RouteSpec(ai.handle_ai_health, ANY_AUTHENTICATED, read_body=False)),
         ("POST", "/api/copilot/ask", RouteSpec(ai.handle_copilot_ask, ANY_AUTHENTICATED)),
         # Admin, Governance, Lexicon, Operations
@@ -238,6 +241,12 @@ def build_route_tables():
             "/api/lexicon/test",
             RouteSpec(admin.handle_lexicon_test, REVIEWER_OR_ADMIN, "Chỉ Reviewer hoặc Administrator được kiểm thử bộ từ khóa."),
         ),
+        ("GET", "/api/sim/presets", RouteSpec(simulation.handle_sim_presets, REVIEWER_OR_ADMIN, SIM_FORBIDDEN)),
+        ("GET", "/api/sim/download", RouteSpec(simulation.handle_sim_download, REVIEWER_OR_ADMIN, SIM_FORBIDDEN)),
+        ("POST", "/api/sim/preview", RouteSpec(simulation.handle_sim_preview, REVIEWER_OR_ADMIN, SIM_FORBIDDEN)),
+        ("POST", "/api/sim/inject", RouteSpec(simulation.handle_sim_inject, REVIEWER_OR_ADMIN, SIM_FORBIDDEN)),
+        ("POST", "/api/sim/delete", RouteSpec(simulation.handle_sim_delete, REVIEWER_OR_ADMIN, SIM_FORBIDDEN)),
+        ("POST", "/api/sim/generate-bank", RouteSpec(simulation.handle_sim_generate_bank, REVIEWER_OR_ADMIN, SIM_FORBIDDEN)),
         (
             "POST",
             "/api/sample/load",

@@ -19,12 +19,13 @@ const ALL_VIEWS: readonly ViewType[] = [
   "reports",
   "governance",
   "copilot",
+  "live",
 ];
 
 const ROLE_ALLOWED_VIEWS: Record<RoleType, readonly ViewType[]> = {
   administrator: ALL_VIEWS,
   reviewer: ALL_VIEWS,
-  analyst: ["overview", "explorer", "themes", "priority", "reports", "copilot"],
+  analyst: ["overview", "explorer", "themes", "priority", "reports", "copilot", "live"],
 };
 
 export function normalizeFrontendRole(raw?: string | null): RoleType | null {

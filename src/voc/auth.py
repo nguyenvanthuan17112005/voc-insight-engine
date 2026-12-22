@@ -295,6 +295,25 @@ def revoke_session(conn, raw_token, reason="logout"):
 
 def revoke_user(conn, username, reason="admin_revoked", deactivate_user=False):
     uname = (username or "").strip().lower()
+    target = conn.execute(
+        "SELECT username, role, is_active, revoked_at FROM users WHERE username = ?",
+        (uname,),
+    ).fetchone()
+    if not target:
+        raise KeyError(f"Không tìm thấy tài khoản '{uname}'.")
+
+    if deactivate_user and target["is_active"] and not target["revoked_at"]:
+        if normalize_role(target["role"]) == "admin":
+            active_rows = conn.execute(
+                "SELECT username, role FROM users WHERE is_active = 1 AND revoked_at = ''"
+            ).fetchall()
+            other_admins = [
+                r for r in active_rows
+                if r["username"] != uname and normalize_role(r["role"]) == "admin"
+            ]
+            if not other_admins:
+                raise ValueError("Không thể khóa quản trị viên hoạt động cuối cùng của hệ thống (SEC 02).")
+
     now = utc_now()
     reason_clean = (reason or "admin_revoked").strip()
     cur = conn.execute(

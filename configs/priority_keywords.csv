@@ -17,3 +17,10 @@ P15,service_interruption,dừng hoàn toàn
 P16,service_interruption,ngừng hoạt động
 P17,service_interruption,ngưng sản xuất
 P18,service_interruption,tê liệt
+P19,safety,rò điện
+P20,safety,rò rỉ điện
+P21,safety,nhiễm điện
+P22,safety,điện giật
+P23,safety,tia lửa điện
+P24,safety,bị thương
+P25,safety,bị bỏng

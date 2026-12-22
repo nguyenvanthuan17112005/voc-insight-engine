@@ -10,7 +10,7 @@
  */
 
 var WEBHOOK_URL = "https://voc-insight-engine-ta55.onrender.com/api/webhook";
-var WEBHOOK_TOKEN = ""; // Điền giống biến VOC_WEBHOOK_TOKEN trên Render nếu có đặt bảo vệ
+var WEBHOOK_TOKEN = ""; // Bắt buộc: điền giống biến VOC_WEBHOOK_TOKEN trên máy chủ, để trống thì máy chủ từ chối
 var RATING_SCALE = "0-10"; // Đổi thành "1-5" nếu form dùng thang CSAT 1-5
 
 function _pickNamedValue(namedValues, keywords) {

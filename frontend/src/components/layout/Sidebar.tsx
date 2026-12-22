@@ -10,6 +10,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Play,
   Search,
   Shield,
   ShieldCheck,
@@ -101,7 +102,7 @@ export function Sidebar({
           id: "priority",
           label: VI_VN.nav.priority,
           icon: <AlertTriangle className="h-4 w-4" />,
-          badge: overview?.units.priority_flagged_items,
+          badge: overview?.units.priority_unassigned_items ?? overview?.units.priority_flagged_items,
           badgeVariant: "negative",
         },
         { id: "intake", label: VI_VN.nav.intake, icon: <Upload className="h-4 w-4" /> },
@@ -113,6 +114,7 @@ export function Sidebar({
         { id: "reports", label: VI_VN.nav.reports, icon: <FileText className="h-4 w-4" /> },
         { id: "governance", label: VI_VN.nav.governance, icon: <Shield className="h-4 w-4" /> },
         { id: "copilot", label: VI_VN.nav.copilot, icon: <Sparkles className="h-4 w-4" /> },
+        { id: "live", label: VI_VN.nav.live, icon: <Play className="h-4 w-4" /> },
       ],
     },
   ];
@@ -146,7 +148,7 @@ export function Sidebar({
       </AnimatePresence>
       <aside
         aria-label="Điều hướng không gian làm việc"
-        className={`fixed inset-y-0 left-0 z-50 h-dvh shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:translate-x-0 dark:border-zinc-800/80 dark:bg-[#161920] ${
+        className={`fixed inset-y-0 left-0 z-50 h-dvh shrink-0 flex-col border-r border-line bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:translate-x-0 dark:bg-[#161920] ${
           collapsed ? "w-64 lg:w-[72px]" : "w-64 lg:w-[252px]"
         } ${mobileOpen ? "flex translate-x-0" : "hidden -translate-x-full"}`}
       >
@@ -156,10 +158,10 @@ export function Sidebar({
             <SongNhatMark size={36} variant="emerald" />
             {!iconOnly && (
               <div className="min-w-0">
-                <div className="font-display text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-zinc-50">
+                <div className="font-display text-[14.5px] font-bold tracking-tight text-ink">
                   {VI_WORKSPACE.sidebar.brandName}
                 </div>
-                <div className="truncate text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                <div className="truncate text-xs font-medium text-brand-ink">
                   {VI_WORKSPACE.sidebar.subtitle}
                 </div>
               </div>
@@ -171,14 +173,14 @@ export function Sidebar({
               onClick={onToggleCollapse}
               title={collapsed ? "Mở rộng thanh bên (phím [)" : "Thu gọn thanh bên (phím [)"}
               aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-              className="hidden cursor-pointer rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:inline-flex dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className="hidden cursor-pointer rounded-lg p-1.5 text-soft transition hover:bg-slate-100 hover:text-slate-700 lg:inline-flex dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           )}
           <button
             onClick={onCloseMobile}
-            className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            className="rounded-lg border border-line p-1.5 text-soft hover:bg-slate-100 lg:hidden dark:hover:bg-zinc-800"
             aria-label={VI_WORKSPACE.sidebar.closeSidebar}
           >
             <X className="h-4 w-4" />
@@ -190,7 +192,7 @@ export function Sidebar({
           {navGroups.map((group) => (
             <div key={group.groupLabel}>
               {!iconOnly && (
-                <div className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-slate-600 dark:text-zinc-300">
+                <div className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-soft">
                   {group.groupLabel}
                 </div>
               )}
@@ -212,7 +214,7 @@ export function Sidebar({
                       } ${
                         active
                           ? "bg-emerald-50/95 font-semibold text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300"
-                          : "font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
+                          : "font-medium text-soft hover:bg-slate-100/80 hover:text-slate-950 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
                       }`}
                     >
                       {active && (
@@ -227,8 +229,8 @@ export function Sidebar({
                         <span
                           className={
                             active
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-slate-400 transition-colors group-hover:text-slate-700 dark:text-zinc-500 dark:group-hover:text-zinc-200"
+                              ? "text-brand-ink"
+                              : "text-soft transition-colors group-hover:text-slate-700 dark:group-hover:text-zinc-200"
                           }
                         >
                           {n.icon}
@@ -271,16 +273,16 @@ export function Sidebar({
         </nav>
 
         {/* Footer: Read-Only Server-Authenticated Role & Session Actions */}
-        <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800/80 dark:bg-[#13161D]">
+        <div className="shrink-0 border-t border-line bg-slate-50/70 p-3 dark:bg-[#13161D]">
           {!iconOnly ? (
-            <div className="mb-2.5 rounded-xl border border-slate-200/80 bg-white p-2.5 dark:border-zinc-800 dark:bg-[#1B1F27]">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <div className="mb-2.5 rounded-xl border border-line bg-white p-2.5 dark:bg-[#1B1F27]">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-soft">
+                <ShieldCheck className="h-3.5 w-3.5 text-brand-ink" />
                 {VI_WORKSPACE.sidebar.accessRole}
               </div>
               <div
                 data-testid="workspace-role-readonly"
-                className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:bg-zinc-900/70 dark:text-zinc-100"
+                className="rounded-lg bg-inset px-2.5 py-1.5 text-xs font-semibold text-ink"
               >
                 {label(ROLE_LABEL, role)}
               </div>
@@ -289,7 +291,7 @@ export function Sidebar({
             <div
               data-testid="workspace-role-readonly"
               title={label(ROLE_LABEL, role)}
-              className="mb-2.5 flex justify-center rounded-lg border border-slate-200/80 bg-white p-2 text-emerald-600 dark:border-zinc-800 dark:bg-[#1B1F27] dark:text-emerald-400"
+              className="mb-2.5 flex justify-center rounded-lg border border-line bg-white p-2 text-brand-ink dark:bg-[#1B1F27]"
             >
               <ShieldCheck className="h-4 w-4" />
             </div>
@@ -302,7 +304,7 @@ export function Sidebar({
                   type="button"
                   title={VI_WORKSPACE.sidebar.backToSite}
                   onClick={onBackToSite}
-                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-soft transition hover:bg-slate-50 dark:bg-zinc-900"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   {!iconOnly && <span>{VI_WORKSPACE.sidebar.backToSite}</span>}
@@ -313,7 +315,7 @@ export function Sidebar({
                   type="button"
                   title={VI_WORKSPACE.sidebar.signOut}
                   onClick={onSignOut}
-                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300"
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-xs font-medium text-danger-ink transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   {!iconOnly && <span>{VI_WORKSPACE.sidebar.signOut}</span>}

@@ -8,6 +8,7 @@ Dùng:
     python -m voc.cli label-check <file.csv>
     python -m voc.cli eval-human <file.csv> [--out <report.md>] [--bootstrap 200] [--holdout-retrain | --use-production-model] [--exclude-note "..."]
     python -m voc.cli retention [--raw-days 90] [--corpus-days 365] [--dry-run]
+    python -m voc.cli review-rescan --db <db_path>
     python -m voc.cli backup --out <backup_dir>
     python -m voc.cli restore --backup <db_path> --target <db_path> [--ledger <json_path>]
     python -m voc.cli export-exit --out <output_dir>
@@ -58,6 +59,13 @@ def main(argv=None):
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if (res["at01"]["passed"] and res["at02"]["passed"]) else 1
 
+    if cmd == "review-rescan":
+        parser = argparse.ArgumentParser(prog="voc.cli review-rescan")
+        parser.add_argument("--db", required=True)
+        args = parser.parse_args(argv[1:])
+        print(json.dumps(VocStore(db_path=args.db).rescan_review_queue(), ensure_ascii=False, indent=2))
+        return 0
+
     if cmd == "label-sheet":
         parser = argparse.ArgumentParser(prog="voc.cli label-sheet")
         parser.add_argument("--n", type=int, default=300)
@@ -91,6 +99,7 @@ def main(argv=None):
         mode_grp.add_argument("--holdout-retrain", dest="holdout_retrain", action="store_true", default=True)
         mode_grp.add_argument("--use-production-model", dest="holdout_retrain", action="store_false")
         parser.add_argument("--exclude-note", default="câu do nhân viên viết")
+        parser.add_argument("--split", choices=["train", "test"], default="test")
         args = parser.parse_args(argv[1:])
         res = evaluate_human_labels(
             args.csv_path,
@@ -98,6 +107,7 @@ def main(argv=None):
             n_bootstrap=args.bootstrap,
             holdout_retrain=args.holdout_retrain,
             exclude_note=args.exclude_note,
+            split=args.split,
         )
         if res.get("production_warning"):
             print(f"CẢNH BÁO MÔ HÌNH: {res['production_warning']}")

@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        "rounded-[2px] border border-zinc-900/20 bg-white text-zinc-950 shadow-[2px_2px_0px_rgba(9,9,11,0.08)] transition-colors dark:border-zinc-800 dark:bg-[#111115] dark:text-zinc-100 dark:shadow-[2px_2px_0px_rgba(0,0,0,0.6)]",
+        "ui-card min-w-0",
         className
       )}
       {...props}
@@ -17,7 +17,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
   return (
     <div
       className={cn(
-        "flex items-start justify-between gap-2 border-b border-zinc-900/10 p-4 pb-3 dark:border-zinc-800/80",
+        "flex items-start justify-between gap-3 px-5 pt-5 pb-3",
         className
       )}
       {...props}
@@ -29,7 +29,7 @@ export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHead
   return (
     <h3
       className={cn(
-        "font-display text-[13.5px] font-bold uppercase tracking-wide leading-none text-zinc-950 dark:text-zinc-50",
+        "ui-title",
         className
       )}
       {...props}
@@ -38,9 +38,9 @@ export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHead
 }
 
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("mt-1.5 text-xs text-zinc-600 dark:text-zinc-400", className)} {...props} />;
+  return <p className={cn("mt-0.5 text-[13px] text-soft", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-4 pt-3", className)} {...props} />;
+  return <div className={cn("px-5 pb-5", className)} {...props} />;
 }

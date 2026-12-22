@@ -112,6 +112,14 @@ class UiFixesRegressionTests(unittest.TestCase):
         self.assertEqual(intake["coverage"]["reconciliation"][0]["rows_accepted"], 5)
         self.assertEqual(intake["coverage"]["reconciliation"][0]["rows_quarantined"], 1)
 
+        # The progress strip on the import screen uses the same counts as the overview and the review queue.
+        pipe = intake["pipeline"]
+        self.assertEqual((pipe["received"], pipe["valid"], pipe["errors"]), (6, 5, 1))
+        self.assertEqual(pipe["usable"] + pipe["spam"], pipe["valid"])
+        self.assertEqual(pipe["usable"], ov["units"]["item_count"])
+        self.assertEqual(pipe["needs_review"], rq["total_matching"])
+        self.assertEqual(pipe["reviewed"], ov["units"]["reviewed_items"])
+
         # Bug #4 / A1: Copilot priority count and Vietnamese theme labels/counts match overview
         self.assertEqual(copilot["grounded_metrics"]["priority_items"], ov["units"]["priority_flagged_items"])
         self.assertEqual(copilot["grounded_metrics"]["priority_flagged_items"], ov["units"]["priority_flagged_items"])

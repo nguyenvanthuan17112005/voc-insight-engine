@@ -1,6 +1,7 @@
 """Kiểm thử Bước 3 (C1–C3): bảng định tuyến routes, SQLite WAL/transaction, thống nhất vai trò admin."""
 import json
 import shutil
+import socket
 import tempfile
 import threading
 import unittest
@@ -213,6 +214,22 @@ class Buoc3RoleUnificationTests(unittest.TestCase):
         code, ov_res = self._req("GET", "/api/overview", token=tok)
         self.assertEqual(code, 200)
         self.assertEqual(ov_res["role"], "admin")
+
+
+class ServerBacklogTests(unittest.TestCase):
+    def test_a_burst_of_connections_is_queued_not_refused(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            server = create_server(port=0, store=VocStore(db_path=Path(tmp) / "voc.db"))
+            conns = []
+            try:
+                # Nobody calls accept() here, so every connection has to fit in the backlog.
+                for _ in range(40):
+                    conns.append(socket.create_connection(server.server_address, timeout=3))
+            finally:
+                for c in conns:
+                    c.close()
+                server.server_close()
+            self.assertEqual(len(conns), 40)
 
 
 if __name__ == "__main__":

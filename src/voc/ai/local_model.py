@@ -391,7 +391,74 @@ def model_status(model_dir: Path | str | None = None) -> dict:
 
 # --------------------------------------------------------------------------- hybrid merge
 MODEL_ADD_MIN_PROB = 0.60       # model may add a theme the rules missed only when fairly sure
-MODEL_SENTIMENT_MIN_CONF = 0.70  # model sentiment overrides the rule heuristic only when fairly sure
+MODEL_SENTIMENT_MIN_CONF = 0.65  # model sentiment overrides the rule heuristic only when fairly sure (Bước 4E K5)
+
+_REQUEST_RE = re.compile(r"^\W*(?:nhờ|cho\s+(?:em\s+|mình\s+|tôi\s+)?(?:hỏi|xin)|xin|đề\s+nghị|vui\s+lòng)\b", re.IGNORECASE)
+
+
+# "đảm bảo hoạt động ổn định" is an aim, not praise.
+_AIM_RE = re.compile(r"\b(?:đảm\s+bảo|bảo\s+đảm|nhằm)\b", re.IGNORECASE)
+
+
+def _clause_sentiment(text: str, theme: str, aspect: dict, other_spans: list[tuple[int, int]]) -> str:
+    """Sentiment stated by praise/complaint words next to a theme the rules could not judge ("" if none).
+
+    Reads the theme's clause, then the following clauses of the sentence up to one about another theme.
+    """
+    from ..rules import NEGATIVE_HINTS, POSITIVE_HINTS, _score_sentiment_window
+
+    start, end = aspect["start"], aspect["end"]
+    for s, e in other_spans:
+        # The clause also names another subject ("tài liệu"), so its words cannot be credited to this one.
+        # A span that is part of the praise or complaint itself ("quá lâu") names no subject.
+        if start <= s < end:
+            whole, without = text[start:end], text[start:s] + " " + text[min(e, end):end]
+            if _score_sentiment_window(whole, NEGATIVE_HINTS, POSITIVE_HINTS) == _score_sentiment_window(
+                without, NEGATIVE_HINTS, POSITIVE_HINTS
+            ):
+                return ""
+    sentence_end = re.search(r"[.!?\n]", text[end:])
+    limit = end + sentence_end.start() if sentence_end else len(text)
+    limit = min([limit] + [s for s, _ in other_spans if s >= end])
+    parts = [text[start:end]]
+    pos = end
+    breaks = [m.end() + end for m in CLAUSE_SPLIT_RE.finditer(text[end:limit])] + [limit]
+    for brk in breaks:
+        # A clause cut short by another theme belongs to that theme.
+        if brk == limit and limit < len(text) and any(s == limit for s, _ in other_spans):
+            break
+        parts.append(text[pos:brk])
+        pos = brk
+    neg = posi = 0
+    for part in parts:
+        n, p = _score_sentiment_window(_AIM_RE.split(part)[0], NEGATIVE_HINTS, POSITIVE_HINTS)
+        neg, posi = neg + n, posi + p
+    if neg or posi:
+        return "mixed" if neg and posi else "negative" if neg else "positive"
+    return "neutral" if _REQUEST_RE.search(text[start:end]) else ""
+
+
+REVIEW_MANY_THEMES = 3
+
+
+def _doubt_reason(pred: dict, themes: list, aspect_sent: dict, basis: dict) -> str:
+    """Why a confident-looking result still deserves a human look ("" if nothing stands out).
+
+    Chosen on the training part of the label sheet: these three signs caught 35 of the 47 wrong
+    results that used to skip the review queue, for 49 extra items out of 175.
+    """
+    if len(themes) >= REVIEW_MANY_THEMES:
+        return "many_themes"
+    for t in themes:
+        a = pred["aspects"].get(t)
+        if a and a["sentiment"] != aspect_sent.get(t) and a["sentiment_confidence"] >= MODEL_SENTIMENT_MIN_CONF:
+            return "model_disagrees"
+    for t in themes:
+        a = pred["aspects"].get(t)
+        if basis.get(t) != "rule" and (not a or a["sentiment_confidence"] < MODEL_SENTIMENT_MIN_CONF):
+            return "weak_sentiment"
+    return ""
+
 
 def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
     """Merge model output into the rule baseline.
@@ -401,6 +468,8 @@ def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
       with the best-matching clause as grounded evidence (exact substring of the source).
     - Per-aspect sentiment: a rule label grounded in sentiment cues (basis "rule") is kept; the model
       fills in only where the rules had no cue, when its clause confidence is high.
+    - Before the model's guess, praise or complaint words in the theme's own clause decide.
+    - Themes in base["model_blocked_themes"] are never added (invoicing remarks are out of scope).
     - A statement of no complaint ("không có gì phàn nàn") never receives a model theme (ANL 03).
     """
     pred = model.predict(text)
@@ -410,8 +479,9 @@ def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
     basis = base.get("aspect_sentiment_basis") or {}
     added = []
     rules_abstained = not themes
+    blocked = base.get("model_blocked_themes") or []
     for t in ([] if base.get("no_complaint_statement") else pred["themes"]):
-        if t in themes:
+        if t in themes or t in blocked:
             continue
         # When the rules found nothing, the model's tuned threshold is enough (the item is then
         # sent to review if the model is not sure); otherwise it must clear the higher bar.
@@ -423,6 +493,7 @@ def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
             evidence.append({"type": "theme", "label": f"model:{t}", "start": a["start"], "end": a["end"], "quote": a["quote"]})
 
     has_priority = bool(base.get("priority_flags"))
+    theme_spans = [(e["label"].removeprefix("model:"), e["start"], e["end"]) for e in evidence if e.get("type") == "theme"]
     for t in themes:
         a = pred["aspects"].get(t)
         if t == "reported_product_concern" and has_priority:
@@ -430,8 +501,21 @@ def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
             continue
         if basis.get(t) == "rule" and t in aspect_sent:
             continue
+        stated = _clause_sentiment(text, t, a, [(s, e) for name, s, e in theme_spans if name != t]) if a else ""
+        if stated:
+            aspect_sent[t] = stated
+            continue
         if a and a["sentiment_confidence"] >= MODEL_SENTIMENT_MIN_CONF:
-            aspect_sent[t] = a["sentiment"]
+            cand_sent = a["sentiment"]
+            if cand_sent == "mixed":
+                from ..rules import NEGATIVE_HINTS, POSITIVE_HINTS, _score_sentiment_window
+
+                wn, wp = _score_sentiment_window(a.get("quote") or "", NEGATIVE_HINTS, POSITIVE_HINTS)
+                if not (wn > 0 and wp > 0):
+                    if t not in aspect_sent:
+                        aspect_sent[t] = base.get("sentiment_hint") or "neutral"
+                    continue
+            aspect_sent[t] = cand_sent
         elif t not in aspect_sent:
             aspect_sent[t] = (a or {}).get("sentiment") or base.get("sentiment_hint") or "neutral"
 
@@ -448,6 +532,11 @@ def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
     if added and max(pred["theme_probs"][t] for t in added) < 0.75:
         out["needs_review"] = True
         out["needs_review_reason"] = out.get("needs_review_reason") or "model_low_confidence"
+    if not out.get("needs_review") and not has_priority:
+        doubt = _doubt_reason(pred, themes, aspect_sent, basis)
+        if doubt:
+            out["needs_review"] = True
+            out["needs_review_reason"] = doubt
     out["local_model_used"] = True
     out["local_model_added_themes"] = added
     out["local_model_version"] = model.meta.get("trained_at", "")

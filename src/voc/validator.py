@@ -7,7 +7,7 @@ import csv
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .schemas import AUTHOR_ROLES, MAX_TEXT_CHARS, REQUIRED_VALUES, SCHEMAS
+from .schemas import AUTHOR_ROLES, MAX_TEXT_CHARS, REQUIRED_VALUES, SCHEMAS, missing_columns_message
 
 
 @dataclass
@@ -99,5 +99,5 @@ def validate_file(path, schema):
         reader = csv.DictReader(f)
         missing = [c for c in SCHEMAS[schema] if c not in (reader.fieldnames or [])]
         if missing:
-            raise ValueError(f"Thiếu cột: {missing}")
+            raise ValueError(missing_columns_message(missing))
         return validate_rows(list(reader), schema)

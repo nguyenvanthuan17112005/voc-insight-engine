@@ -4,8 +4,10 @@ from contextlib import contextmanager
 import csv
 from datetime import date, datetime, timezone
 import io
+import hashlib
 import json
 from pathlib import Path
+import re
 import sqlite3
 import uuid
 
@@ -37,12 +39,14 @@ from .intake_controls import (
 from .pii import mask_pii
 from .reporting import build_structured_report, redact_structured_report_for_role
 from .rules import load_taxonomy, scan_priority_only
-from .schemas import SCHEMAS
+from .schemas import SCHEMAS, missing_columns_message
+from .simulator import SIM_FILE_PREFIX, SIM_RECORD_PREFIX, SIM_SOURCE_TAG
 from .validator import validate_rows
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "runtime" / "voc_workspace.db"
 DEFAULT_SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
+DELETED_CONTENT_PLACEHOLDER = "[Đã xóa theo yêu cầu]"
 
 ALLOWED_REPORT_TRANSITIONS = {
     "draft": {"under_review", "superseded"},
@@ -54,11 +58,22 @@ ALLOWED_REPORT_TRANSITIONS = {
 
 
 ACTION_STATUSES = {"proposed", "accepted", "deferred", "rejected", "implemented", "outcome_reviewed", "completed"}
+ALLOWED_ACTION_TRANSITIONS = {
+    "proposed": {"accepted", "deferred", "rejected"},
+    "deferred": {"accepted", "deferred", "rejected"},
+    "accepted": {"implemented", "completed", "deferred", "rejected"},
+    "implemented": {"outcome_reviewed"},
+    "completed": {"outcome_reviewed"},
+    "rejected": set(),
+    "outcome_reviewed": set(),
+}
 # INS 06: an owner decision (accept / defer / reject) must carry a reason.
 ACTION_DECISION_STATUSES = {"accepted", "deferred", "rejected"}
 MIN_DECISION_REASON_CHARS = 5
 # Actions in these states no longer need a review reminder.
 ACTION_CLOSED_STATUSES = {"rejected", "outcome_reviewed", "completed"}
+_NON_RECORD_ID_PREFIX_RE = re.compile(r"^(?:BC|RPT|CLM|GRP|ACT)[_-]", re.IGNORECASE)
+_RECORD_ID_SHAPE_RE = re.compile(r"^(?:REC[_-]|SC[_-]|FB[_-]|WEB[_-]|DEMO[_-]|[A-Z][A-Z0-9_-]*\d+)")
 
 
 def _utc_now():
@@ -148,6 +163,18 @@ def _apply_sec04_summary_masking(summary, enforce_shared=True):
     return masked
 
 
+RANDOM_CHECK_ONE_IN = 20
+
+
+def _is_random_check(record_id):
+    """About one confident result in twenty is reviewed anyway, to learn how often the machine is wrong.
+
+    Picked by hash, so the same record is always picked and importing again changes nothing.
+    """
+    digest = hashlib.sha256(f"random_check:{record_id}".encode("utf-8")).hexdigest()
+    return int(digest[:8], 16) % RANDOM_CHECK_ONE_IN == 0
+
+
 class VocStore:
     def __init__(self, db_path=None, config_dir=None):
         self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
@@ -163,6 +190,7 @@ class VocStore:
             conn.execute("PRAGMA busy_timeout=5000")
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA secure_delete=ON")
             with conn:
                 yield conn
         finally:
@@ -322,12 +350,15 @@ class VocStore:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL,
                     created_at TEXT NOT NULL,
+                    created_by TEXT NOT NULL DEFAULT '',
                     created_by_role TEXT NOT NULL,
                     status TEXT NOT NULL DEFAULT 'draft',
                     summary_json TEXT NOT NULL,
                     citations_json TEXT NOT NULL,
                     notes TEXT NOT NULL DEFAULT '',
                     updated_at TEXT NOT NULL DEFAULT '',
+                    approved_by TEXT NOT NULL DEFAULT '',
+                    approved_at TEXT NOT NULL DEFAULT '',
                     data_watermark_json TEXT NOT NULL DEFAULT '{}',
                     superseded_at TEXT NOT NULL DEFAULT '',
                     superseded_reason TEXT NOT NULL DEFAULT '',
@@ -426,6 +457,9 @@ class VocStore:
                 conn,
                 "reports",
                 [
+                    ("created_by", "TEXT NOT NULL DEFAULT ''"),
+                    ("approved_by", "TEXT NOT NULL DEFAULT ''"),
+                    ("approved_at", "TEXT NOT NULL DEFAULT ''"),
                     ("data_watermark_json", "TEXT NOT NULL DEFAULT '{}'"),
                     ("superseded_at", "TEXT NOT NULL DEFAULT ''"),
                     ("superseded_reason", "TEXT NOT NULL DEFAULT ''"),
@@ -565,6 +599,180 @@ class VocStore:
         )
         return affected_ids
 
+    def _purge_expired_items(self, conn, expired_items):
+        """SEC 06 retention: remove only the expired item versions.
+
+        A newer version still inside the retention window must survive, so the record-wide purge
+        runs only for records that have no item row left.
+        """
+        ids = [(r["id"],) for r in expired_items]
+        versions = {(r["record_id"], r["record_version"]) for r in expired_items if r["record_id"]}
+        conn.executemany("DELETE FROM items WHERE id = ?", ids)
+
+        gone, surviving = set(), set()
+        for rid in {rid for rid, _ in versions}:
+            row = conn.execute("SELECT 1 FROM items WHERE record_id = ? LIMIT 1", (rid,)).fetchone()
+            (surviving if row else gone).add(rid)
+
+        self._purge_record_content(conn, gone)
+        conn.executemany(
+            """
+            DELETE FROM raw_records
+            WHERE record_id = ? AND record_version = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM items i
+                  WHERE i.record_id = raw_records.record_id AND i.record_version = raw_records.record_version
+              )
+            """,
+            [v for v in versions if v[0] in surviving],
+        )
+        # Embeddings are a rebuildable cache and report quotes carry no version, so both are cleared.
+        self._purge_record_content(conn, surviving, derived_only=True)
+
+    def _purge_record_content(self, conn, record_ids, derived_only=False):
+        """Purge all content and derived fields for deleted record_ids across items, raw_records, embeddings, and reports.
+
+        ``derived_only`` leaves items and raw_records alone and clears only embeddings and report quotes.
+        """
+        rid_set = {str(r).strip() for r in (record_ids or []) if str(r).strip()}
+        if not rid_set:
+            return {"items_purged": 0, "raw_deleted": 0, "embeddings_deleted": 0, "reports_scrubbed": 0}
+        rids = sorted(rid_set)
+        placeholders = ",".join("?" for _ in rids)
+
+        items_purged = raw_deleted = 0
+        if not derived_only:
+            items_purged = conn.execute(
+                f"""
+            UPDATE items
+            SET is_deleted = 1,
+                customer_key = '',
+                case_key = '',
+                text = '',
+                rating = '',
+                product_id = '',
+                site = '',
+                case_status = '',
+                thread_id = '',
+                audience = '',
+                is_forwarded = '',
+                quoted_history_flag = '',
+                question_id = '',
+                rating_scale = '',
+                content_hash = '',
+                excluded_text = '',
+                token_estimate = 0,
+                ai_held_reason = '',
+                themes_json = '[]',
+                priority_flags_json = '[]',
+                evidence_json = '[]',
+                sentiment_hint = 'neutral',
+                needs_review = 0,
+                needs_review_reason = '',
+                review_note = '',
+                override_reason = '',
+                aspect_sentiments_json = '{{}}',
+                predicted_themes_json = '[]',
+                predicted_aspect_sentiments_json = '{{}}'
+            WHERE record_id IN ({placeholders})
+            """,
+                rids,
+            ).rowcount
+            raw_deleted = conn.execute(
+                f"DELETE FROM raw_records WHERE record_id IN ({placeholders})", rids
+            ).rowcount
+        cur_emb = conn.execute(f"DELETE FROM feedback_embedding WHERE record_id IN ({placeholders})", rids)
+
+        def _scrub_summary_obj(obj):
+            changed = False
+            if isinstance(obj, dict):
+                rec_val = str(obj.get("record_id") or "").strip()
+                if rec_val in rid_set:
+                    for key in ("text", "quote", "paraphrase", "excerpt", "statement"):
+                        if key in obj and obj[key] != DELETED_CONTENT_PLACEHOLDER:
+                            obj[key] = DELETED_CONTENT_PLACEHOLDER
+                            changed = True
+                    for key in ("customer_key", "case_key"):
+                        if key in obj and obj[key]:
+                            obj[key] = ""
+                            changed = True
+                for val in obj.values():
+                    if isinstance(val, (dict, list)) and _scrub_summary_obj(val):
+                        changed = True
+            elif isinstance(obj, list):
+                for entry in obj:
+                    if isinstance(entry, (dict, list)) and _scrub_summary_obj(entry):
+                        changed = True
+            return changed
+
+        reports_scrubbed = 0
+        for rep in conn.execute("SELECT id, citations_json, structured_json, summary_json FROM reports").fetchall():
+            cit_changed = False
+            citations = json.loads(rep["citations_json"] or "[]")
+            if isinstance(citations, list):
+                for c in citations:
+                    if isinstance(c, dict) and str(c.get("record_id") or "").strip() in rid_set:
+                        c["text"] = DELETED_CONTENT_PLACEHOLDER
+                        c["customer_key"] = ""
+                        c["case_key"] = ""
+                        c["themes"] = []
+                        c["priority_flags"] = []
+                        c["quote_redacted"] = True
+                        cit_changed = True
+
+            str_changed = False
+            structured = json.loads(rep["structured_json"] or "{}")
+            if isinstance(structured, dict):
+                for claim in structured.get("customer_allegations") or []:
+                    if not isinstance(claim, dict):
+                        continue
+                    for sp in (claim.get("evidence_spans") or []) + (claim.get("counter_examples") or []):
+                        if isinstance(sp, dict) and str(sp.get("record_id") or "").strip() in rid_set:
+                            sp["quote"] = DELETED_CONTENT_PLACEHOLDER
+                            sp["paraphrase"] = DELETED_CONTENT_PLACEHOLDER
+                            sp["exact_span_verified"] = False
+                            sp["quote_redacted"] = True
+                            str_changed = True
+                for p in structured.get("priority_issue_list") or []:
+                    if isinstance(p, dict) and str(p.get("record_id") or "").strip() in rid_set:
+                        p["quote"] = DELETED_CONTENT_PLACEHOLDER
+                        p["paraphrase"] = DELETED_CONTENT_PLACEHOLDER
+                        p["priority_flags"] = []
+                        p["quote_redacted"] = True
+                        str_changed = True
+                for cl in structured.get("claims") or []:
+                    if isinstance(cl, dict) and (
+                        str(cl.get("record_id") or "").strip() in rid_set
+                        or str(cl.get("evidence_ref") or "").strip() in rid_set
+                    ):
+                        if "text" in cl:
+                            cl["text"] = DELETED_CONTENT_PLACEHOLDER
+                        if "statement" in cl:
+                            cl["statement"] = DELETED_CONTENT_PLACEHOLDER
+                        str_changed = True
+
+            summary_obj = json.loads(rep["summary_json"] or "{}")
+            sum_changed = _scrub_summary_obj(summary_obj)
+
+            if cit_changed or str_changed or sum_changed:
+                conn.execute(
+                    "UPDATE reports SET citations_json = ?, structured_json = ?, summary_json = ? WHERE id = ?",
+                    (
+                        json.dumps(citations, ensure_ascii=False),
+                        json.dumps(structured, ensure_ascii=False),
+                        json.dumps(summary_obj, ensure_ascii=False),
+                        rep["id"],
+                    ),
+                )
+                reports_scrubbed += 1
+
+        return {
+            "items_purged": items_purged,
+            "raw_deleted": raw_deleted,
+            "embeddings_deleted": cur_emb.rowcount,
+            "reports_scrubbed": reports_scrubbed,
+        }
+
     def apply_tombstones(self, record_ids, reason="", actor="admin", batch_id=""):
         if not isinstance(record_ids, list) or not record_ids:
             raise ValueError("record_ids phải là danh sách không rỗng.")
@@ -592,6 +800,8 @@ class VocStore:
                     (batch_id or f"TOMB-{now[:10]}", rid),
                 )
                 deleted_items_count += cur.rowcount
+
+            self._purge_record_content(conn, cleaned)
 
             affected_reports = self._invalidate_active_reports(
                 conn,
@@ -636,6 +846,65 @@ class VocStore:
             }
             for r in rows
         ]
+
+    # Chỉ coi là dữ liệu giả khi cả mã lẫn nguồn đều do bộ tạo dữ liệu giả đặt; phản hồi thật tình cờ
+    # có mã bắt đầu bằng SIM_ thì không bị đụng tới.
+    _SIMULATED_SQL = (
+        f"substr(record_id, 1, {len(SIM_RECORD_PREFIX)}) = '{SIM_RECORD_PREFIX}' "
+        f"AND substr(source_system, 1, {len(SIM_SOURCE_TAG)}) = '{SIM_SOURCE_TAG}'"
+    )
+
+    def count_simulated_records(self):
+        with self._connect() as conn:
+            return conn.execute(
+                f"SELECT COUNT(DISTINCT record_id) FROM items WHERE is_deleted = 0 AND {self._SIMULATED_SQL}"
+            ).fetchone()[0]
+
+    def delete_simulated_data(self, actor="admin", role="admin"):
+        """Xóa hẳn mọi phản hồi giả cùng dấu vết của chúng; dữ liệu khác giữ nguyên."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT id, record_id, record_version, batch_id FROM items WHERE {self._SIMULATED_SQL}"
+            ).fetchall()
+            if not rows:
+                return {"deleted_records": 0, "superseded_reports": []}
+            item_ids = [(r["id"],) for r in rows]
+            now = _utc_now()
+            touched = {
+                g["group_id"]
+                for (iid,) in item_ids
+                for g in conn.execute("SELECT group_id FROM feedback_group_members WHERE item_id = ?", (iid,))
+            }
+            conn.executemany("DELETE FROM feedback_group_members WHERE item_id = ?", item_ids)
+            conn.executemany(
+                """
+                UPDATE feedback_groups
+                SET status = 'reversed', reversed_at = ?, reversed_by = ?, reverse_reason = 'Đã xóa dữ liệu giả'
+                WHERE group_id = ? AND status = 'active'
+                  AND (SELECT COUNT(*) FROM feedback_group_members m WHERE m.group_id = feedback_groups.group_id) < 2
+                """,
+                [(now, actor, gid) for gid in touched],
+            )
+            self._purge_expired_items(conn, rows)
+            # Lô chỉ chứa dữ liệu giả thì bỏ luôn; lô có lẫn phản hồi khác được giữ lại.
+            conn.executemany(
+                "DELETE FROM batches WHERE batch_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.batch_id = batches.batch_id)",
+                [(b,) for b in {r["batch_id"] for r in rows}],
+            )
+            conn.execute(
+                "DELETE FROM batches WHERE substr(source_name, 1, ?) = ? "
+                "AND NOT EXISTS (SELECT 1 FROM items i WHERE i.batch_id = batches.batch_id)",
+                (len(SIM_FILE_PREFIX), SIM_FILE_PREFIX),
+            )
+            deleted = len({r["record_id"] for r in rows})
+            affected = self._invalidate_active_reports(
+                conn, "SIMULATION_CLEANUP", f"Xóa {deleted} phản hồi giả", actor=actor
+            )
+            record_audit(
+                conn, actor, role, "sim.delete", "simulation", "all", 200,
+                {"deleted_records": deleted, "superseded_reports": affected},
+            )
+        return {"deleted_records": deleted, "superseded_reports": affected}
 
     def reset(self, actor_username="admin", actor_role="admin"):
         with self._connect() as conn:
@@ -820,10 +1089,12 @@ class VocStore:
 
             # 1. Process explicit tombstones declared in this batch first
             if tombstones:
+                tombstone_cleaned = []
                 for rid in tombstones:
                     rid_clean = str(rid or "").strip()
                     if not rid_clean:
                         continue
+                    tombstone_cleaned.append(rid_clean)
                     tombstone_set.add(rid_clean)
                     conn.execute(
                         """
@@ -836,6 +1107,7 @@ class VocStore:
                         "UPDATE items SET is_deleted = 1, deleted_in_batch = ? WHERE record_id = ? AND is_deleted = 0",
                         (batch_id, rid_clean),
                     )
+                self._purge_record_content(conn, tombstone_cleaned)
                 self._invalidate_active_reports(
                     conn,
                     "DELETION_TOMBSTONE",
@@ -970,6 +1242,13 @@ class VocStore:
                 )
 
                 analysis = analyze_with_ai_fallback(clean_text, config_dir=self.config_dir)
+                if (
+                    analysis["themes"]
+                    and not analysis.get("needs_review")
+                    and not analysis["priority_flags"]
+                    and _is_random_check((row.get("record_id") or "").strip())
+                ):
+                    analysis["needs_review"], analysis["needs_review_reason"] = True, "random_check"
                 conn.execute(
                     """
                     INSERT INTO items (
@@ -1042,6 +1321,41 @@ class VocStore:
 
             # 5. Insert quarantined rows (DAT 03: STILL run deterministic priority scan on parseable text!)
             for row in final_quarantined_rows:
+                rid_q = (row.get("record_id") or "").strip()
+                rver_q = (row.get("record_version") or "").strip()
+                reason_q = row.get("_reason") or "unknown"
+                if reason_q == "tombstoned_record" or (rid_q and rid_q in tombstone_set):
+                    # DAT 08 / SEC 06: Re-ingesting a tombstoned record_id is quarantined WITHOUT storing any content.
+                    conn.execute(
+                        """
+                        INSERT INTO items (
+                            batch_id, record_id, record_version, schema_name,
+                            source_system, event_time, extraction_time, import_time,
+                            channel, author_role, customer_key, case_key,
+                            text, rating, access_label,
+                            content_hash, excluded_text, is_stale, token_estimate, ai_held_reason,
+                            is_latest_version, is_deleted, deleted_in_batch,
+                            status, quarantine_reason, themes_json,
+                            priority_flags_json, evidence_json, sentiment_hint,
+                            needs_review, needs_review_reason, review_status
+                        ) VALUES (
+                            ?, ?, ?, ?, '', '', '', ?, '', '', '', '',
+                            '', '', '', '', '', 0, 0, '',
+                            0, 1, ?, 'quarantined', ?, '[]', '[]', '[]', 'neutral', 0, ?, 'pending'
+                        )
+                        """,
+                        (
+                            batch_id,
+                            rid_q,
+                            rver_q,
+                            schema_name,
+                            created_at,
+                            batch_id,
+                            reason_q,
+                            reason_q,
+                        ),
+                    )
+                    continue
                 raw_text = row.get("text") or ""
                 p_flags, p_evidence = scan_priority_only(raw_text, config_dir=self.config_dir) if raw_text else ([], [])
                 chash = compute_content_hash(row)
@@ -1160,7 +1474,7 @@ class VocStore:
         reader = csv.DictReader(io.StringIO(cleaned))
         missing = [c for c in SCHEMAS[schema_name] if c not in (reader.fieldnames or [])]
         if missing:
-            raise ValueError(f"Thiếu cột: {missing}")
+            raise ValueError(missing_columns_message(missing))
         return self.ingest_rows(list(reader), schema_name, source_name=source_name, tombstones=tombstones, actor=actor)
 
     def ingest_single_feedback(self, payload, source_name="web_form", actor="system"):
@@ -1323,13 +1637,16 @@ class VocStore:
             rows = [r for r in rows if theme in r["themes"]]
         if search:
             q = search.strip().lower()
-            rows = [
-                r for r in rows
-                if q in r["text"].lower()
-                or q in r["record_id"].lower()
-                or q in r["customer_key"].lower()
-                or q in r["case_key"].lower()
-            ]
+            if _can_view_restricted(role):
+                rows = [
+                    r for r in rows
+                    if q in r["text"].lower()
+                    or q in r["record_id"].lower()
+                    or q in r["customer_key"].lower()
+                    or q in r["case_key"].lower()
+                ]
+            else:
+                rows = [r for r in rows if q in r["record_id"].lower()]
         if offset and offset > 0:
             rows = rows[int(offset) :]
         if limit is not None and int(limit) > 0:
@@ -1346,6 +1663,7 @@ class VocStore:
         aspect_sentiments=None,
         adjudication_status=None,
         actor_username="",
+        mark_reviewed=False,
     ):
         if not isinstance(themes, list):
             raise ValueError("themes phải là danh sách.")
@@ -1402,6 +1720,8 @@ class VocStore:
 
             needs_rev = 1 if (len(cleaned) == 0 or len(cleaned) > 5) else 0
             needs_rev_reason = "no_supported_theme" if len(cleaned) == 0 else ("exceeds_five_themes" if len(cleaned) > 5 else "")
+            if not needs_rev_reason and row["needs_review_reason"] == "random_check":
+                needs_rev_reason = "random_check"  # kept, so corrections among random checks can be counted
 
             conn.execute(
                 """
@@ -1424,6 +1744,13 @@ class VocStore:
                     int(item_id),
                 ),
             )
+            # A reviewer's correction is a completed review, so it must leave the pending
+            # queue. An explicitly unresolved case still waits for adjudication.
+            if mark_reviewed and next_adj == "resolved":
+                conn.execute(
+                    "UPDATE items SET review_status = 'approved', review_note = ?, reviewed_at = ? WHERE id = ?",
+                    (override_reason, now, int(item_id)),
+                )
             # DAT 08 / INS 05: Label corrections invalidate active reports
             self._invalidate_active_reports(
                 conn,
@@ -1509,6 +1836,29 @@ class VocStore:
             "overridden_count": overridden_count,
             "themes": per_theme,
         }
+
+    def rescan_review_queue(self):
+        """Apply today's queue rules to items imported earlier. Labels and past decisions stay as they are."""
+        added = {}
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, record_id, text FROM items
+                WHERE status = 'accepted' AND is_deleted = 0 AND is_latest_version = 1
+                  AND review_status = 'pending' AND needs_review = 0 AND themes_json != '[]'
+                  AND priority_flags_json = '[]' AND COALESCE(override_at, '') = ''
+                """
+            ).fetchall()
+            for row in rows:
+                reason = analyze_with_ai_fallback(row["text"], config_dir=self.config_dir).get("needs_review_reason") or ""
+                if reason not in {"many_themes", "model_disagrees", "weak_sentiment", "model_low_confidence"}:
+                    reason = "random_check" if _is_random_check(row["record_id"]) else ""
+                if reason:
+                    conn.execute(
+                        "UPDATE items SET needs_review = 1, needs_review_reason = ? WHERE id = ?", (reason, row["id"])
+                    )
+                    added[reason] = added.get(reason, 0) + 1
+        return {"checked": len(rows), "added": sum(added.values()), "by_reason": added}
 
     def update_review(self, item_id, review_status, review_note="", role="reviewer"):
         if review_status not in {"pending", "approved", "rejected"}:
@@ -1781,12 +2131,13 @@ class VocStore:
         }
         return _apply_sec04_summary_masking(summary, enforce_shared=enforce_shared)
 
-    def create_report(self, title, notes="", role="analyst", max_context_items=25):
+    def create_report(self, title, notes="", role="analyst", max_context_items=25, actor=""):
         summary = self.get_summary(role=role, view_mode="shared")
         allow_quotes = _can_view_restricted(role)
         permitted_items = [i for i in self.list_items(status="accepted", role=role) if not is_spam_item(i)]
         now = _utc_now()
         report_title = (title or "").strip() or f"Báo cáo VoC ({now[:10]})"
+        actor_clean = (actor or "").strip()
         structured = build_structured_report(
             summary=summary,
             permitted_items=permitted_items,
@@ -1820,14 +2171,16 @@ class VocStore:
             cur = conn.execute(
                 """
                 INSERT INTO reports (
-                    title, created_at, created_by_role, status,
+                    title, created_at, created_by, created_by_role, status,
                     summary_json, citations_json, notes, updated_at,
+                    approved_by, approved_at,
                     data_watermark_json, superseded_at, superseded_reason, structured_json
-                ) VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, '', '', ?)
+                ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, '', '', ?, '', '', ?)
                 """,
                 (
                     report_title,
                     now,
+                    actor_clean,
                     role,
                     json.dumps(summary, ensure_ascii=False),
                     json.dumps(citations, ensure_ascii=False),
@@ -1840,13 +2193,27 @@ class VocStore:
             row = conn.execute("SELECT * FROM reports WHERE id = ?", (cur.lastrowid,)).fetchone()
         return self._serialize_report(row, role=role)
 
-    def _serialize_report(self, row, role="analyst"):
+    def _get_restricted_record_ids(self, conn):
+        rows = conn.execute(
+            "SELECT DISTINCT record_id FROM items WHERE LOWER(access_label) = 'restricted' AND record_id != ''"
+        ).fetchall()
+        return {r["record_id"] for r in rows}
+
+    def _serialize_report(self, row, role="analyst", restricted_ids=None):
         allow_quotes = _can_view_restricted(role)
         raw_citations = json.loads(row["citations_json"])
         raw_summary = json.loads(row["summary_json"])
         safe_summary = _apply_sec04_summary_masking(raw_summary, enforce_shared=True)
         raw_structured = json.loads(row["structured_json"] or "{}")
-        safe_structured = redact_structured_report_for_role(raw_structured, role=role)
+        if not allow_quotes and restricted_ids is None:
+            with self._connect() as conn:
+                restricted_ids = self._get_restricted_record_ids(conn)
+        restricted_set = restricted_ids or set()
+        safe_structured = redact_structured_report_for_role(
+            raw_structured,
+            role=role,
+            restricted_ids=restricted_set if not allow_quotes else None,
+        )
         if allow_quotes:
             citations = raw_citations
         else:
@@ -1859,13 +2226,28 @@ class VocStore:
                     "quote_redacted": True,
                 }
                 for c in raw_citations
+                if str(c.get("record_id") or "").strip() not in restricted_set
             ]
+        row_keys = set(row.keys())
+        created_by = (row["created_by"] if "created_by" in row_keys else "") or ""
+        approved_by = (row["approved_by"] if "approved_by" in row_keys else "") or ""
+        approved_at = (row["approved_at"] if "approved_at" in row_keys else "") or ""
+        self_approved = bool(
+            row["status"] == "approved"
+            and created_by.strip()
+            and approved_by.strip()
+            and created_by.strip().lower() == approved_by.strip().lower()
+        )
         return {
             "id": row["id"],
             "title": row["title"],
             "created_at": row["created_at"],
+            "created_by": created_by,
             "created_by_role": row["created_by_role"],
             "status": row["status"],
+            "approved_by": approved_by,
+            "approved_at": approved_at,
+            "self_approved": self_approved,
             "summary": safe_summary,
             "citations": citations,
             "structured": safe_structured,
@@ -1879,31 +2261,51 @@ class VocStore:
     def list_reports(self, role="analyst"):
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM reports ORDER BY id DESC").fetchall()
-        return [self._serialize_report(r, role=role) for r in rows]
+            restricted_ids = None if _can_view_restricted(role) else self._get_restricted_record_ids(conn)
+        return [self._serialize_report(r, role=role, restricted_ids=restricted_ids) for r in rows]
 
-    def update_report_status(self, report_id, status, notes=None, role="reviewer"):
+    def update_report_status(self, report_id, status, notes=None, role="reviewer", actor=""):
         if status not in ALLOWED_REPORT_TRANSITIONS:
             raise ValueError(f"Trạng thái báo cáo không hợp lệ: {status}")
         now = _utc_now()
+        actor_clean = (actor or "").strip()
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM reports WHERE id = ?", (int(report_id),)).fetchone()
             if not row:
                 raise KeyError(f"Không tìm thấy báo cáo id={report_id}")
             current = row["status"]
+            if current == "approved" and status == "approved":
+                raise ValueError("Báo cáo đã phê duyệt không được chỉnh sửa ghi chú hoặc duyệt lại (INS 05).")
             if status != current and status not in ALLOWED_REPORT_TRANSITIONS.get(current, set()):
+                if current == "superseded":
+                    raise ValueError(
+                        "Báo cáo này đã được thay thế vì dữ liệu hoặc nhãn vừa thay đổi. Hãy tạo báo cáo mới."
+                    )
+                names = {"draft": "Bản nháp", "under_review": "Đang kiểm duyệt", "approved": "Đã duyệt",
+                         "rejected": "Đã từ chối", "superseded": "Đã thay thế"}
                 raise ValueError(
-                    f"Không được phép chuyển trạng thái báo cáo từ '{current}' sang '{status}' (INS 05)."
+                    f"Báo cáo đang ở trạng thái “{names[current]}”, không chuyển sang “{names[status]}” được."
                 )
             next_notes = row["notes"] if notes is None else (notes or "").strip()
+            row_keys = set(row.keys())
+            created_by = (row["created_by"] if "created_by" in row_keys else "") or ""
+            approved_by = (row["approved_by"] if "approved_by" in row_keys else "") or ""
+            approved_at = (row["approved_at"] if "approved_at" in row_keys else "") or ""
+            if status == "approved":
+                if actor_clean and created_by.strip() and actor_clean.lower() == created_by.strip().lower():
+                    if len(next_notes) < 5:
+                        raise ValueError("Người tạo tự phê duyệt báo cáo bắt buộc phải ghi chú tối thiểu 5 ký tự (INS 05).")
+                approved_by = actor_clean
+                approved_at = now
             superseded_at = now if status == "superseded" else (row["superseded_at"] or "")
             superseded_reason = (next_notes or "manual_superseded") if status == "superseded" else (row["superseded_reason"] or "")
             conn.execute(
                 """
                 UPDATE reports
-                SET status = ?, notes = ?, updated_at = ?, superseded_at = ?, superseded_reason = ?
+                SET status = ?, notes = ?, updated_at = ?, approved_by = ?, approved_at = ?, superseded_at = ?, superseded_reason = ?
                 WHERE id = ?
                 """,
-                (status, next_notes, now, superseded_at, superseded_reason, int(report_id)),
+                (status, next_notes, now, approved_by, approved_at, superseded_at, superseded_reason, int(report_id)),
             )
             updated = conn.execute("SELECT * FROM reports WHERE id = ?", (int(report_id),)).fetchone()
         return self._serialize_report(updated, role=role)
@@ -1938,13 +2340,25 @@ class VocStore:
             "as_of": today.isoformat(),
         }
 
-    def create_action(self, title, theme_name, owner, due_date="", evidence_ref="", review_date=""):
+    def create_action(self, title, theme_name, owner, due_date="", evidence_ref="", review_date="", role="admin"):
         title = (title or "").strip()
         if not title:
             raise ValueError("Tiêu đề đề xuất hành động không được trống.")
         review_date = _normalize_review_date(review_date)
+        ev_clean = (evidence_ref or "").strip()
         now = _utc_now()
         with self._connect() as conn:
+            if ev_clean and not _NON_RECORD_ID_PREFIX_RE.match(ev_clean) and _RECORD_ID_SHAPE_RE.match(ev_clean):
+                ev_rows = conn.execute(
+                    "SELECT access_label FROM items WHERE record_id = ? AND is_deleted = 0",
+                    (ev_clean,),
+                ).fetchall()
+                can_view = bool(ev_rows) and (
+                    _can_view_restricted(role)
+                    or any((r["access_label"] or "").strip().lower() != "restricted" for r in ev_rows)
+                )
+                if not can_view:
+                    raise ValueError("Mã bản ghi bằng chứng không hợp lệ hoặc không thuộc phạm vi truy cập.")
             cur = conn.execute(
                 """
                 INSERT INTO action_proposals (
@@ -1956,7 +2370,7 @@ class VocStore:
                     (theme_name or "").strip() or "general",
                     (owner or "").strip() or "Unassigned",
                     (due_date or "").strip(),
-                    (evidence_ref or "").strip(),
+                    ev_clean,
                     now,
                     review_date,
                 ),
@@ -1969,7 +2383,7 @@ class VocStore:
 
         INS 06: accepting, deferring or rejecting requires a written reason, and a
         deferred action must carry the date it will be reviewed again.
-        INS 07: outcome_reviewed requires outcome evidence.
+        INS 07: implemented/completed and outcome_reviewed require outcome evidence.
         """
         if status not in ACTION_STATUSES:
             raise ValueError(f"Trạng thái hành động không hợp lệ: {status}")
@@ -1979,7 +2393,14 @@ class VocStore:
             existing = conn.execute("SELECT * FROM action_proposals WHERE id = ?", (int(action_id),)).fetchone()
             if not existing:
                 raise KeyError(f"Không tìm thấy hành động id={action_id}")
+            current = existing["status"]
+            if status not in ALLOWED_ACTION_TRANSITIONS.get(current, set()):
+                raise ValueError(
+                    f"Không được phép chuyển trạng thái hành động từ '{current}' sang '{status}' (INS 06)."
+                )
             next_outcome = existing["outcome_note"] if outcome_note is None else (outcome_note or "").strip()
+            if status in {"implemented", "completed"} and not next_outcome:
+                raise ValueError("Trạng thái đã triển khai bắt buộc phải có bằng chứng hoặc ghi chú triển khai (INS 07).")
             if status == "outcome_reviewed" and not next_outcome:
                 raise ValueError("Trạng thái outcome_reviewed bắt buộc phải có bằng chứng kết quả (INS 07).")
             next_review_date = existing["review_date"] if new_review_date is None else new_review_date

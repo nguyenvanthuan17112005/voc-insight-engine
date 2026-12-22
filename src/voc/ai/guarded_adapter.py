@@ -10,11 +10,12 @@ import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .. import pii, rules
 from ..auth import EXTERNAL_CALLS_DISABLED_STATUS, external_calls_allowed
-from ..counting import is_spam_item
+from ..counting import is_spam_item, matches_sentiment
+from .direct_answers import shorten
 
 MAX_AI_PASSES = 2
 MAX_INPUT_TOKENS = 4000
@@ -82,9 +83,27 @@ _STAFF_RANKING_RE = re.compile(
 )
 
 
+_AI_ASSISTANT_TERM_RE = re.compile(
+    r"\b(?:trợ\s+lý\s+AI|tro\s+ly\s+AI|hệ\s+thống\s+AI|he\s+thong\s+AI|mô\s+hình\s+AI|mo\s+hinh\s+AI)\b",
+    re.IGNORECASE,
+)
+_STANDALONE_UPPER_AI_RE = re.compile(r"(?<![A-Za-zÀ-ỹ])AI(?![A-Za-zÀ-ỹ])")
+
+
+def _strip_ai_assistant_terms(value: str) -> str:
+    cleaned = _AI_ASSISTANT_TERM_RE.sub(" ", value or "")
+    cleaned = _STANDALONE_UPPER_AI_RE.sub(" ", cleaned)
+    return cleaned
+
+
 def _is_staff_ranking_question(text: str, plain_text: str) -> bool:
-    has_subj = bool(_STAFF_SUBJECT_RE.search(text or "") or _STAFF_SUBJECT_RE.search(plain_text or ""))
-    has_rank = bool(_STAFF_RANKING_RE.search(text or "") or _STAFF_RANKING_RE.search(plain_text or ""))
+    t_clean = _strip_ai_assistant_terms(text or "")
+    p_clean = _strip_ai_assistant_terms(plain_text or "")
+    # Also strip if the original accented text only had uppercase "AI" (whose unaccented plain_text became lowercase "ai")
+    if _STANDALONE_UPPER_AI_RE.search(text or "") and not re.search(r"\b[aA][i]\b", t_clean):
+        p_clean = re.sub(r"\bai\b", " ", p_clean, flags=re.IGNORECASE)
+    has_subj = bool(_STAFF_SUBJECT_RE.search(t_clean) or _STAFF_SUBJECT_RE.search(p_clean))
+    has_rank = bool(_STAFF_RANKING_RE.search(t_clean) or _STAFF_RANKING_RE.search(p_clean))
     return has_subj and has_rank
 
 
@@ -161,8 +180,7 @@ def _answer_most_complained_theme(
     sample_ids = ", ".join(str(c["record_id"]) for c in sample_cits if c.get("record_id")) or "chưa có"
 
     answer = (
-        f"Theo số liệu Tổng quan (mẫu số: {total_items} phản hồi hợp lệ, quyền `{role}`), "
-        f"chủ đề bị phàn nàn nhiều nhất là **{tlabel}** với **{neg_cnt}** phản hồi tiêu cực "
+        f"Trong {total_items} phản hồi hợp lệ, chủ đề bị phàn nàn nhiều nhất là **{tlabel}** với **{neg_cnt}** phản hồi tiêu cực "
         f"và **{mix_cnt}** phản hồi vừa khen vừa chê (tổng {neg_cnt + mix_cnt} phản hồi có ý chê; "
         f"lưu ý: nhóm \"vừa khen vừa chê\" được tính riêng, không gộp vào \"tiêu cực\"). "
         f"Mã minh họa: {sample_ids}."
@@ -307,12 +325,34 @@ def analyze_guarded(
     }
 
 
+def _products_and_cases(store: Any) -> Tuple[Dict[Any, str], Dict[Any, str]]:
+    """Item id -> model code written in the feedback (surveys and emails carry no product column), and -> case.
+
+    Used only to count, so every role sees the same totals: the text and case keys never leave the server.
+    """
+    from ..rules import extract_product_mentions
+
+    named: Dict[Any, str] = {}
+    cases: Dict[Any, str] = {}
+    for it in store.list_items(role="administrator", status="accepted"):
+        if it.get("case_key"):
+            cases[it.get("id")] = it["case_key"]
+        if it.get("product_id"):
+            continue
+        code = next((m["text"] for m in extract_product_mentions(it.get("text") or "") if m["kind"] == "model"), "")
+        if code:
+            code = re.sub(r"\s+", "-", code.strip().upper())
+            named[it.get("id")] = f"ABB-{code}" if re.match(r"(?:AC[SHQ]|M[23])", code) else code
+    return named, cases
+
+
 def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
     """Build permitted-view intelligence summary without Customer 360 (DAT 04 / ANL 08)."""
     from ..web.adapters import THEME_LABELS_VI, build_overview_payload
 
     ov = build_overview_payload(store, role)
-    items = [i for i in store.list_items(role=role, limit=500, offset=0) if not is_spam_item(i)]
+    items = [i for i in store.list_items(role=role, status="accepted") if not is_spam_item(i)]
+    named_products, case_of = _products_and_cases(store)
 
     unknown_customer_items = sum(
         1 for it in items if (it.get("customer_key") or it.get("customer_id") or "unknown").lower() == "unknown"
@@ -320,7 +360,7 @@ def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
 
     by_product: Dict[str, Dict[str, Any]] = {}
     for it in items:
-        pid = it.get("product_id") or "unknown"
+        pid = it.get("product_id") or named_products.get(it.get("id")) or "unknown"
         bucket = by_product.setdefault(
             pid,
             {
@@ -336,7 +376,7 @@ def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
             },
         )
         bucket["items"] += 1
-        cid = it.get("case_key") or it.get("case_id") or ""
+        cid = case_of.get(it.get("id")) or ""
         if cid and cid.lower() != "unknown":
             bucket["cases"].add(cid)
         if it.get("priority_flags") or it.get("priority_flag"):
@@ -350,7 +390,7 @@ def build_intelligence_summary_safe(store: Any, role: str) -> Dict[str, Any]:
                 bucket["themes"][tlabel] += 1
 
     product_intelligence = []
-    for pid, b in sorted(by_product.items(), key=lambda kv: kv[1]["items"], reverse=True)[:12]:
+    for pid, b in sorted(by_product.items(), key=lambda kv: (kv[0] == "unknown", -kv[1]["items"])):
         top_theme = b["themes"].most_common(1)[0][0] if b["themes"] else "Chưa phân loại"
         product_intelligence.append(
             {
@@ -526,7 +566,8 @@ def answer_copilot_safe(
             "grounded_metrics": {},
         }
 
-    from ..web.adapters import THEME_LABELS_VI, build_overview_payload, _is_privileged
+    from ..web.adapters import THEME_LABELS_VI, build_overview_payload, handling_by_record, _is_privileged
+    from .direct_answers import answer_direct
 
     ov = build_overview_payload(store, role)
     units = ov.get("units") or {}
@@ -538,6 +579,21 @@ def answer_copilot_safe(
     actions = store.list_actions() if hasattr(store, "list_actions") else []
     allow_quotes = _is_privileged(role)
     suppressed_ids = {t.get("theme_id") for t in themes if t.get("suppressed")}
+
+    month_res = _maybe_answer_month_comparison(
+        q_core=q_core,
+        search_q=search_q,
+        q_intent=q_intent,
+        items=items,
+        allow_quotes=allow_quotes,
+        suppressed_ids=suppressed_ids,
+        hidden_months={e["period"] for e in ov.get("trend_series") or [] if e.get("suppressed")},
+        theme_labels=THEME_LABELS_VI,
+        today=today,
+        units=units,
+    )
+    if month_res is not None:
+        return month_res
 
     time_res = _maybe_answer_time_query(
         q_core=q_core,
@@ -557,6 +613,23 @@ def answer_copilot_safe(
     )
     if time_res is not None:
         return time_res
+
+    direct = answer_direct(
+        question=q_core,
+        store=store,
+        role=role,
+        overview=ov,
+        items=items,
+        actions=actions,
+        handled=handling_by_record(store) if actions else {},
+        allow_quotes=allow_quotes,
+        theme_labels=THEME_LABELS_VI,
+        question_for_rules=_question_for_rules,
+        llm_available=_llm.is_available(),
+        today=today,
+    )
+    if direct is not None:
+        return direct
 
     if _MOST_COMPLAINT_THEME_RE.search(q_core) or _MOST_COMPLAINT_THEME_RE.search(_llm.strip_accents(q_core)):
         return _answer_most_complained_theme(
@@ -587,11 +660,9 @@ def answer_copilot_safe(
                 "retrieval": retrieval_mode,
             }
     elif q_intent in ("positive", "negative"):
-        sent_only = [
-            (s, it)
-            for s, it in scored
-            if q_intent in (set((it.get("aspect_sentiments") or {}).values()) | {it.get("sentiment_hint") or ""})
-        ]
+        # Same rule as the count in the answer, so the cited feedback is feedback that was counted.
+        asked_themes = _themes_in_question(search_q)
+        sent_only = [(s, it) for s, it in scored if matches_sentiment(it, q_intent, asked_themes)]
         if sent_only:
             scored = sent_only
     elif q_intent.startswith("theme:"):
@@ -663,8 +734,7 @@ def answer_copilot_safe(
     reviewed_cnt = int(cov.get("reviewed_items", 0) or 0)
 
     overview_answer = (
-        f"Theo số liệu xác định trong phạm vi quyền `{role}`: hệ thống ghi nhận "
-        f"{item_cnt} phản hồi, {case_cnt} vụ việc "
+        f"Hệ thống ghi nhận {item_cnt} phản hồi, {case_cnt} vụ việc "
         f"và {cust_cnt} khách hàng định danh. "
         f"Có {priority_cnt} phản ánh gắn cờ ưu tiên và {needs_rev_cnt} mục chờ kiểm duyệt. "
         f"Các chủ đề khách hàng phản ánh nổi bật gồm: {top_themes_str}. "
@@ -676,6 +746,7 @@ def answer_copilot_safe(
         search_q=search_q,
         q_intent=q_intent,
         records=topic_records,
+        all_items=items,
         allow_quotes=allow_quotes,
         theme_labels=THEME_LABELS_VI,
         suppressed_ids=suppressed_ids,
@@ -687,7 +758,22 @@ def answer_copilot_safe(
     else:
         answer = topic_answer or overview_answer
         template_intent = "grounded_summary"
-        template_citations = citations
+        # The general summary is not about any one record, so it lists none as its source.
+        template_citations = citations if topic_answer else []
+    out_of_scope = (
+        topic_answer is None
+        and not follow_up
+        and q_intent == "none"
+        and _has_content_tokens(q_core)
+        and not _GENERAL_QUERY_RE.search(q_core)
+        and not _OVERVIEW_ONLY_RE.search(q_core)
+        and not _ACTION_Q_RE.search(q_core)
+        and not _question_in_domain(q_core, [])
+    )
+    if out_of_scope:
+        answer = _OUT_OF_SCOPE_ANSWER
+        template_intent = "out_of_scope"
+        template_citations = []
 
     chart_spec = None
     if themes:
@@ -728,6 +814,8 @@ def answer_copilot_safe(
         "answer_source": "template",
         "retrieval": retrieval_mode,
     }
+    if out_of_scope:
+        template_reply.update(chart_spec=None, grounded_metrics={}, needs_clarification=True, suggestions=list(_SMALL_TALK_SUGGESTIONS))
     if follow_up:
         template_reply["resolved_question"] = search_q
 
@@ -783,7 +871,7 @@ def answer_copilot_safe(
         return template_reply
     if local_llm.is_out_of_scope(llm_answer):
         return {
-            "answer": "Câu hỏi này nằm ngoài phạm vi của Trợ lý. Trợ lý chỉ trả lời về phản hồi khách hàng của Song Nhật: chủ đề, cảm xúc, NPS/CSAT, phản ánh cần ưu tiên và sổ hành động.",
+            "answer": _OUT_OF_SCOPE_ANSWER,
             "intent": "out_of_scope",
             "needs_clarification": True,
             "blocked_by_rfp": False,
@@ -869,6 +957,10 @@ def answer_copilot_safe(
     }
 
 
+_OUT_OF_SCOPE_ANSWER = (
+    "Câu hỏi này nằm ngoài phạm vi của Trợ lý. Trợ lý chỉ trả lời về phản hồi khách hàng của Song Nhật: "
+    "chủ đề, cảm xúc, NPS/CSAT, phản ánh cần ưu tiên và sổ hành động."
+)
 _HISTORY_MAX_TURNS = 4
 _HISTORY_MAX_CHARS = 400
 _SMALL_TALK_SUGGESTIONS = [
@@ -1227,11 +1319,19 @@ def _has_promised_action(answer: str) -> bool:
 _OVERVIEW_ONLY_RE = re.compile(r"(?:tóm\s+tắt|tom\s+tat|tổng\s+quan|tong\s+quan|tình\s+hình\s+chung|tinh\s+hinh\s+chung|tổng\s+thể|tong\s+the)", re.I)
 
 
+def _themes_in_question(q: str) -> List[str]:
+    try:
+        return list(rules.analyze_text(_question_for_rules(q or "")).get("themes") or [])
+    except Exception:
+        return []
+
+
 def _build_topic_fallback_answer(
     *,
     search_q: str,
     q_intent: str,
     records: List[Dict[str, Any]],
+    all_items: List[Dict[str, Any]],
     allow_quotes: bool,
     theme_labels: Dict[str, str],
     suppressed_ids: set,
@@ -1239,10 +1339,7 @@ def _build_topic_fallback_answer(
     """Tạo câu trả lời mẫu bám sát chủ đề/ý định đã lọc thay cho đoạn tổng quan chung."""
     if _OVERVIEW_ONLY_RE.search(search_q or ""):
         return None, False
-    try:
-        q_themes = list(rules.analyze_text(_question_for_rules(search_q or "")).get("themes") or [])
-    except Exception:
-        q_themes = []
+    q_themes = _themes_in_question(search_q)
     if q_intent.startswith("theme:"):
         intent_theme = q_intent.split(":", 1)[1]
         if intent_theme and intent_theme not in q_themes:
@@ -1253,20 +1350,19 @@ def _build_topic_fallback_answer(
     if not allow_quotes and q_themes and any(th in suppressed_ids for th in q_themes):
         return "Chủ đề này có ít hơn 5 khách hàng nên số liệu được ẩn.", False
 
+    none_found = ""
     filtered = list(records)
     if q_themes:
         filtered = [it for it in filtered if any(th in (it.get("themes") or []) for th in q_themes)]
     if q_intent == "priority":
         filtered = [it for it in filtered if bool(it.get("priority_flags") or it.get("priority_flag"))]
     elif q_intent in ("negative", "positive"):
-        filtered = [
-            it
-            for it in filtered
-            if q_intent in (
-                {str(v).lower() for v in (it.get("aspect_sentiments") or {}).values()}
-                | {(it.get("sentiment_hint") or it.get("overall_sentiment") or "").lower()}
-            )
-        ]
+        about_theme = filtered
+        filtered = [it for it in filtered if matches_sentiment(it, q_intent, q_themes)]
+        if q_themes and about_theme and not filtered:
+            # Nobody praised or criticised this theme: say so, and show what was said about it instead.
+            none_found = "chê" if q_intent == "negative" else "khen"
+            filtered = about_theme
 
     if not filtered:
         return "Chưa có phản hồi nào trong hệ thống nói về nội dung này.", True
@@ -1284,17 +1380,22 @@ def _build_topic_fallback_answer(
     else:
         scope_phrase = "liên quan"
 
-    sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung lập", "mixed": "vừa khen vừa chê"}
+    sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung tính", "mixed": "vừa khen vừa chê"}
     neg_cnt = sum(1 for it in filtered if (it.get("sentiment_hint") or "").lower() == "negative")
     pos_cnt = sum(1 for it in filtered if (it.get("sentiment_hint") or "").lower() == "positive")
     mix_cnt = sum(1 for it in filtered if (it.get("sentiment_hint") or "").lower() == "mixed")
     sent_parts = []
-    if not q_themes and q_intent == "negative":
-        if mix_cnt > 0:
-            sent_parts.append(f"trong đó {mix_cnt} vừa khen vừa chê")
-    elif not q_themes and q_intent == "positive":
-        if mix_cnt > 0:
-            sent_parts.append(f"trong đó {mix_cnt} vừa khen vừa chê")
+    if q_intent in ("negative", "positive") and not q_themes:
+        # The share is of all feedback, not of the feedback already picked for this question.
+        counted = [it for it in all_items if not is_spam_item(it)]
+        mixed_all = sum(1 for it in counted if matches_sentiment(it, "mixed"))
+        sent_parts.append(f"{round(len(filtered) / len(counted) * 100)}% trên {len(counted)} phản hồi")
+        if mixed_all > 0:
+            sent_parts.append(f"chưa kể {mixed_all} vừa khen vừa chê")
+    elif q_intent in ("negative", "positive"):
+        about = sum(1 for it in all_items if any(th in (it.get("themes") or []) for th in q_themes))
+        sent_parts.append("khách chê chủ đề này" if q_intent == "negative" else "khách khen chủ đề này")
+        sent_parts.append(f"{round(len(filtered) / about * 100)}% trên {about} phản hồi nhắc tới")
     else:
         if neg_cnt > 0:
             sent_parts.append(f"{neg_cnt} tiêu cực")
@@ -1304,19 +1405,23 @@ def _build_topic_fallback_answer(
             sent_parts.append(f"{mix_cnt} vừa khen vừa chê")
     sent_suffix = f" ({', '.join(sent_parts)})" if sent_parts else ""
     lines = [f"Có {len(filtered)} phản hồi {scope_phrase}{sent_suffix}:"]
+    if none_found:
+        lines = [f"Chưa có phản hồi nào {none_found} {scope_phrase}. Có {len(filtered)} phản hồi nhắc tới chủ đề này:"]
     for it in filtered[:5]:
         rid = str(it.get("record_id") or "")
         shown_themes = [th for th in (it.get("themes") or []) if allow_quotes or th not in suppressed_ids]
         matching_themes = [th for th in shown_themes if th in q_themes]
         picked_theme = matching_themes[0] if matching_themes else (shown_themes[0] if shown_themes else None)
         tlabel = theme_labels.get(picked_theme, picked_theme) if picked_theme else "Chưa phân loại"
-        slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung lập")
-        date = str(it.get("event_time") or "")[:10] or "không rõ ngày"
+        theme_sent = (it.get("aspect_sentiments") or {}).get(picked_theme) if matching_themes else None
+        slabel = sent_vi.get(str(theme_sent or it.get("sentiment_hint") or "neutral").lower(), "trung tính")
+        when = _parse_item_date(it)
+        date = _fmt_d(when) if when else "không rõ ngày"
         line = f"- [{rid}] {tlabel} · {slabel} · {date}"
         if allow_quotes:
             raw = (it.get("text") or it.get("full_text") or "").strip()
             if raw:
-                line += f": {pii.mask_pii(raw[:100])}"
+                line += f": {shorten(pii.mask_pii(raw))}"
         lines.append(line)
     return "\n".join(lines), False
 _ACTION_Q_RE = re.compile(r"(?:sổ\s+hành\s+động|so\s+hanh\s+dong|việc\s+cần\s+làm|viec\s+can\s+lam|hành\s+động\s+(?:nào|gì|đang))", re.I)
@@ -1408,7 +1513,7 @@ def _check_negative_count_mismatch(q: str, llm_answer: str, visible_themes: List
 
 def _build_llm_context(*, role, allow_quotes, metrics, visible_themes, suppressed_labels, relevant, relevant_total, theme_labels, suppressed_ids=frozenset(), actions=()):
     """Dữ liệu đưa cho mô hình: chỉ số liệu đã đếm và phản hồi trong phạm vi quyền."""
-    sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung lập", "mixed": "lẫn lộn"}
+    sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung tính", "mixed": "lẫn lộn"}
     lines = [
         "SỐ LIỆU TỔNG HỢP (do hệ thống đếm, dùng nguyên văn):",
         f"- Tổng phản hồi: {metrics['item_count']}; vụ việc: {metrics['known_case_count']}; khách hàng định danh: {metrics['known_customer_count']}",
@@ -1426,7 +1531,7 @@ def _build_llm_context(*, role, allow_quotes, metrics, visible_themes, suppresse
         pos_cnt = int(sb.get("positive") or 0)
         neu_cnt = int(sb.get("neutral") or 0)
         mix_cnt = int(sb.get("mixed") or 0)
-        detail = f"tổng {t.get('item_count')}, tiêu cực {neg_cnt}, tích cực {pos_cnt}, trung lập {neu_cnt}"
+        detail = f"tổng {t.get('item_count')}, tiêu cực {neg_cnt}, tích cực {pos_cnt}, trung tính {neu_cnt}"
         if mix_cnt:
             detail += f", lẫn lộn {mix_cnt}"
         lines.append(f"- {t.get('theme_label')}: {detail}")
@@ -1643,6 +1748,172 @@ def _parse_time_scope(
     return None
 
 
+_MONTH_PAIR_RE = re.compile(r"\bthang\s+(\d{1,2})\s+(?:va|voi|so\s+voi)\s+(\d{1,2})\b(?!\s*(?:ngay|phan\s+hoi|[/\-]))")
+_COMPARE_STRONG_RE = re.compile(r"\bso\s+(?:voi|sanh)\b")
+_COMPARE_CUE_RE = re.compile(r"\b(?:so\s+voi|so\s+sanh|thay\s+doi|bien\s+dong|tang|giam|khac|hon|xau\s+di|tot\s+len)\b")
+_LOW_SAMPLE_MONTH = 30
+
+
+def _parse_month_comparison(
+    q: str, today: Optional[datetime.date], latest_date: Optional[datetime.date]
+) -> Optional[tuple]:
+    """Return (newer, older) months as 'YYYY-MM' when the question compares two months, else None."""
+    from .local_llm import strip_accents
+    from ..web.adapters import previous_month
+
+    plain = re.sub(r"\s+", " ", strip_accents((q or "").lower())).strip()
+    ref_today = today or datetime.date.today()
+    default_year = latest_date.year if latest_date else ref_today.year
+    mentions = [(int(m.group(1)), m.group(2)) for m in _TIME_MONTH_RE.finditer(plain)]
+    pair = _MONTH_PAIR_RE.search(plain)
+    if pair:
+        mentions = [(int(pair.group(1)), None), (int(pair.group(2)), None)]
+    if any(not 1 <= m <= 12 for m, _ in mentions):
+        return None
+    if len(mentions) >= 2 and _COMPARE_CUE_RE.search(plain):
+        (m1, y1), (m2, y2) = mentions[:2]
+        year1, year2 = _norm_year(y1, default_year), _norm_year(y2, default_year)
+        # "tháng 1 so với tháng 12" crosses the new year.
+        if not y1 and not y2 and {m1, m2} == {1, 12}:
+            year1, year2 = (year1 - 1, year2) if m1 == 12 else (year1, year2 - 1)
+        months = sorted({f"{year1}-{m1:02d}", f"{year2}-{m2:02d}"}, reverse=True)
+        return tuple(months) if len(months) == 2 else None
+    if not re.search(r"\bthang\s+truoc\b", plain):
+        return None
+    if len(mentions) == 1 and _COMPARE_CUE_RE.search(plain):
+        newer = f"{_norm_year(mentions[0][1], default_year)}-{mentions[0][0]:02d}"
+        return newer, previous_month(newer)
+    this_month = bool(re.search(r"\bthang\s+nay\b", plain))
+    if not mentions and (_COMPARE_STRONG_RE.search(plain) or (this_month and _COMPARE_CUE_RE.search(plain))):
+        newer = f"{ref_today.year}-{ref_today.month:02d}"
+        return newer, previous_month(newer)
+    return None
+
+
+def _maybe_answer_month_comparison(
+    *,
+    q_core: str,
+    search_q: str,
+    q_intent: str,
+    items: List[Dict[str, Any]],
+    allow_quotes: bool,
+    suppressed_ids: set,
+    hidden_months: set,
+    theme_labels: Dict[str, str],
+    today: Optional[datetime.date],
+    units: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    """Compare two months with counted numbers only; no cause is guessed."""
+    from ..web.adapters import previous_month
+
+    by_month: Dict[str, List[Dict[str, Any]]] = {}
+    latest_date = None
+    for it in items:
+        dt = _parse_item_date(it)
+        if dt is None:
+            continue
+        by_month.setdefault(f"{dt.year}-{dt.month:02d}", []).append(it)
+        latest_date = max(latest_date or dt, dt)
+    months = _parse_month_comparison(q_core, today, latest_date)
+    if months is None:
+        return None
+
+    try:
+        q_themes = list(rules.analyze_text(_question_for_rules(search_q or "")).get("themes") or [])
+    except Exception:
+        q_themes = []
+    if q_intent.startswith("theme:") and q_intent.split(":", 1)[1] not in q_themes:
+        q_themes.append(q_intent.split(":", 1)[1])
+
+    def label(month: str) -> str:
+        return f"tháng {month[5:7]}/{month[:4]}"
+
+    def reply(answer: str, intent: str = "month_comparison") -> Dict[str, Any]:
+        return {
+            "answer": answer,
+            "intent": intent,
+            "blocked_by_rfp": False,
+            "chart_spec": None,
+            "citations": [],
+            "grounded_metrics": {
+                "item_count": int(units.get("item_count", 0) or 0),
+                "known_case_count": int(units.get("known_case_count", 0) or 0),
+                "known_customer_count": int(units.get("known_customer_count", 0) or 0),
+                "priority_flagged_items": int(units.get("priority_flagged_items", 0) or 0),
+                "needs_review_items": int(units.get("needs_review_items", 0) or 0),
+            },
+            "answer_source": "deterministic",
+            "retrieval": "deterministic",
+        }
+
+    lines: List[str] = []
+    newer, older = months
+    plain_relative = _TIME_MONTH_RE.search(_strip_plain(q_core)) is None
+    if plain_relative and newer not in by_month and latest_date is not None:
+        # "tháng này so với tháng trước" asked before this month has any data.
+        lines.append(f"{label(newer).capitalize()} chưa có phản hồi, nên tôi so tháng gần nhất có dữ liệu.")
+        newer = max(by_month)
+        older = previous_month(newer)
+
+    if not allow_quotes and (hidden_months & {newer, older} or any(t in suppressed_ids for t in q_themes)):
+        return reply(" ".join(lines + ["Phần này có ít hơn 5 khách hàng nên số liệu được ẩn, chưa so sánh được."]))
+
+    def rows_of(month: str) -> List[tuple]:
+        out = []
+        for it in by_month.get(month, []):
+            overall = (it.get("sentiment_hint") or "neutral").lower()
+            if q_themes:
+                aspects = it.get("aspect_sentiments") or {}
+                hits = [str(aspects.get(t) or overall).lower() for t in q_themes if t in (it.get("themes") or [])]
+                if hits:
+                    out.append((it, "negative" in hits))
+            else:
+                out.append((it, overall == "negative"))
+        return out
+
+    new_rows, old_rows = rows_of(newer), rows_of(older)
+    if not allow_quotes and q_themes:
+        for rows in (new_rows, old_rows):
+            if rows and len({(it.get("customer_key") or "").strip() for it, _ in rows} - {""}) < 5:
+                return reply(" ".join(lines + ["Phần này có ít hơn 5 khách hàng nên số liệu được ẩn, chưa so sánh được."]))
+    scope = " về " + ", ".join(theme_labels.get(t, t) for t in q_themes[:2]) if q_themes else ""
+    empty = [m for m, rows in ((newer, new_rows), (older, old_rows)) if not rows]
+    if empty:
+        lines.append(f"Chưa so sánh được: {' và '.join(label(m) for m in empty)} không có phản hồi nào{scope}.")
+        return reply(" ".join(lines), "no_relevant_data")
+
+    new_neg, old_neg = sum(n for _, n in new_rows), sum(n for _, n in old_rows)
+    new_pct, old_pct = int(new_neg * 100 / len(new_rows) + 0.5), int(old_neg * 100 / len(old_rows) + 0.5)
+    diff = new_pct - old_pct
+    trend = "không đổi" if diff == 0 else f"{'tăng' if diff > 0 else 'giảm'} {abs(diff)} điểm phần trăm"
+    lines.append(f"Tỷ lệ tiêu cực{scope} {label(newer)} {trend} so với {label(older)}.")
+    for month, rows, neg, pct in ((newer, new_rows, new_neg, new_pct), (older, old_rows, old_neg, old_pct)):
+        lines.append(f"- {label(month).capitalize()}: {len(rows)} phản hồi, {neg} tiêu cực ({pct}%).")
+    if not q_themes:
+        for month in (newer, older):
+            counts: Dict[str, int] = {}
+            for it in by_month[month]:
+                for theme, value in (it.get("aspect_sentiments") or {}).items():
+                    if str(value).lower() == "negative" and theme in theme_labels and theme != "spam":
+                        if allow_quotes or theme not in suppressed_ids:
+                            counts[theme] = counts.get(theme, 0) + 1
+            if counts and (allow_quotes or max(counts.values()) >= 5):
+                top = max(counts, key=lambda t: (counts[t], t))
+                lines.append(f"- Bị chê nhiều nhất {label(month)}: {theme_labels[top]} ({counts[top]} phản hồi).")
+    small = [f"{label(m)} chỉ có {len(r)}" for m, r in ((newer, new_rows), (older, old_rows)) if len(r) < _LOW_SAMPLE_MONTH]
+    if small:
+        lines.append(f"Lưu ý: {', '.join(small)} phản hồi, quá ít để kết luận chắc chắn.")
+    elif max(len(new_rows), len(old_rows)) >= 5 * min(len(new_rows), len(old_rows)):
+        lines.append("Lưu ý: số phản hồi hai tháng chênh nhau nhiều, nên chỉ xem kết quả này để tham khảo.")
+    return reply("\n".join(lines))
+
+
+def _strip_plain(q: str) -> str:
+    from .local_llm import strip_accents
+
+    return re.sub(r"\s+", " ", strip_accents((q or "").lower())).strip()
+
+
 def _maybe_answer_time_query(
     *,
     q_core: str,
@@ -1735,7 +2006,7 @@ def _maybe_answer_time_query(
     if not allow_quotes and q_themes and any(th in suppressed_ids for th in q_themes):
         return _reply("Chủ đề này có ít hơn 5 khách hàng nên số liệu được ẩn.", "time_query", [])
 
-    sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung lập", "mixed": "vừa khen vừa chê"}
+    sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung tính", "mixed": "vừa khen vừa chê"}
     kind = scope["kind"]
 
     if kind == "dates_only":
@@ -1759,12 +2030,12 @@ def _maybe_answer_time_query(
                 d_str = _fmt_d(dt) if dt else "không có ngày phát sinh"
                 shown_themes = [th for th in (it.get("themes") or []) if allow_quotes or th not in suppressed_ids]
                 tlabel = theme_labels.get(shown_themes[0], shown_themes[0]) if shown_themes else "Chưa phân loại"
-                slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung lập")
+                slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung tính")
                 line = f"- [{rid}] {d_str} · {tlabel} · {slabel}"
                 if allow_quotes:
                     raw = (it.get("text") or it.get("full_text") or "").strip()
                     if raw:
-                        line += f": {pii.mask_pii(raw[:100])}"
+                        line += f": {shorten(pii.mask_pii(raw))}"
                 lines.append(line)
             return _reply("\n".join(lines), "time_query", [_build_citation(it) for it in hist_items[:8]])
 
@@ -1774,12 +2045,12 @@ def _maybe_answer_time_query(
             rid = str(it.get("record_id") or "")
             shown_themes = [th for th in (it.get("themes") or []) if allow_quotes or th not in suppressed_ids]
             tlabel = theme_labels.get(shown_themes[0], shown_themes[0]) if shown_themes else "Chưa phân loại"
-            slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung lập")
+            slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung tính")
             line = f"- [{rid}] {_fmt_d(dt)} · {tlabel} · {slabel}"
             if allow_quotes:
                 raw = (it.get("text") or it.get("full_text") or "").strip()
                 if raw:
-                    line += f": {pii.mask_pii(raw[:100])}"
+                    line += f": {shorten(pii.mask_pii(raw))}"
             lines.append(line)
         lines.append("Bạn muốn xem ngày của phản hồi nào? Ví dụ: phản hồi tuần trước, phản hồi ngày 12/11.")
         return _reply("\n".join(lines), "time_query", [_build_citation(it) for _, it in newest])
@@ -1790,14 +2061,7 @@ def _maybe_answer_time_query(
     if q_intent == "priority":
         filtered = [(d, it) for d, it in filtered if bool(it.get("priority_flags") or it.get("priority_flag"))]
     elif q_intent in ("negative", "positive"):
-        filtered = [
-            (d, it)
-            for d, it in filtered
-            if q_intent in (
-                {str(v).lower() for v in (it.get("aspect_sentiments") or {}).values()}
-                | {(it.get("sentiment_hint") or it.get("overall_sentiment") or "").lower()}
-            )
-        ]
+        filtered = [(d, it) for d, it in filtered if matches_sentiment(it, q_intent, q_themes)]
 
     if kind in ("date", "range"):
         start, end = scope["start"], scope["end"]
@@ -1853,12 +2117,12 @@ def _maybe_answer_time_query(
         matching_themes = [th for th in shown_themes if th in q_themes]
         picked_theme = matching_themes[0] if matching_themes else (shown_themes[0] if shown_themes else None)
         tlabel = theme_labels.get(picked_theme, picked_theme) if picked_theme else "Chưa phân loại"
-        slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung lập")
+        slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung tính")
         line = f"- [{rid}] {_fmt_d(dt)} · {tlabel} · {slabel}"
         if allow_quotes:
             raw = (it.get("text") or it.get("full_text") or "").strip()
             if raw:
-                line += f": {pii.mask_pii(raw[:100])}"
+                line += f": {shorten(pii.mask_pii(raw))}"
         lines.append(line)
     if len(filtered) > 8:
         lines.append(f"… và {len(filtered) - 8} phản hồi khác.")

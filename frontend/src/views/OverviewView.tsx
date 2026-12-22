@@ -2,31 +2,15 @@ import "@fontsource/jetbrains-mono/latin-400.css";
 import "@fontsource/jetbrains-mono/vietnamese-400.css";
 import "@fontsource/jetbrains-mono/latin-600.css";
 import "@fontsource/jetbrains-mono/vietnamese-600.css";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarClock,
-  Clock,
-  Layers,
-  MessageSquareText,
-  ShieldCheck,
-  Tags,
-  TrendingUp,
-  Users,
-} from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { AnimatedNumber, WS_EASE, WorkspacePageShell } from "@/components/motion/WorkspaceMotion";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, ChevronRight, Clock, Minus } from "lucide-react";
+import { AnimatedNumber, WorkspacePageShell } from "@/components/motion/WorkspaceMotion";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
-import {
-  OverviewChannelBarChart,
-  OverviewSentimentDonut,
-  OverviewStackedSentimentChart,
-  OverviewTrendChart,
-} from "@/components/OverviewECharts";
+import { OverviewTrendChart } from "@/components/OverviewECharts";
+import { SENTIMENT_PARTS, SentimentBar, sentimentTotal } from "@/components/SentimentBar";
+import { channelLabelVi } from "@/lib/api";
 import { formatPeriodVi } from "@/lib/labels";
 import { formatNumberVi } from "@/locales/vi-VN";
-import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { OverviewData } from "@/types/voc";
 
 interface OverviewViewProps {
@@ -39,8 +23,13 @@ interface OverviewViewProps {
   onGoReports?: () => void;
 }
 
-const cardShell =
-  "rounded-xl border border-slate-200/80 bg-white transition-colors dark:border-zinc-800/80 dark:bg-[#181B22]";
+const cardTitle = "text-base font-semibold text-ink";
+const muted = "text-soft";
+
+/** Below this many labels a branch is too small to compare with the others. */
+const MIN_BRANCH_LABELS = 30;
+
+const pctOf = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 
 export function OverviewView({
   overview,
@@ -51,522 +40,384 @@ export function OverviewView({
   onGoPriority,
   onGoReports,
 }: OverviewViewProps) {
-  const actionReview = overview.action_review;
-  const reducedMotion = Boolean(useReducedMotion());
-  const nps = overview.survey_nps;
-  const totalNps = Math.max(1, nps.valid_responses || 0);
-  const sentimentMap = overview.sentiment_overview || {};
-  const totalSentimentLabels =
-    (sentimentMap.positive || 0) +
-    (sentimentMap.neutral || 0) +
-    (sentimentMap.mixed || 0) +
-    (sentimentMap.negative || 0);
-  const positiveSharePct =
-    totalSentimentLabels > 0
-      ? Number((((sentimentMap.positive || 0) / totalSentimentLabels) * 100).toFixed(1))
-      : 0;
-  const aspectMap = overview.aspect_sentiment_overview;
-  const totalAspectLabels = Number(overview.units.total_aspect_labels ?? 0);
-  const hasAspectLabels = totalAspectLabels > 0 && Boolean(aspectMap);
-  const aspectPositivePct =
-    hasAspectLabels && totalAspectLabels > 0
-      ? Number((((aspectMap?.positive || 0) / totalAspectLabels) * 100).toFixed(1))
-      : 0;
-
-  const reviewCoveragePct = Math.min(
-    100,
-    Math.max(0, Number(overview.units.reviewed_coverage_pct || 0))
-  );
+  const { units, action_review: actionReview, survey_nps: nps } = overview;
+  const sentiment = overview.sentiment_overview || {};
+  const sentimentCount = sentimentTotal(sentiment);
+  const negativePct = pctOf(sentiment.negative || 0, sentimentCount);
 
   const npsColorClass =
     !nps.available || nps.nps_score === null || nps.nps_score === undefined
-      ? "text-slate-900 dark:text-zinc-50"
+      ? "text-ink"
       : nps.nps_score >= 30
-        ? "text-emerald-700 dark:text-emerald-400"
+        ? "text-brand-ink"
         : nps.nps_score >= 0
           ? "text-amber-700 dark:text-amber-300"
-          : "text-rose-700 dark:text-rose-400";
-
-  const statCards = [
-    {
-      id: "feedback",
-      title: VI_WORKSPACE.overview.unitFeedbackTitle,
-      rawValue: overview.units.item_count,
-      sub: `${overview.units.reviewed_coverage_pct}% đã kiểm duyệt`,
-      progressPct: reviewCoveragePct,
-      icon: <MessageSquareText className="h-4 w-4" />,
-    },
-    {
-      id: "cases",
-      title: VI_WORKSPACE.overview.unitCasesTitle,
-      rawValue: overview.units.known_case_count,
-      sub: VI_WORKSPACE.overview.unitCasesDesc,
-      icon: <Layers className="h-4 w-4" />,
-    },
-    {
-      id: "customers",
-      title: VI_WORKSPACE.overview.unitCustomersTitle,
-      rawValue: overview.units.known_customer_count,
-      sub: VI_WORKSPACE.overview.unitCustomersDesc,
-      icon: <Users className="h-4 w-4" />,
-    },
-    {
-      id: "labels",
-      title: hasAspectLabels ? "Nhãn cảm xúc theo khía cạnh" : "Cảm xúc tổng thể theo phản hồi",
-      rawValue: hasAspectLabels ? totalAspectLabels : totalSentimentLabels,
-      sub: hasAspectLabels
-        ? `Tích cực ${aspectPositivePct}% trên tổng nhãn`
-        : `Tích cực ${positiveSharePct}% trên tổng phản hồi`,
-      icon: <Tags className="h-4 w-4" />,
-    },
-  ];
+          : "text-danger-ink";
 
   const allThemes = overview.theme_metrics || [];
-  const visibleThemes = allThemes.filter((t) => !t.suppressed && t.item_count != null).slice(0, 6);
+  const negativeOf = (t: (typeof allThemes)[number]) => t.sentiment_breakdown?.negative || 0;
+  // Most complaints first: that is the question this page has to answer.
+  const visibleThemes = allThemes
+    .filter((t) => !t.suppressed && t.item_count != null)
+    .sort((a, b) => negativeOf(b) - negativeOf(a))
+    .slice(0, 6);
   const hiddenThemes = allThemes.filter((t) => Boolean(t.suppressed) || t.item_count == null);
-  // The branch chart only helps when at least one record names a real branch.
-  const hasRegional = (overview.regional_sentiment || []).some(
+  const maxTheme = Math.max(1, ...visibleThemes.map((t) => t.item_count ?? 0));
+
+  const allChannels = Object.entries(overview.channel_counts || {})
+    .map(([key, n]) => ({ label: channelLabelVi(key), n }))
+    .sort((a, b) => b.n - a.n);
+  const restChannels = allChannels.slice(5);
+  const channels =
+    restChannels.length > 1
+      ? [
+          ...allChannels.slice(0, 5),
+          { label: `${restChannels.length} kênh khác`, n: restChannels.reduce((sum, ch) => sum + ch.n, 0) },
+        ]
+      : allChannels;
+  const maxChannel = Math.max(1, ...channels.map((ch) => ch.n));
+  const trend = overview.trend_series || [];
+  const branches = overview.regional_sentiment || [];
+  // The branch card only helps when at least one record names a real branch.
+  const hasRegional = branches.some(
     (r) => r.site && r.site !== "Chưa rõ" && r.site.toLowerCase() !== "unknown"
   );
 
-  return (
-    <WorkspacePageShell className="space-y-6">
-      {/* 1. Statistical KPIs (4 Clean Cards) */}
-      <section aria-label="Chỉ số thống kê tổng quan">
-        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-300">
-          <ShieldCheck className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400" />
-          <span>
-            Đã che thông tin cá nhân · Mẫu: {formatNumberVi(overview.units.item_count)} phản hồi
-          </span>
-          {(overview.units.spam_items ?? 0) > 0 && (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-              Đã loại {formatNumberVi(overview.units.spam_items ?? 0)} tin rác
-            </span>
-          )}
-          <InfoTooltip
-            label="Chi tiết nguồn dữ liệu và độ phủ"
-            content={
-              <>
-                Số liệu tính trực tiếp từ cơ sở dữ liệu. Mẫu số: {formatNumberVi(overview.units.item_count)} phản hồi /{" "}
-                {formatNumberVi(overview.units.known_case_count)} vụ việc /{" "}
-                {formatNumberVi(overview.units.known_customer_count)} khách hàng. Độ phủ kiểm duyệt:{" "}
-                {overview.units.reviewed_coverage_pct}% · Tích cực: {positiveSharePct}%.
-              </>
-            }
-          />
-        </div>
-        {(overview as any)?.missing_sources?.length > 0 && (
-          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
-            Nguồn dữ liệu đang thiếu: {((overview as any).missing_sources as string[]).join(", ")} — Chưa phủ đủ toàn bộ nguồn.
-          </div>
-        )}
+  const priorityLeft = units.priority_unassigned_items ?? units.priority_flagged_items;
+  const cmp = overview.month_comparison;
+  const monthName = (p: string) => `tháng ${Number(p.slice(5, 7))}`;
 
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {statCards.map((kpi, idx) => (
-            <motion.div
-              key={kpi.id}
-              initial={reducedMotion ? undefined : { opacity: 0, y: 6 }}
-              animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: idx * 0.03, ease: WS_EASE }}
-              className={`${cardShell} flex flex-col justify-between p-5`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium text-slate-600 dark:text-zinc-400">
-                  {kpi.title}
+  const tasks = [
+    {
+      id: "priority",
+      icon: <AlertTriangle className="h-5 w-5" />,
+      title: "Ưu tiên chưa giao",
+      value: priorityLeft,
+      urgent: priorityLeft > 0,
+      go: onGoPriority || onGoExplorer,
+    },
+    {
+      id: "review",
+      icon: <Clock className="h-5 w-5" />,
+      title: "Cần kiểm duyệt",
+      value: units.needs_review_items,
+      urgent: false,
+      go: onGoReview,
+    },
+    ...(actionReview
+      ? [
+          {
+            id: "actions",
+            icon: <CalendarClock className="h-5 w-5" />,
+            title: "Hành động quá hạn",
+            value: actionReview.overdue_review,
+            urgent: actionReview.overdue_review > 0,
+            go: onGoReports || onGoExplorer,
+          },
+        ]
+      : []),
+  ];
+
+  const tabs = [
+    { id: "trend", label: "Theo tháng" },
+    { id: "channels", label: "Kênh" },
+    { id: "nps", label: "NPS" },
+    ...(hasRegional ? [{ id: "branches", label: "Chi nhánh" }] : []),
+  ];
+  const [pickedTab, setTab] = useState("");
+  // One month alone says nothing over time, so start on the channels until there are two.
+  const firstTab = trend.length > 1 ? "trend" : "channels";
+  const tab = tabs.some((x) => x.id === pickedTab) ? pickedTab : firstTab;
+
+  return (
+    <WorkspacePageShell className="space-y-5">
+      {((overview as any)?.missing_sources?.length ?? 0) > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
+          Nguồn dữ liệu đang thiếu: {((overview as any).missing_sources as string[]).join(", ")}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        {/* 1. The answer */}
+        <section aria-labelledby="ov-mood" className="ui-card p-5 sm:p-6 xl:col-span-7">
+          <div className="flex items-center gap-1.5">
+            <h2 id="ov-mood" className={cardTitle}>
+              Cảm xúc khách hàng
+            </h2>
+            <InfoTooltip
+              label="Chi tiết số liệu"
+              content={`Tính trên ${formatNumberVi(units.item_count)} phản hồi, ${formatNumberVi(units.known_case_count)} vụ việc, ${formatNumberVi(units.known_customer_count)} khách hàng. Đã kiểm duyệt ${formatNumberVi(units.reviewed_coverage_pct)}%. Đã loại ${formatNumberVi(units.spam_items ?? 0)} tin rác và che thông tin cá nhân. Mỗi phản hồi tính một lần theo cảm xúc chung.`}
+            />
+          </div>
+          {sentimentCount > 0 ? (
+            <>
+              <div className="mt-4 flex items-baseline gap-3">
+                <span className="text-6xl font-semibold leading-none tracking-tight text-ink">
+                  <AnimatedNumber value={negativePct} />%
                 </span>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
-                  {kpi.icon}
-                </span>
+                <span className="text-lg text-soft">tiêu cực</span>
               </div>
-              <div className="mt-3 font-display text-[32px] font-semibold leading-none tracking-tight tabular-nums text-slate-900 dark:text-zinc-50">
-                <AnimatedNumber value={kpi.rawValue} format={formatNumberVi} />
-              </div>
-              <div className="mt-2.5 text-xs text-slate-600 dark:text-zinc-400">{kpi.sub}</div>
-              {kpi.progressPct !== undefined && (
-                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-emerald-700 transition-all duration-300 dark:bg-emerald-400"
-                    style={{ width: `${kpi.progressPct}%` }}
+              {cmp && (
+                <div
+                  className={`mt-3 flex items-center gap-1.5 text-sm font-medium ${
+                    cmp.change_points > 0
+                      ? "text-danger-ink"
+                      : cmp.change_points < 0
+                        ? "text-brand-ink"
+                        : "text-soft"
+                  }`}
+                >
+                  {cmp.change_points > 0 ? (
+                    <ArrowUp className="h-4 w-4 shrink-0" />
+                  ) : cmp.change_points < 0 ? (
+                    <ArrowDown className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <Minus className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>
+                    {`T${monthName(cmp.current.period).slice(1)} `}
+                    {cmp.change_points === 0
+                      ? "không đổi"
+                      : `${cmp.change_points > 0 ? "tăng" : "giảm"} ${Math.abs(cmp.change_points)} điểm`}
+                    {` so với ${monthName(cmp.previous.period)}`}
+                  </span>
+                  <InfoTooltip
+                    label="Chi tiết so sánh tháng"
+                    content={`Tỷ lệ tiêu cực ${monthName(cmp.current.period)}: ${cmp.current.negative_pct}% trên ${formatNumberVi(cmp.current.items)} phản hồi. ${`T${monthName(cmp.previous.period).slice(1)}`}: ${cmp.previous.negative_pct}% trên ${formatNumberVi(cmp.previous.items)} phản hồi.${cmp.low_sample ? " Có tháng quá ít phản hồi, chỉ nên tham khảo." : ""}`}
                   />
                 </div>
               )}
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* 2. Actionable Work Queue (Separated from Statistical KPIs) */}
-      <section aria-label="Công việc cần xử lý trực tiếp">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
-          Công việc cần xử lý
-        </div>
-        <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${actionReview ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
-          {/* Review Queue Action Card */}
-          <div className={`${cardShell} flex flex-col justify-between gap-4 p-5`}>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
-                  <Clock className="h-4 w-4" />
-                </span>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                  Cần kiểm duyệt
-                </h2>
-              </div>
-              <div className="mt-3 font-display text-3xl font-semibold tabular-nums text-slate-900 dark:text-zinc-50">
-                <AnimatedNumber value={overview.units.needs_review_items} />
-              </div>
-              <div className="mt-1.5 text-xs text-slate-600 dark:text-zinc-400">
-                Chưa kiểm duyệt: {formatNumberVi(overview.units.unreviewed_items ?? overview.units.needs_review_items)} · Đã duyệt: {formatNumberVi(overview.units.reviewed_items)}
-              </div>
-            </div>
-            <Button
-              onClick={onGoReview || onGoExplorer}
-              className="w-fit rounded-lg font-sans text-xs font-semibold normal-case tracking-normal shadow-none"
-            >
-              Mở hàng đợi kiểm duyệt
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          {/* Priority Alert Action Card */}
-          <div className={`${cardShell} flex flex-col justify-between gap-4 p-5`}>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                  <AlertTriangle className="h-4 w-4" />
-                </span>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                  {VI_WORKSPACE.overview.unitPriorityTitle}
-                </h2>
-              </div>
-              <div className="mt-3 font-display text-3xl font-semibold tabular-nums text-rose-700 dark:text-rose-400">
-                <AnimatedNumber value={overview.units.priority_flagged_items} />
-              </div>
-              <div className="mt-1.5 text-xs text-slate-600 dark:text-zinc-400">
-                Phản ánh có từ khóa cảnh báo rủi ro/an toàn
-              </div>
-            </div>
-            <Button
-              onClick={onGoPriority || onGoExplorer}
-              className="w-fit rounded-lg font-sans text-xs font-semibold normal-case tracking-normal shadow-none"
-            >
-              Xem phản ánh ưu tiên
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          {/* Action Review Reminder Card (INS 06) */}
-          {actionReview && (
-            <div
-              className={`${cardShell} flex flex-col justify-between gap-4 p-5 md:col-span-2 lg:col-span-1 ${
-                actionReview.overdue_review > 0 ? "border-rose-300/80 dark:border-rose-900/70" : ""
-              }`}
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
-                    <CalendarClock className="h-4 w-4" />
-                  </span>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Hành động cần review lại</h2>
-                </div>
-                <div
-                  className={`mt-3 font-display text-3xl font-semibold tabular-nums ${
-                    actionReview.overdue_review > 0
-                      ? "text-rose-700 dark:text-rose-400"
-                      : "text-slate-900 dark:text-zinc-50"
-                  }`}
-                >
-                  <AnimatedNumber value={actionReview.overdue_review} />
-                </div>
-                <div className="mt-1.5 text-xs text-slate-600 dark:text-zinc-400">
-                  Quá hạn review · {formatNumberVi(actionReview.due_soon_review)} đến hạn trong {actionReview.due_soon_days} ngày
-                </div>
-              </div>
-              <Button
-                onClick={onGoReports || onGoExplorer}
-                className="w-fit rounded-lg font-sans text-xs font-semibold normal-case tracking-normal shadow-none"
-              >
-                Mở sổ hành động
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 3. Trend & Sentiment Donut */}
-      <section aria-label="Biểu đồ xu hướng và phân bổ" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className={`${cardShell} flex flex-col justify-between p-5 lg:col-span-8`}>
-          <div className="mb-3 flex items-center gap-1.5">
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-              Xu hướng phản hồi theo kỳ (tháng)
-            </h2>
-            <InfoTooltip
-              label="Giải thích cách tính xu hướng theo kỳ"
-              content={`Thống kê theo tháng phát sinh hợp lệ (chỉ mô tả biến động, không tự suy diễn nguyên nhân). Có ${formatNumberVi(overview.units.unknown_event_time_items)} phản hồi không có ngày phát sinh chưa được tính vào biểu đồ theo tháng.`}
-            />
-          </div>
-          {(overview.trend_series || []).length < 2 ? (
-            (() => {
-              const single = (overview.trend_series || [])[0];
-              const pos = sentimentMap.positive || 0;
-              const neu = sentimentMap.neutral || 0;
-              const mix = sentimentMap.mixed || 0;
-              const neg = sentimentMap.negative || 0;
-              const totalSeg = Math.max(1, pos + neu + mix + neg);
-              const posPct = Math.round((pos / totalSeg) * 100);
-              const neuPct = Math.round((neu / totalSeg) * 100);
-              const mixPct = Math.round((mix / totalSeg) * 100);
-              const negPct = Math.max(0, 100 - posPct - neuPct - mixPct);
-              return (
-                <div className="flex flex-1 flex-col justify-between space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900/50">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 dark:text-zinc-100">
-                      Kỳ hiện tại: {single ? formatPeriodVi(single.date) : "Chưa có dữ liệu kỳ"}
-                    </span>
-                    {single && (
-                      <span className="text-xs font-semibold tabular-nums text-slate-700 dark:text-zinc-200">
-                        {formatNumberVi(single.items)} phản hồi
-                      </span>
-                    )}
+              <SentimentBar counts={sentiment} className={`${cmp ? "mt-4" : "mt-6"} h-6`} />
+              <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:flex sm:justify-between">
+                {SENTIMENT_PARTS.map((p) => (
+                  <div key={p.key} className="flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: p.color }} />
+                    <dt className={muted}>{p.label}</dt>
+                    <dd className="font-semibold text-ink">
+                      {pctOf(sentiment[p.key] || 0, sentimentCount)}%
+                    </dd>
                   </div>
-                  {single && (
-                    <div className="space-y-2.5">
-                      <motion.div
-                        initial={reducedMotion ? undefined : { scaleX: 0 }}
-                        animate={reducedMotion ? undefined : { scaleX: 1 }}
-                        transition={{ duration: 0.4, ease: WS_EASE }}
-                        className="flex h-3 w-full origin-left overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800"
-                      >
-                        {posPct > 0 && <div className="bg-emerald-500" style={{ width: `${posPct}%` }} title={`Tích cực: ${posPct}%`} />}
-                        {neuPct > 0 && <div className="bg-slate-400" style={{ width: `${neuPct}%` }} title={`Trung lập: ${neuPct}%`} />}
-                        {mixPct > 0 && <div className="bg-amber-500" style={{ width: `${mixPct}%` }} title={`Hỗn hợp: ${mixPct}%`} />}
-                        {negPct > 0 && <div className="bg-rose-500" style={{ width: `${negPct}%` }} title={`Tiêu cực: ${negPct}%`} />}
-                      </motion.div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
-                        <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                          Tích cực: {formatNumberVi(pos)} ({posPct}%)
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-zinc-300">
-                          <span className="h-2 w-2 rounded-full bg-slate-400" />
-                          Trung lập: {formatNumberVi(neu)} ({neuPct}%)
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
-                          <span className="h-2 w-2 rounded-full bg-amber-500" />
-                          Hỗn hợp: {formatNumberVi(mix)} ({mixPct}%)
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
-                          <span className="h-2 w-2 rounded-full bg-rose-500" />
-                          Tiêu cực: {formatNumberVi(neg)} ({negPct}%)
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">
-                    Cần ít nhất 2 kỳ để so sánh
-                  </p>
-                </div>
-              );
-            })()
+                ))}
+              </dl>
+            </>
           ) : (
-            <OverviewTrendChart series={overview.trend_series || []} dark={dark} />
+            <p className={`mt-4 text-sm ${muted}`}>Chưa có phản hồi.</p>
           )}
-        </div>
+        </section>
 
-        <div className={`${cardShell} p-5 lg:col-span-4`}>
-          <div className="mb-2 flex items-center gap-1.5">
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-              Phân bổ nhãn cảm xúc
-            </h2>
-            <InfoTooltip
-              label="Giải thích phân bổ nhãn cảm xúc"
-              align="right"
-              content="Tính trên từng khía cạnh được gán nhãn trong tập phản hồi hợp lệ."
-            />
-          </div>
-          <OverviewSentimentDonut data={sentimentMap} dark={dark} />
-        </div>
-      </section>
-
-      {/* 4. Channel Distribution & Survey NPS (Balanced 2-col row) */}
-      <section aria-label="Kênh tiếp nhận và chỉ số NPS" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className={`${cardShell} p-5 lg:col-span-6`}>
-          <div className="mb-2 flex items-center gap-1.5">
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-              Phân bổ theo kênh tiếp nhận
-            </h2>
-            <InfoTooltip
-              label="Giải thích kênh tiếp nhận"
-              content="Số lượng phản hồi hợp lệ ghi nhận từ từng kênh."
-            />
-          </div>
-          <OverviewChannelBarChart counts={overview.channel_counts || {}} dark={dark} />
-        </div>
-
-        <div className={`${cardShell} flex flex-col justify-between p-5 lg:col-span-6`}>
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-                  Chỉ số{" "}
-                  <abbr
-                    title="NPS – mức độ sẵn lòng giới thiệu"
-                    className="cursor-help underline decoration-dotted underline-offset-2"
+        {/* 2. What to do about it */}
+        <section aria-labelledby="ov-tasks" className="ui-card flex flex-col p-5 sm:p-6 xl:col-span-5">
+          <h2 id="ov-tasks" className={cardTitle}>
+            Việc cần làm
+          </h2>
+          <ul className="mt-2 flex flex-1 flex-col justify-around divide-y divide-line">
+            {tasks.map((task) => {
+              const body = (
+                <>
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                      task.urgent
+                        ? "bg-rose-50 text-danger-ink dark:bg-rose-500/10"
+                        : "bg-slate-100 text-soft dark:bg-zinc-800"
+                    }`}
                   >
-                    NPS
-                  </abbr>{" "}
-                  khảo sát gốc
-                </h2>
-                <InfoTooltip
-                  label="Giải thích cách tính NPS"
-                  align="right"
-                  content="Tính độc lập từ trường điểm khảo sát, không quy đổi từ cảm xúc văn bản."
-                />
-              </div>
-              <TrendingUp className="h-4 w-4 text-slate-500 dark:text-zinc-400" />
-            </div>
-
-            {nps.available ? (
-              <div className="mt-4 flex items-baseline gap-3">
-                <span className={`font-display text-4xl font-semibold tabular-nums ${npsColorClass}`}>
-                  {nps.nps_score !== null && nps.nps_score !== undefined ? (
-                    <AnimatedNumber
-                      value={Math.round(Number(nps.nps_score) * 10)}
-                      format={(n) => (n / 10).toFixed(1).replace(/\.0$/, "")}
-                      durationMs={900}
-                    />
-                  ) : (
-                    "—"
-                  )}
-                </span>
-                <span className="text-xs text-slate-600 dark:text-zinc-400">
-                  trên {formatNumberVi(nps.valid_responses || 0)} lượt đánh giá hợp lệ
-                </span>
-              </div>
-            ) : (
-              <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-                Chưa có dữ liệu khảo sát NPS trong tập dữ liệu hiện tại.
-              </div>
-            )}
-          </div>
-
-          {nps.available && (
-            <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4 text-xs dark:border-zinc-800">
-              {[
-                { label: "Ủng hộ (9–10)", val: nps.promoters || 0, color: "bg-emerald-500" },
-                { label: "Trung lập (7–8)", val: nps.passives || 0, color: "bg-slate-400" },
-                { label: "Không hài lòng (0–6)", val: nps.detractors || 0, color: "bg-rose-500" },
-              ].map((row) => {
-                const pct = Math.round((row.val / totalNps) * 100);
-                return (
-                  <div key={row.label} className="space-y-1">
-                    <div className="flex justify-between text-slate-600 dark:text-zinc-300">
-                      <span>{row.label}</span>
-                      <span className="font-medium tabular-nums">
-                        {formatNumberVi(row.val)} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                      <div className={`h-full rounded-full ${row.color}`} style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 5. Top Themes & Optional Regional Sentiment */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className={`${cardShell} p-5 ${hasRegional ? "lg:col-span-7" : "lg:col-span-12"}`}>
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-                Chủ đề nổi bật
-              </h2>
-              <InfoTooltip
-                label="Hướng dẫn lọc chủ đề"
-                content="Nhấp vào một chủ đề để lọc nhanh trong trang Phản hồi khách hàng."
-              />
-            </div>
-            <Button
-              onClick={onGoExplorer}
-              className="rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none"
-            >
-              Xem tất cả
-            </Button>
-          </div>
-
-          <div className="space-y-2.5">
-            {visibleThemes.map((t) => {
-              const negCount = t.sentiment_breakdown?.negative || 0;
-              const negPct =
-                (t.item_count ?? 0) > 0 ? Math.round((negCount / Math.max(1, t.item_count ?? 0)) * 100) : 0;
+                    {task.icon}
+                  </span>
+                  <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">
+                    {task.title}
+                  </span>
+                  <span
+                    className={`text-2xl font-semibold ${
+                      task.urgent ? "text-danger-ink" : "text-ink"
+                    }`}
+                  >
+                    <AnimatedNumber value={task.value} format={formatNumberVi} />
+                  </span>
+                </>
+              );
               return (
-                <button
-                  key={t.theme_id}
-                  type="button"
-                  onClick={() => onSelectTheme(t.theme_id)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 dark:border-zinc-800/80 dark:bg-zinc-900/40 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/10"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-slate-900 dark:text-zinc-100">
-                      {t.theme_label}
-                    </div>
-                    <div className="mt-1 flex items-center gap-3 text-xs text-slate-600 dark:text-zinc-400">
-                      <span>{formatNumberVi(t.item_count)} mục</span>
-                      <span>·</span>
-                      <span>{formatNumberVi(t.case_count)} vụ việc</span>
-                    </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-zinc-800">
-                      <motion.div
-                        className="h-full rounded-full bg-rose-500"
-                        initial={reducedMotion ? false : { width: 0 }}
-                        animate={{ width: `${negPct}%` }}
-                        transition={{ duration: 0.8, ease: WS_EASE, delay: 0.15 }}
-                      />
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-                      {negPct}% tiêu cực
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-zinc-400">
-                      {t.item_share_pct}% tỷ trọng
-                    </div>
-                  </div>
-                </button>
+                <li key={task.id}>
+                  {task.go ? (
+                    <button
+                      type="button"
+                      onClick={task.go}
+                      className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-inset"
+                    >
+                      {body}
+                      <ChevronRight className="h-5 w-5 shrink-0 text-soft transition-colors group-hover:text-emerald-700 dark:group-hover:text-emerald-400" />
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3 py-3 pr-8">{body}</div>
+                  )}
+                </li>
               );
             })}
+          </ul>
+        </section>
 
-            {hiddenThemes.length > 0 && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-3.5 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400">
-                <span>{hiddenThemes.length} chủ đề ẩn số liệu do dưới 5 khách hàng</span>
-                <InfoTooltip
-                  label="Danh sách chủ đề bị ẩn số liệu"
-                  content={hiddenThemes.map((t) => t.theme_label).join(", ")}
-                />
-              </div>
+        {/* 3. Themes: bar length is volume, so the red parts share one baseline and can be compared */}
+        <section aria-labelledby="ov-themes" className="ui-card p-5 sm:p-6 xl:col-span-7">
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              <h2 id="ov-themes" className={cardTitle}>
+                Chủ đề bị chê nhiều
+              </h2>
+              <InfoTooltip
+                label="Cách đọc phần chủ đề"
+                content="Thanh càng dài thì càng nhiều phản hồi, phần đỏ là tiêu cực. Bấm vào chủ đề để đọc phản hồi. Một phản hồi có thể nói về nhiều chủ đề."
+              />
+            </div>
+            <span className={`shrink-0 text-[13px] ${muted}`}>Tiêu cực</span>
+          </div>
+          <ul className="mt-3">
+            {visibleThemes.map((t) => (
+              <li key={t.theme_id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectTheme(t.theme_id)}
+                  className="-mx-2 grid w-[calc(100%+1rem)] cursor-pointer grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 rounded-lg px-2 py-3 text-left transition-colors hover:bg-inset sm:grid-cols-[13.5rem_1fr_2.5rem]"
+                >
+                  <span className="text-sm font-medium text-ink">{t.theme_label}</span>
+                  <span className="order-last col-span-2 sm:order-none sm:col-span-1">
+                    <span className="block" style={{ width: `${((t.item_count ?? 0) / maxTheme) * 100}%` }}>
+                      <SentimentBar counts={t.sentiment_breakdown || {}} className="h-4" />
+                    </span>
+                  </span>
+                  <span className="text-right text-base font-semibold tabular-nums text-ink">
+                    {formatNumberVi(negativeOf(t))}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {visibleThemes.length === 0 && hiddenThemes.length === 0 && (
+            <p className={`py-6 text-sm ${muted}`}>Chưa có chủ đề.</p>
+          )}
+          {hiddenThemes.length > 0 && (
+            <div className={`mt-2 flex items-center gap-1.5 text-[13px] ${muted}`}>
+              <span>{hiddenThemes.length} chủ đề ẩn số liệu</span>
+              <InfoTooltip
+                label="Danh sách chủ đề bị ẩn số liệu"
+                content={`Ẩn vì có dưới 5 khách hàng: ${hiddenThemes.map((t) => t.theme_label).join(", ")}`}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* 4. Everything else, one view at a time */}
+        <section aria-label="Số liệu chi tiết" className="ui-card flex flex-col p-5 sm:p-6 xl:col-span-5">
+          <div className="flex rounded-lg bg-slate-100 p-1 dark:bg-zinc-800/70">
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                aria-pressed={tab === x.id}
+                onClick={() => setTab(x.id)}
+                className={`min-h-9 flex-1 cursor-pointer whitespace-nowrap rounded-md px-1.5 text-[13px] font-medium transition-colors ${
+                  tab === x.id
+                    ? "bg-white text-ink shadow-2xs dark:bg-zinc-950"
+                    : "text-soft hover:text-slate-900 dark:hover:text-zinc-100"
+                }`}
+              >
+                {x.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 min-h-[260px]">
+            {tab === "trend" &&
+              (trend.length >= 2 ? (
+                <OverviewTrendChart series={trend} dark={dark} />
+              ) : (
+                <p className={`text-sm ${muted}`}>
+                  {trend[0]
+                    ? `${formatPeriodVi(trend[0].date)}: ${formatNumberVi(trend[0].items)} phản hồi. Cần 2 tháng để so sánh.`
+                    : "Chưa có dữ liệu theo tháng."}
+                </p>
+              ))}
+
+            {tab === "channels" &&
+              (channels.length > 0 ? (
+                <ul className="space-y-4 text-sm">
+                  {channels.map((ch) => (
+                    <li key={ch.label} className="grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-3">
+                      <span className="text-soft">{ch.label}</span>
+                      <span className="h-4">
+                        <span
+                          className="ui-grow block h-full min-w-[3px] rounded-r bg-brand"
+                          style={{ width: `${(ch.n / maxChannel) * 100}%` }}
+                        />
+                      </span>
+                      <span className="text-right font-semibold tabular-nums text-ink">
+                        {formatNumberVi(ch.n)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={`text-sm ${muted}`}>Chưa có dữ liệu kênh.</p>
+              ))}
+
+            {tab === "nps" &&
+              (nps.available ? (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-5xl font-semibold leading-none ${npsColorClass}`}>
+                      {nps.nps_score !== null && nps.nps_score !== undefined
+                        ? Number(nps.nps_score).toLocaleString("vi-VN", { maximumFractionDigits: 1 })
+                        : "—"}
+                    </span>
+                    <InfoTooltip
+                      label="Giải thích cách tính NPS"
+                      content={`Điểm sẵn lòng giới thiệu, từ -100 đến 100: tỷ lệ ủng hộ trừ tỷ lệ không hài lòng, trên ${formatNumberVi(nps.valid_responses || 0)} lượt khảo sát.`}
+                    />
+                  </div>
+                  <ul className="mt-6 space-y-4 text-sm">
+                    {[
+                      { label: "Không hài lòng", n: nps.detractors || 0, color: SENTIMENT_PARTS[0].color },
+                      { label: "Trung lập", n: nps.passives || 0, color: SENTIMENT_PARTS[2].color },
+                      { label: "Ủng hộ", n: nps.promoters || 0, color: SENTIMENT_PARTS[3].color },
+                    ].map((row) => (
+                      <li key={row.label} className="grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-3">
+                        <span className="text-soft">{row.label}</span>
+                        <span className="h-4">
+                          <span
+                            className="ui-grow block h-full min-w-[3px] rounded-r"
+                            style={{ width: `${pctOf(row.n, nps.valid_responses || 0)}%`, backgroundColor: row.color }}
+                          />
+                        </span>
+                        <span className="text-right font-semibold tabular-nums text-ink">
+                          {pctOf(row.n, nps.valid_responses || 0)}%
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className={`text-sm ${muted}`}>Chưa có điểm khảo sát.</p>
+              ))}
+
+            {tab === "branches" && (
+              <ul className="space-y-5 text-sm">
+                {branches.slice(0, 5).map((r) => (
+                  <li key={r.site}>
+                    <div className="mb-1.5 flex justify-between gap-3">
+                      <span className="font-medium text-ink">
+                        {r.site === "Chưa rõ" ? "Chưa rõ chi nhánh" : r.site}
+                      </span>
+                      <span className={muted}>
+                        {formatNumberVi(r.total)}
+                        {r.total < MIN_BRANCH_LABELS && " · quá ít"}
+                      </span>
+                    </div>
+                    <SentimentBar counts={r} className="h-4" />
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-        </div>
-
-        {hasRegional && (
-          <div className={`${cardShell} p-5 lg:col-span-5`}>
-            <div className="mb-3">
-              <h2 className="text-[15px] font-semibold text-slate-900 dark:text-zinc-100">
-                Cảm xúc theo chi nhánh
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-zinc-400">
-                So sánh mức độ tích cực và tiêu cực giữa các khu vực vận hành
-              </p>
-            </div>
-            <OverviewStackedSentimentChart items={overview.regional_sentiment || []} dark={dark} />
-          </div>
-        )}
-      </section>
+        </section>
+      </div>
     </WorkspacePageShell>
   );
 }

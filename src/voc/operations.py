@@ -10,6 +10,10 @@ import zipfile
 
 from .rules import DEFAULT_CONFIG_DIR, load_keyword_library, load_priority_rules, load_taxonomy
 
+# SEC 06: Ngưỡng tối thiểu (ngày) cho lệnh dọn dữ liệu để tránh xóa nhầm toàn bộ dữ liệu vận hành.
+MIN_RAW_RETENTION_DAYS = 30
+MIN_CORPUS_RETENTION_DAYS = 90
+
 
 def _utc_now():
     return datetime.now(timezone.utc)
@@ -28,9 +32,18 @@ def apply_retention(store, raw_days=90, corpus_days=365, dry_run=False, actor="a
 
     Removing supporting evidence automatically supersedes affected active reports.
     """
+    if isinstance(raw_days, bool) or not isinstance(raw_days, int):
+        raise ValueError("raw_days phải là số nguyên.")
+    if isinstance(corpus_days, bool) or not isinstance(corpus_days, int):
+        raise ValueError("corpus_days phải là số nguyên.")
+    if raw_days < MIN_RAW_RETENTION_DAYS:
+        raise ValueError(f"raw_days tối thiểu phải là {MIN_RAW_RETENTION_DAYS} ngày (SEC 06).")
+    if corpus_days < MIN_CORPUS_RETENTION_DAYS:
+        raise ValueError(f"corpus_days tối thiểu phải là {MIN_CORPUS_RETENTION_DAYS} ngày (SEC 06).")
+
     ref_now = now_dt or _utc_now()
-    raw_cutoff = (ref_now - timedelta(days=int(raw_days))).isoformat(timespec="seconds")
-    corpus_cutoff = (ref_now - timedelta(days=int(corpus_days))).isoformat(timespec="seconds")
+    raw_cutoff = (ref_now - timedelta(days=raw_days)).isoformat(timespec="seconds")
+    corpus_cutoff = (ref_now - timedelta(days=corpus_days)).isoformat(timespec="seconds")
 
     with store._connect() as conn:
         expired_raw = conn.execute(
@@ -38,7 +51,7 @@ def apply_retention(store, raw_days=90, corpus_days=365, dry_run=False, actor="a
             (raw_cutoff,),
         ).fetchone()["c"]
         expired_items = conn.execute(
-            "SELECT id, record_id FROM items WHERE import_time != '' AND import_time < ? AND is_deleted = 0",
+            "SELECT id, record_id, record_version FROM items WHERE import_time != '' AND import_time < ?",
             (corpus_cutoff,),
         ).fetchall()
 
@@ -47,13 +60,11 @@ def apply_retention(store, raw_days=90, corpus_days=365, dry_run=False, actor="a
             if expired_raw > 0:
                 conn.execute("DELETE FROM raw_records WHERE received_at < ?", (raw_cutoff,))
             if expired_items:
-                exp_ids = [r["id"] for r in expired_items]
-                placeholders = ",".join("?" for _ in exp_ids)
-                conn.execute(f"DELETE FROM items WHERE id IN ({placeholders})", exp_ids)
+                store._purge_expired_items(conn, expired_items)
                 superseded_reports = store._invalidate_active_reports(
                     conn,
                     "RETENTION_ERASURE",
-                    f"Xóa {len(exp_ids)} bản ghi quá hạn lưu trữ ({corpus_days} ngày) theo SEC 06",
+                    f"Xóa {len(expired_items)} bản ghi quá hạn lưu trữ ({corpus_days} ngày) theo SEC 06",
                     actor=actor,
                 )
 
@@ -175,16 +186,20 @@ def restore_backup(backup_db_path, target_db_path, protected_ledger_path=None, c
                         (rid,),
                     )
                     purged_items += c1.rowcount
-                    c2 = conn.execute("DELETE FROM raw_records WHERE record_id = ?", (rid,))
-                    purged_raw += c2.rowcount
+                purge_stats = restored_store._purge_record_content(conn, reapplied_ids)
+                purged_raw = purge_stats["raw_deleted"]
 
-                if purged_items > 0 or purged_raw > 0:
+                if purged_items > 0 or purged_raw > 0 or purge_stats["items_purged"] > 0:
                     superseded_reports = restored_store._invalidate_active_reports(
                         conn,
                         "RESTORE_DELETION_REPLAY",
                         f"Áp lại deletion ledger sau restore ({len(reapplied_ids)} bản ghi)",
                         actor=actor,
                     )
+
+    warning_msg = ""
+    if not protected_ledger_path:
+        warning_msg = "Khôi phục không kèm sổ xóa (deletion_ledger): bản sao lưu cũ có thể vẫn chứa nội dung phản hồi đã xóa trước đó."
 
     restored_store.audit(
         actor,
@@ -199,15 +214,19 @@ def restore_backup(backup_db_path, target_db_path, protected_ledger_path=None, c
             "purged_items": purged_items,
             "purged_raw_records": purged_raw,
             "superseded_reports": superseded_reports,
+            "warning": warning_msg,
         },
     )
-    return {
+    res = {
         "restored_db_path": str(dst),
         "reapplied_tombstones": reapplied_ids,
         "purged_items": purged_items,
         "purged_raw_records": purged_raw,
         "superseded_reports": superseded_reports,
     }
+    if warning_msg:
+        res["warning"] = warning_msg
+    return res
 
 
 def export_portable_exit(store, output_dir, actor="admin", create_zip=True):
@@ -235,11 +254,45 @@ def export_portable_exit(store, output_dir, actor="admin", create_zip=True):
         groups = store.list_groups(include_reversed=True)
         audit_logs = store.list_audit_logs(limit=500)
 
-    # Verify zero tombstoned record leaks in exported active items or raw records
+    from .store import DELETED_CONTENT_PLACEHOLDER
+
+    # Verify zero tombstoned record leaks in exported active items, raw records, or report content
     leaked_active = [i["record_id"] for i in active_items if i["record_id"] in tombstone_ids]
     leaked_raw = [r["record_id"] for r in raw_rows if r["record_id"] in tombstone_ids]
-    if leaked_active or leaked_raw:
-        raise RuntimeError(f"DEL 06 integrity error: tombstoned records leaked ({leaked_active + leaked_raw})")
+    leaked_reports = []
+    if tombstone_ids:
+        safe_placeholders = {DELETED_CONTENT_PLACEHOLDER, ""}
+        for rep in reports:
+            for c in rep.get("citations") or []:
+                rid = str(c.get("record_id") or "").strip()
+                txt = str(c.get("text") or "").strip()
+                if rid in tombstone_ids and txt not in safe_placeholders and not txt.startswith("[SEC 04:"):
+                    leaked_reports.append(rid)
+            structured = rep.get("structured") or {}
+            for claim in structured.get("customer_allegations") or []:
+                for sp in (claim.get("evidence_spans") or []) + (claim.get("counter_examples") or []):
+                    rid = str(sp.get("record_id") or "").strip()
+                    for field in ("quote", "paraphrase"):
+                        val = str(sp.get(field) or "").strip()
+                        if rid in tombstone_ids and val not in safe_placeholders and not val.startswith("[SEC 04:"):
+                            leaked_reports.append(rid)
+            for p in structured.get("priority_issue_list") or []:
+                rid = str(p.get("record_id") or "").strip()
+                for field in ("quote", "paraphrase"):
+                    val = str(p.get(field) or "").strip()
+                    if rid in tombstone_ids and val not in safe_placeholders and not val.startswith("[SEC 04:"):
+                        leaked_reports.append(rid)
+            for cl in structured.get("claims") or []:
+                rid = str(cl.get("record_id") or cl.get("evidence_ref") or "").strip()
+                for field in ("text", "statement"):
+                    val = str(cl.get(field) or "").strip()
+                    if rid in tombstone_ids and val not in safe_placeholders and not val.startswith("[SEC 04:"):
+                        leaked_reports.append(rid)
+    tombstoned_leak_count = len(leaked_active) + len(leaked_raw) + len(leaked_reports)
+    if tombstoned_leak_count > 0:
+        raise RuntimeError(
+            f"DEL 06 integrity error: tombstoned records leaked ({leaked_active + leaked_raw + leaked_reports})"
+        )
 
     files_written = []
 
@@ -260,7 +313,14 @@ def export_portable_exit(store, output_dir, actor="admin", create_zip=True):
     _write_json("feedback_groups.json", {"groups": groups})
     _write_json("reports.json", {"reports": reports})
     _write_json("action_proposals.json", {"actions": actions})
-    _write_json("deletion_confirmation.json", {"confirmed_at": _utc_now().isoformat(timespec="seconds"), "deletion_ledger": tombstones, "tombstoned_leak_count": 0})
+    _write_json(
+        "deletion_confirmation.json",
+        {
+            "confirmed_at": _utc_now().isoformat(timespec="seconds"),
+            "deletion_ledger": tombstones,
+            "tombstoned_leak_count": tombstoned_leak_count,
+        },
+    )
     _write_jsonl("audit_logs.jsonl", audit_logs)
     _write_json("keyword_library.json", load_keyword_library(cfg_dir))
     _write_json("taxonomy.json", {"themes": load_taxonomy(cfg_dir)})
@@ -290,7 +350,7 @@ def export_portable_exit(store, output_dir, actor="admin", create_zip=True):
             "reports": len(reports),
             "actions": len(actions),
             "deletion_ledger": len(tombstones),
-            "tombstoned_leak_count": 0,
+            "tombstoned_leak_count": tombstoned_leak_count,
         },
         "files": {p.name: _sha256_file(p) for p in files_written},
     }

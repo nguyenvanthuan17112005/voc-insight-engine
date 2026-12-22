@@ -4,6 +4,7 @@ import { WS_EASE } from "@/components/motion/WorkspaceMotion";
 import {
   AlertTriangle,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   BarChart3,
   Bot,
@@ -30,7 +31,9 @@ import { CHANNEL_LABEL, humanizeBackendText, label } from "@/lib/labels";
 import { buildAnswerText, buildConversationText, copyTextToClipboard } from "@/lib/copyChat";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
-import type { RoleType } from "@/types/voc";
+import { isViewAllowedForRole } from "@/lib/portalRouting";
+import type { FilterState } from "@/components/layout/FilterBar";
+import type { RoleType, ViewType } from "@/types/voc";
 
 interface Citation {
   record_id: string;
@@ -42,6 +45,13 @@ interface Citation {
   priority_flag?: boolean;
   evidence_span?: string;
   excerpt?: string;
+}
+
+/** A screen that shows the records behind an answer. */
+export interface CopilotLink {
+  label: string;
+  view: ViewType;
+  filters?: Partial<FilterState>;
 }
 
 interface CopilotReply {
@@ -56,7 +66,8 @@ interface CopilotReply {
   grounded_metrics?: Record<string, any>;
   /** "local_llm": mô hình chạy trên máy viết câu trả lời (đã kiểm tra số liệu); "template": câu trả lời theo mẫu. */
   answer_source?: "local_llm" | "template";
-  retrieval?: "semantic" | "keyword";
+  retrieval?: "semantic" | "keyword" | "direct";
+  links?: CopilotLink[];
   model_version?: string;
   llm_fallback_reason?: string;
   /** Câu hỏi nối tiếp đã được hiểu kèm câu hỏi trước (hội thoại nhiều lượt). */
@@ -101,15 +112,6 @@ const QUICK_PROMPTS: string[] = [
 
 const CHART_INTENT_RE = /(biểu\s*đồ|vẽ|so\s*sánh|phân\s*bố|tổng\s*quan|nhiều\s*nhất)/i;
 
-const cardShell =
-  "rounded-xl border border-slate-200/80 bg-white transition-colors dark:border-zinc-800/80 dark:bg-[#181B22]";
-
-const saasBtn =
-  "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
-
-const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
-
 function severityLabelVi(sev: string): string {
   const s = (sev || "").toLowerCase();
   if (s === "high") return "Mức độ cao";
@@ -120,11 +122,13 @@ function severityLabelVi(sev: string): string {
 export function CopilotView({
   role,
   intelData,
+  onOpenLink,
   onInspectRecord,
   onToast,
 }: {
   role: RoleType;
   intelData?: IntelligenceSummary | null;
+  onOpenLink?: (link: CopilotLink) => void;
   onInspectRecord: (recordId: string) => void | Promise<void>;
   onToast?: (msg: string) => void;
 }) {
@@ -358,16 +362,17 @@ export function CopilotView({
   const products = intel?.product_intelligence || [];
   const alerts = intel?.smart_alerts || [];
 
+  const charted = products.filter((p) => p.product_id !== "unknown").slice(0, 8);
   const productChartSpec: ChartSpec | null =
-    products.length > 0
+    charted.length > 0
       ? {
           type: "bar",
           title: "Phân tích phản hồi theo sản phẩm",
-          labels: products.slice(0, 8).map((p) => p.product_id),
+          labels: charted.map((p) => p.product_id),
           series: [
-            { name: "Tiêu cực", data: products.slice(0, 8).map((p) => p.negative), color: "#EF4444" },
-            { name: "Tích cực", data: products.slice(0, 8).map((p) => p.positive), color: "#10B981" },
-            { name: "Ưu tiên", data: products.slice(0, 8).map((p) => p.priority_flags), color: "#F59E0B" },
+            { name: "Tiêu cực", data: charted.map((p) => p.negative), color: "#EF4444" },
+            { name: "Tích cực", data: charted.map((p) => p.positive), color: "#10B981" },
+            { name: "Ưu tiên", data: charted.map((p) => p.priority_flags), color: "#F59E0B" },
           ],
         }
       : null;
@@ -380,11 +385,11 @@ export function CopilotView({
       className="flex min-h-0 flex-1 flex-col"
     >
       {/* Top Bar: Sub-tabs + Compact Chat Utilities */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2.5 lg:px-7 dark:border-zinc-800/80">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 lg:px-7">
         <div
           role="tablist"
           aria-label="Chế độ Trợ lý phân tích"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1 dark:border-zinc-800 dark:bg-[#181B22]"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-card p-1"
         >
           <button
             type="button"
@@ -393,8 +398,8 @@ export function CopilotView({
             onClick={() => setSubTab("copilot")}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               subTab === "copilot"
-                ? "bg-emerald-700 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
-                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                ? "bg-brand text-on-brand shadow-2xs"
+                : "text-soft hover:text-slate-900 dark:hover:text-zinc-100"
             }`}
           >
             <Bot className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabCopilot}
@@ -406,8 +411,8 @@ export function CopilotView({
             onClick={() => setSubTab("product")}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               subTab === "product"
-                ? "bg-emerald-700 text-white shadow-2xs dark:bg-emerald-500 dark:text-zinc-950"
-                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                ? "bg-brand text-on-brand shadow-2xs"
+                : "text-soft hover:text-slate-900 dark:hover:text-zinc-100"
             }`}
           >
             <Package className="h-3.5 w-3.5" /> {VI_WORKSPACE.copilot.tabProducts}
@@ -422,7 +427,7 @@ export function CopilotView({
               aria-expanded={alertsOpen}
               aria-controls="copilot-alerts-panel"
               onClick={() => (alertsOpen ? closeAlerts(false) : setAlertsOpen(true))}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-zinc-800 dark:bg-[#181B22] dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:ring-emerald-400"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-soft transition hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:focus-visible:ring-emerald-400"
             >
               <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               <span>Cảnh báo ({alerts.length})</span>
@@ -434,10 +439,10 @@ export function CopilotView({
                 aria-label="Chép cả cuộc trò chuyện"
                 title="Chép cả cuộc trò chuyện"
                 onClick={() => handleCopy("conversation", buildConversationText(turns))}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-zinc-800 dark:bg-[#181B22] dark:text-zinc-200 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/15 dark:focus-visible:ring-emerald-400"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-soft transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/15 dark:focus-visible:ring-emerald-400"
               >
                 {copiedId === "conversation" ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" />
+                  <Check className="h-3.5 w-3.5 text-brand-ink" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -454,7 +459,7 @@ export function CopilotView({
                   setError("");
                   setOpenSectionMap({});
                 }}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-zinc-800 dark:bg-[#181B22] dark:text-zinc-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 dark:focus-visible:ring-emerald-400"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-soft transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 dark:focus-visible:ring-emerald-400"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -486,14 +491,14 @@ export function CopilotView({
                   }
                   className={
                     isMobileViewport
-                      ? "fixed inset-x-0 bottom-0 z-50 max-h-[70vh] w-full overflow-y-auto rounded-t-2xl border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-zinc-700 dark:bg-[#181B22]"
-                      : "fixed z-40 max-w-[calc(100vw-16px)] rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl dark:border-zinc-700 dark:bg-[#181B22]"
+                      ? "fixed inset-x-0 bottom-0 z-50 max-h-[70vh] w-full overflow-y-auto rounded-t-2xl border-t border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+                      : "fixed z-40 max-w-[calc(100vw-16px)] rounded-xl border border-line bg-card p-3.5 shadow-xl"
                   }
                 >
-                  <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-zinc-800">
+                  <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-line pb-2">
                     <span
                       id="copilot-alerts-heading"
-                      className="text-xs font-semibold text-slate-900 dark:text-zinc-100"
+                      className="text-xs font-semibold text-ink"
                     >
                       Cảnh báo thông minh ({alerts.length})
                     </span>
@@ -503,7 +508,7 @@ export function CopilotView({
                         onClick={loadIntel}
                         disabled={loadingIntel}
                         aria-label="Làm mới cảnh báo"
-                        className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:focus-visible:ring-emerald-400"
+                        className="cursor-pointer rounded p-1 text-soft hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:hover:bg-zinc-800 dark:focus-visible:ring-emerald-400"
                       >
                         <RefreshCw className={`h-3.5 w-3.5 ${loadingIntel ? "animate-spin" : ""}`} />
                       </button>
@@ -512,7 +517,7 @@ export function CopilotView({
                         type="button"
                         onClick={() => closeAlerts(true)}
                         aria-label="Đóng bảng cảnh báo"
-                        className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:focus-visible:ring-emerald-400"
+                        className="cursor-pointer rounded p-1 text-soft hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:hover:bg-zinc-800 dark:focus-visible:ring-emerald-400"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -520,9 +525,9 @@ export function CopilotView({
                   </div>
                   <div className={isMobileViewport ? "space-y-2" : "max-h-72 space-y-2 overflow-y-auto"}>
                     {intelError ? (
-                      <div className="text-xs text-rose-700 dark:text-rose-300">Không thể tải cảnh báo: {intelError}</div>
+                      <div className="text-xs text-danger-ink">Không thể tải cảnh báo: {intelError}</div>
                     ) : alerts.length === 0 ? (
-                      <div className="py-4 text-center text-xs text-slate-500 dark:text-zinc-400">
+                      <div className="py-4 text-center text-xs text-soft">
                         Không có cảnh báo khẩn cấp chưa xử lý.
                       </div>
                     ) : (
@@ -533,14 +538,14 @@ export function CopilotView({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-amber-800 dark:text-amber-300">{a.category}</span>
-                            <Badge variant={a.severity === "high" ? "negative" : "neutral"} className={pillBadge}>
+                            <Badge variant={a.severity === "high" ? "negative" : "neutral"}>
                               {severityLabelVi(a.severity)}
                             </Badge>
                           </div>
-                          <div className="mt-1 font-medium text-slate-900 dark:text-zinc-100">
+                          <div className="mt-1 font-medium text-ink">
                             {humanizeBackendText(a.title)}
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
+                          <p className="mt-0.5 text-xs text-soft">
                             {humanizeBackendText(a.detail)}
                           </p>
                         </div>
@@ -567,13 +572,13 @@ export function CopilotView({
           >
             {turns.length === 0 && !asking && !error && (
               <div className="mx-auto flex min-h-full w-full max-w-[960px] flex-col items-center justify-center pb-[10vh] text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-brand-ink dark:bg-emerald-500/15">
                   <Sparkles className="h-5 w-5" />
                 </div>
-                <h2 className="mt-3 font-display text-base font-semibold text-slate-900 dark:text-zinc-50">
+                <h2 className="ui-title mt-3">
                   Xin chào! Tôi có thể giúp gì về phản hồi khách hàng?
                 </h2>
-                <p className="mt-1 max-w-md text-xs text-slate-600 dark:text-zinc-400">
+                <p className="mt-1 max-w-md text-xs text-soft">
                   Trợ lý trả lời từ số liệu thực tế trong hệ thống, có kèm mã phản hồi để bạn kiểm chứng.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -583,7 +588,7 @@ export function CopilotView({
                       type="button"
                       disabled={asking}
                       onClick={() => askCopilot(p)}
-                      className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/15 dark:focus-visible:ring-emerald-400"
+                      className="cursor-pointer rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-soft transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:bg-zinc-900 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/15 dark:focus-visible:ring-emerald-400"
                     >
                       {p}
                     </button>
@@ -599,6 +604,7 @@ export function CopilotView({
               const r = turn.reply;
               const gm = r?.grounded_metrics;
               const citations = r?.citations || [];
+              const openLinks = onOpenLink ? (r?.links || []).filter((l) => isViewAllowedForRole(role, l.view)) : [];
               const chartCats = r?.chart_spec?.categories || r?.chart_spec?.labels || [];
               const chartSeries = r?.chart_spec?.series || [];
               const showChartPill = Boolean(r?.chart_spec && CHART_INTENT_RE.test(turn.question));
@@ -610,7 +616,9 @@ export function CopilotView({
                 r?.answer_source === "local_llm"
                   ? "Mô hình cục bộ · đã kiểm tra số liệu"
                   : r?.answer_source === "template"
-                    ? "Câu trả lời theo mẫu"
+                    ? r.retrieval === "direct"
+                      ? "Số liệu lấy từ hệ thống"
+                      : "Câu trả lời theo mẫu"
                     : "";
 
               return (
@@ -628,17 +636,28 @@ export function CopilotView({
                     <div className="group flex items-start gap-2.5">
                       <div
                         aria-hidden="true"
-                        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-emerald-700 ring-1 ring-slate-200 dark:bg-zinc-800 dark:text-emerald-300 dark:ring-zinc-700"
+                        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-brand-ink ring-1 ring-slate-200 dark:bg-zinc-800 dark:ring-zinc-700"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                       </div>
-                      <div className="min-w-0 max-w-[90%] flex-1 rounded-2xl rounded-tl-sm bg-slate-50 px-4 py-3 ring-1 ring-slate-200/80 sm:max-w-[85%] dark:bg-zinc-900 dark:ring-zinc-800">
+                      <div className="min-w-0 max-w-[90%] flex-1 rounded-2xl rounded-tl-sm bg-inset px-4 py-3 ring-1 ring-slate-200/80 sm:max-w-[85%] dark:ring-zinc-800">
                         <span className="sr-only">Trợ lý trả lời: </span>
 
                         <ChatAnswerContent
                           text={humanizeBackendText(r.answer)}
                           onInspectRecord={onInspectRecord}
                         />
+
+                        {openLinks.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {openLinks.map((l) => (
+                              <Button key={l.label} type="button" size="sm" onClick={() => onOpenLink?.(l)}>
+                                {l.label}
+                                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </Button>
+                            ))}
+                          </div>
+                        )}
 
                         {r.needs_clarification && r.suggestions && r.suggestions.length > 0 && (
                           <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -647,7 +666,7 @@ export function CopilotView({
                                 key={sug}
                                 type="button"
                                 onClick={() => askCopilot(sug)}
-                                className="cursor-pointer rounded-full border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-amber-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                                className="cursor-pointer rounded-full border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-amber-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
                               >
                                 {sug}
                               </button>
@@ -656,7 +675,7 @@ export function CopilotView({
                         )}
 
                         {/* Compact Footer Metadata + Copy Icon */}
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-zinc-400">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {sourceLine && <span>{sourceLine}</span>}
                             {(modelShort || r.retrieval === "semantic" || r.llm_fallback_reason) && (
@@ -691,11 +710,11 @@ export function CopilotView({
                             aria-label="Chép câu trả lời"
                             title="Chép câu trả lời"
                             onClick={() => handleCopy(turn.id, buildAnswerText(turn))}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:focus-visible:ring-emerald-400"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-soft transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:focus-visible:ring-emerald-400"
                           >
                             {copiedId === turn.id ? (
                               <>
-                                <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" />
+                                <Check className="h-3.5 w-3.5 text-brand-ink" />
                                 <span>Đã chép</span>
                               </>
                             ) : (
@@ -716,7 +735,7 @@ export function CopilotView({
                                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                                   openSec === "sources"
                                     ? "border-emerald-600 bg-emerald-50 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                    : "border-line bg-white text-soft hover:bg-slate-100 dark:bg-zinc-800 dark:hover:bg-zinc-700"
                                 }`}
                               >
                                 Nguồn ({citations.length})
@@ -731,7 +750,7 @@ export function CopilotView({
                                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                                   openSec === "chart"
                                     ? "border-emerald-600 bg-emerald-50 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                    : "border-line bg-white text-soft hover:bg-slate-100 dark:bg-zinc-800 dark:hover:bg-zinc-700"
                                 }`}
                               >
                                 <BarChart3 className="h-3 w-3" /> Biểu đồ
@@ -746,7 +765,7 @@ export function CopilotView({
                                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                                   openSec === "metrics"
                                     ? "border-emerald-600 bg-emerald-50 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                    : "border-line bg-white text-soft hover:bg-slate-100 dark:bg-zinc-800 dark:hover:bg-zinc-700"
                                 }`}
                               >
                                 <Database className="h-3 w-3" /> Số liệu tổng quan
@@ -761,36 +780,36 @@ export function CopilotView({
                             {citations.map((c) => (
                               <div
                                 key={c.record_id}
-                                className="rounded-xl border border-slate-200/80 bg-white p-2.5 text-xs dark:border-zinc-800 dark:bg-[#181B22]"
+                                className="rounded-xl border border-line bg-card p-2.5 text-xs"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                     <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                                       {c.record_id}
                                     </span>
-                                    <Badge variant={sentVariant(c.sentiment)} className={pillBadge}>
+                                    <Badge variant={sentVariant(c.sentiment)}>
                                       {sentimentLabelVi(c.sentiment)}
                                     </Badge>
                                     {c.theme_label && (
-                                      <span className="truncate text-slate-600 dark:text-zinc-400">
+                                      <span className="truncate text-soft">
                                         {c.theme_label}
                                       </span>
                                     )}
                                     {c.channel && (
-                                      <span className="text-slate-500 dark:text-zinc-400">
+                                      <span className="text-soft">
                                         · {label(CHANNEL_LABEL, c.channel)}
                                       </span>
                                     )}
                                   </div>
                                   <Button
                                     size="sm"
-                                    className={`shrink-0 ${saasBtn}`}
+                                    className="shrink-0"
                                     onClick={() => onInspectRecord(c.record_id)}
                                   >
                                     <Eye className="h-3 w-3" /> Xem gốc
                                   </Button>
                                 </div>
-                                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-700 dark:text-zinc-200">
+                                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-soft">
                                   &ldquo;
                                   <HighlightSpan
                                     text={humanizeBackendText(c.evidence_span || c.excerpt)}
@@ -807,10 +826,10 @@ export function CopilotView({
                         {openSec === "chart" && r.chart_spec && (
                           <div
                             id={`${turn.id}-chart`}
-                            className="mt-3 space-y-2.5 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-zinc-800 dark:bg-[#181B22]"
+                            className="mt-3 space-y-2.5 rounded-xl border border-line bg-card p-3"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                              <span className="text-xs font-semibold text-ink">
                                 {r.chart_spec.title || "Biểu đồ thống kê"}
                               </span>
                               {chartCats.length > 0 && chartSeries.length > 0 && (
@@ -818,7 +837,6 @@ export function CopilotView({
                                   size="sm"
                                   aria-expanded={tableVisible}
                                   aria-controls={`${turn.id}-table`}
-                                  className={saasBtn}
                                   onClick={() => setShowTableMap((m) => ({ ...m, [turn.id]: !tableVisible }))}
                                 >
                                   <Table2 className="h-3.5 w-3.5" />
@@ -830,28 +848,28 @@ export function CopilotView({
                             {tableVisible && chartCats.length > 0 && chartSeries.length > 0 && (
                               <div
                                 id={`${turn.id}-table`}
-                                className="overflow-x-auto rounded-lg border border-slate-200/80 dark:border-zinc-800"
+                                className="overflow-x-auto rounded-lg border border-line"
                                 tabIndex={0}
                                 role="region"
                                 aria-label="Bảng dữ liệu, cuộn ngang để xem thêm"
                               >
-                                <table className="w-full border-collapse text-xs">
+                                <table className="ui-table">
                                   <thead>
-                                    <tr className="border-b border-slate-200/80 bg-slate-50/80 text-left font-semibold text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                                      <th className="px-3 py-2">Danh mục</th>
+                                    <tr>
+                                      <th>Danh mục</th>
                                       {chartSeries.map((s) => (
-                                        <th key={s.name} className="px-3 py-2 text-right">
+                                        <th key={s.name} className="text-right">
                                           {s.name}
                                         </th>
                                       ))}
                                     </tr>
                                   </thead>
-                                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
+                                  <tbody>
                                     {chartCats.map((cat, cIdx) => (
                                       <tr key={cat}>
-                                        <td className="px-3 py-2 font-medium text-slate-800 dark:text-zinc-200">{cat}</td>
+                                        <td className="font-medium">{cat}</td>
                                         {chartSeries.map((s) => (
-                                          <td key={s.name} className="px-3 py-2 text-right tabular-nums text-slate-700 dark:text-zinc-300">
+                                          <td key={s.name} className="text-right tabular-nums text-soft">
                                             {formatNumberVi(Number(s.data[cIdx] ?? 0))}
                                           </td>
                                         ))}
@@ -868,29 +886,29 @@ export function CopilotView({
                         {openSec === "metrics" && gm && typeof gm.item_count === "number" && (
                           <div
                             id={`${turn.id}-metrics`}
-                            className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-white p-2.5 sm:grid-cols-4 dark:border-zinc-800 dark:bg-[#181B22]"
+                            className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-line bg-card p-2.5 sm:grid-cols-4"
                           >
-                            <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-zinc-900">
-                              <div className="text-[11px] text-slate-600 dark:text-zinc-400">Phản hồi hợp lệ</div>
-                              <div className="font-display text-sm font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                            <div className="rounded-lg bg-inset px-2.5 py-1.5">
+                              <div className="text-[11px] text-soft">Phản hồi hợp lệ</div>
+                              <div className="ui-title tabular-nums">
                                 {formatNumberVi(gm.item_count)}
                               </div>
                             </div>
-                            <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-zinc-900">
-                              <div className="text-[11px] text-slate-600 dark:text-zinc-400">Vụ việc</div>
-                              <div className="font-display text-sm font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                            <div className="rounded-lg bg-inset px-2.5 py-1.5">
+                              <div className="text-[11px] text-soft">Vụ việc</div>
+                              <div className="ui-title tabular-nums">
                                 {formatNumberVi(Number(gm.known_case_count || 0))}
                               </div>
                             </div>
-                            <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-zinc-900">
-                              <div className="text-[11px] text-slate-600 dark:text-zinc-400">Khách hàng</div>
-                              <div className="font-display text-sm font-bold tabular-nums text-slate-900 dark:text-zinc-50">
+                            <div className="rounded-lg bg-inset px-2.5 py-1.5">
+                              <div className="text-[11px] text-soft">Khách hàng</div>
+                              <div className="ui-title tabular-nums">
                                 {formatNumberVi(Number(gm.known_customer_count || 0))}
                               </div>
                             </div>
-                            <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-zinc-900">
-                              <div className="text-[11px] text-slate-600 dark:text-zinc-400">Cảnh báo ưu tiên</div>
-                              <div className="font-display text-sm font-bold tabular-nums text-rose-700 dark:text-rose-400">
+                            <div className="rounded-lg bg-inset px-2.5 py-1.5">
+                              <div className="text-[11px] text-soft">Cảnh báo ưu tiên</div>
+                              <div className="font-display text-sm font-bold tabular-nums text-danger-ink">
                                 {formatNumberVi(Number(gm.priority_flagged_items ?? gm.priority_items ?? 0))}
                               </div>
                             </div>
@@ -908,11 +926,11 @@ export function CopilotView({
               <div className="flex items-start gap-2.5" role="status" aria-live="polite">
                 <div
                   aria-hidden="true"
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-emerald-700 ring-1 ring-slate-200 dark:bg-zinc-800 dark:text-emerald-300 dark:ring-zinc-700"
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-brand-ink ring-1 ring-slate-200 dark:bg-zinc-800 dark:ring-zinc-700"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                 </div>
-                <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm bg-slate-50 px-4 py-3 ring-1 ring-slate-200/80 dark:bg-zinc-900 dark:ring-zinc-800">
+                <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm bg-inset px-4 py-3 ring-1 ring-slate-200/80 dark:ring-zinc-800">
                   <span className="sr-only">Trợ lý đang trả lời</span>
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.2s] dark:bg-zinc-500" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.1s] dark:bg-zinc-500" />
@@ -926,14 +944,14 @@ export function CopilotView({
               <div className="flex items-start gap-2.5">
                 <div
                   aria-hidden="true"
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-100 text-danger-ink dark:bg-rose-950/60"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
                 </div>
                 <div className="flex flex-wrap items-center gap-3 rounded-2xl rounded-tl-sm border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
                   <span>Không thể xử lý yêu cầu: {error}</span>
                   {lastFailedQuestion && (
-                    <Button size="sm" onClick={() => askCopilot(lastFailedQuestion)} className={saasBtn}>
+                    <Button size="sm" onClick={() => askCopilot(lastFailedQuestion)}>
                       <RefreshCw className="h-3.5 w-3.5" /> Thử lại
                     </Button>
                   )}
@@ -951,7 +969,7 @@ export function CopilotView({
             <button
               type="button"
               onClick={() => scrollToBottom("smooth")}
-              className="absolute right-5 bottom-28 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-md transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              className="absolute right-5 bottom-28 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink shadow-md transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:bg-zinc-800 dark:hover:bg-zinc-700"
             >
               <ArrowDown className="h-3.5 w-3.5" /> Tin mới
             </button>
@@ -959,12 +977,8 @@ export function CopilotView({
 
           {/* Sticky Bottom Composer */}
           <div className="relative shrink-0 px-4 pt-1 pb-3 sm:px-6">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 -top-8 h-8 bg-gradient-to-t from-[#FAF9F6] to-transparent dark:from-[#111318]"
-            />
             <div className="mx-auto w-full max-w-[960px]">
-              <div className="relative flex items-end gap-2 rounded-2xl border border-slate-300/90 bg-white p-1.5 pl-3.5 shadow-xs transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-zinc-700/90 dark:bg-[#181B22] dark:focus-within:border-emerald-400">
+              <div className="relative flex items-end gap-2 rounded-2xl border border-slate-300/90 bg-card p-1.5 pl-3.5 shadow-xs transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-zinc-700/90 dark:focus-within:border-emerald-400">
                 <label htmlFor="copilot-query-input" className="sr-only">
                   Hỏi về phản hồi khách hàng
                 </label>
@@ -981,19 +995,19 @@ export function CopilotView({
                     }
                   }}
                   placeholder="Hỏi về phản hồi khách hàng…"
-                  className="max-h-[120px] flex-1 resize-none bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-500 caret-emerald-700 outline-none focus:bg-transparent dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:caret-emerald-400 dark:focus:bg-transparent"
+                  className="max-h-[120px] flex-1 resize-none bg-transparent py-2 text-sm text-ink placeholder:text-slate-500 caret-emerald-700 outline-none focus:bg-transparent dark:placeholder:text-zinc-400 dark:caret-emerald-400 dark:focus:bg-transparent"
                 />
                 <button
                   type="button"
                   aria-label="Gửi câu hỏi"
                   disabled={asking || !question.trim()}
                   onClick={() => askCopilot()}
-                  className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-emerald-700 text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 dark:focus-visible:ring-emerald-400"
+                  className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand text-on-brand transition hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-emerald-400 dark:focus-visible:ring-emerald-400"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-1.5 text-center text-[11px] text-slate-600 dark:text-zinc-400">
+              <p className="mt-1.5 text-center text-[11px] text-soft">
                 Trợ lý chạy trên máy, chỉ trả lời từ dữ liệu phản hồi trong hệ thống.
               </p>
             </div>
@@ -1005,51 +1019,51 @@ export function CopilotView({
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-5 lg:px-7">
           <div className="space-y-5">
           {productChartSpec && (
-            <div className={`${cardShell} p-4`}>
+            <div className="ui-card p-4">
               <EChartBox spec={productChartSpec} height={260} />
             </div>
           )}
-          <section className={cardShell}>
-            <div className="border-b border-slate-100 px-5 py-4 dark:border-zinc-800/80">
-              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900 dark:text-zinc-50">
-                <BarChart3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <section className="ui-card">
+            <div className="border-b border-line px-5 py-4">
+              <h3 className="ui-title flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-brand-ink" />
                 Ma trận chất lượng theo sản phẩm
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+              <p className="mt-0.5 text-xs text-soft">
                 Tổng hợp phản hồi, vụ việc, cờ ưu tiên và chủ đề nổi cộm theo từng dòng sản phẩm SongNhat.
               </p>
             </div>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
-              <table className="w-full text-left text-xs">
+              <table className="ui-table">
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/80 text-xs font-semibold text-slate-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-                    <th className="px-4 py-3">Mã sản phẩm</th>
-                    <th className="px-4 py-3 text-right">Tổng phản hồi</th>
-                    <th className="px-4 py-3 text-right">Vụ việc</th>
-                    <th className="px-4 py-3 text-right">Tiêu cực</th>
-                    <th className="px-4 py-3 text-right">Tích cực</th>
-                    <th className="px-4 py-3 text-right">Ưu tiên</th>
-                    <th className="px-4 py-3">Chủ đề nổi bật</th>
+                  <tr>
+                    <th>Mã sản phẩm</th>
+                    <th className="text-right">Tổng phản hồi</th>
+                    <th className="text-right">Vụ việc</th>
+                    <th className="text-right">Tiêu cực</th>
+                    <th className="text-right">Tích cực</th>
+                    <th className="text-right">Ưu tiên</th>
+                    <th>Chủ đề nổi bật</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
+                <tbody>
                   {products.map((p) => (
-                    <tr key={p.product_id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-900/40">
-                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-zinc-100">{p.product_id}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(p.items)}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{formatNumberVi(p.cases)}</td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums text-rose-600 dark:text-rose-400">
+                    <tr key={p.product_id} className="hover:bg-inset">
+                      <td className="font-semibold whitespace-nowrap">{p.product_id === "unknown" ? "Không ghi sản phẩm" : p.product_id}</td>
+                      <td className="text-right tabular-nums">{formatNumberVi(p.items)}</td>
+                      <td className="text-right tabular-nums">{formatNumberVi(p.cases)}</td>
+                      <td className="text-right font-medium tabular-nums text-danger-ink">
                         {formatNumberVi(p.negative)}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
+                      <td className="text-right font-medium tabular-nums text-brand-ink">
                         {formatNumberVi(p.positive)}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <Badge variant={p.priority_flags >= 10 ? "negative" : "neutral"} className={pillBadge}>
+                      <td className="text-right">
+                        <Badge variant={p.priority_flags >= 10 ? "negative" : "neutral"}>
                           {p.priority_flags}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-zinc-300">{p.top_theme}</td>
+                      <td className="text-soft">{p.top_theme}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -118,11 +118,24 @@ def handle_reset(handler, body, user):
 
 
 def handle_ops_retention(handler, body, user):
+    raw_days = body.get("raw_days", 90)
+    corpus_days = body.get("corpus_days", 365)
+    if isinstance(raw_days, bool) or not isinstance(raw_days, int):
+        raise ValueError("raw_days phải là số nguyên.")
+    if isinstance(corpus_days, bool) or not isinstance(corpus_days, int):
+        raise ValueError("corpus_days phải là số nguyên.")
+
+    dry_run = body.get("dry_run", True) if "dry_run" in body else True
+    if not isinstance(dry_run, bool):
+        raise ValueError("dry_run phải là giá trị boolean (true hoặc false).")
+    if dry_run is False and body.get("confirm") != "XOA":
+        raise ValueError('Khi chạy xóa thật (dry_run=false), bắt buộc gửi kèm confirm: "XOA".')
+
     res = apply_retention(
         handler.store,
-        raw_days=int(body.get("raw_days", 90)),
-        corpus_days=int(body.get("corpus_days", 365)),
-        dry_run=bool(body.get("dry_run", True)),
+        raw_days=raw_days,
+        corpus_days=corpus_days,
+        dry_run=dry_run,
         actor=user["username"],
     )
     handler._send_json(HTTPStatus.OK, res)

@@ -16,6 +16,7 @@ export const VI_VN = {
     reports: "Báo cáo và xuất dữ liệu",
     governance: "Quản trị và kiểm toán",
     copilot: "Trợ lý phân tích AI",
+    live: "Thử trực tiếp",
   } satisfies Record<ViewType, string>,
   roles: {
     label: "Vai trò truy cập",

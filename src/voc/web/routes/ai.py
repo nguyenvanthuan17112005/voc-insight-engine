@@ -122,6 +122,16 @@ def handle_ai_analyze(handler, body, user):
     handler._send_json(HTTPStatus.OK, res)
 
 
+def handle_ai_live(handler, body, user):
+    from ...ai.live_breakdown import live_breakdown
+    from ..adapters import THEME_LABELS_VI
+
+    text = body.get("text") or ""
+    if not isinstance(text, str):
+        raise ValueError("Trường text phải là chuỗi ký tự.")
+    handler._send_json(HTTPStatus.OK, live_breakdown(text, THEME_LABELS_VI, config_dir=handler.store.config_dir))
+
+
 def handle_ai_health(handler, body, user):
     try:
         health = check_colab_health(handler.store.config_dir)

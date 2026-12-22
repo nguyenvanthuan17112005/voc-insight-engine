@@ -6,21 +6,20 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   Eye,
-  RefreshCw,
-  Search,
-  Sparkles,
-  X,
   XCircle,
 } from "lucide-react";
 import { EmptyWaveState, ListDetailSkeleton } from "@/components/loading";
+import { SENTIMENT_PARTS } from "@/components/SentimentBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { FilterState } from "@/components/layout/FilterBar";
 import { channelLabelVi, displayOrUnknown, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
+import { HandlingBadge, HandlingPanel } from "@/components/HandlingPanel";
 import { HighlightSpan } from "@/components/HighlightSpan";
 import { formatCustomerLabel, feedbackTextOrPlaceholder, humanizeBackendText } from "@/lib/labels";
-import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
+import { sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { FeedbackItem, RoleType } from "@/types/voc";
 
@@ -31,16 +30,13 @@ interface ExplorerViewProps {
   data: { total: number; items: FeedbackItem[] };
   loading?: boolean;
   error?: string;
-  onChangeFilter: (patch: Partial<FilterState>) => void;
-  onSearch: () => void;
+  onPage: (page: number) => void;
   onInspect: (recordId: string) => void;
+  onAssigned: (recordId: string) => void;
+  onGoReports: () => void;
+  /** Only given to roles that may correct labels. */
+  onEditLabels?: (recordId: string) => void;
 }
-
-const cardShell =
-  "rounded-xl border border-slate-200/80 bg-white transition-colors dark:border-zinc-800/80 dark:bg-[#181B22]";
-
-const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
 function formatDateVi(raw: string): string {
   const s = String(raw || "").slice(0, 10).trim();
@@ -53,7 +49,7 @@ function formatDateVi(raw: string): string {
 function renderVerificationBadge(it: FeedbackItem) {
   if (it.label_stage === "reviewed" || it.label_stage === "approved") {
     return (
-      <Badge variant="positive" className={`${pillBadge} shrink-0 whitespace-nowrap gap-1`}>
+      <Badge variant="positive" className="shrink-0 whitespace-nowrap gap-1">
         <CheckCircle2 className="h-3 w-3 shrink-0" />
         {VI_WORKSPACE.explorer.verifiedLabel}
       </Badge>
@@ -61,17 +57,27 @@ function renderVerificationBadge(it: FeedbackItem) {
   }
   if (it.label_stage === "rejected") {
     return (
-      <Badge variant="negative" className={`${pillBadge} shrink-0 whitespace-nowrap gap-1`}>
+      <Badge variant="negative" className="shrink-0 whitespace-nowrap gap-1">
         <XCircle className="h-3 w-3 shrink-0" />
         Đã từ chối
       </Badge>
     );
   }
+  // Most items still carry the AI labels, so the lists stay quiet about it; the detail panel says it in words.
+  return null;
+}
+
+/** Theme and sentiment as a coloured dot plus words. */
+function AspectTag({ theme, sentiment }: { theme: string; sentiment: string }) {
   return (
-    <Badge variant="neutral" className={`${pillBadge} shrink-0 whitespace-nowrap gap-1`}>
-      <Sparkles className="h-3 w-3 shrink-0" />
-      {VI_WORKSPACE.explorer.aiLabel}
-    </Badge>
+    <span className="inline-flex items-center gap-1.5 text-xs text-soft">
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: SENTIMENT_PARTS.find((x) => x.key === sentiment)?.color }}
+      />
+      {theme} · {sentimentLabelVi(sentiment)}
+    </span>
   );
 }
 
@@ -82,9 +88,11 @@ export function ExplorerView({
   data,
   loading = false,
   error = "",
-  onChangeFilter,
-  onSearch,
+  onPage,
   onInspect,
+  onAssigned,
+  onGoReports,
+  onEditLabels,
 }: ExplorerViewProps) {
   const items = data.items || [];
   const [selectedId, setSelectedId] = useState<string>("");
@@ -107,103 +115,22 @@ export function ExplorerView({
     [items, selectedId]
   );
 
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const goToPage = (page: number) => {
+    onPage(page);
+    // On phones the page buttons sit below 20 cards, so go back to the first card of the new page.
+    if (window.matchMedia("(max-width: 639px)").matches) listRef.current?.scrollIntoView({ block: "start" });
+  };
+
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil((data.total || 0) / pageSize));
-  const selectCls =
-    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:focus:bg-[#1B1F27]";
-
   return (
     <WorkspacePageShell className="space-y-4">
-      {/* Top Search & Quick Filter Bar */}
-      <div className={`${cardShell} p-4`}>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
-              {priorityOnly ? VI_WORKSPACE.explorer.priorityTitle : VI_WORKSPACE.explorer.title}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Tìm thấy <strong className="text-slate-800 dark:text-zinc-200">{formatNumberVi(data.total || 0)}</strong> phản hồi hợp lệ · Vai trò: {VI_WORKSPACE.roles[role]}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1 sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={filters.q}
-                onChange={(e) => onChangeFilter({ q: e.target.value, page: 1 })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") onSearch();
-                }}
-                placeholder="Tìm mã bản ghi, nội dung..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pr-8 pl-8 text-xs text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:focus:bg-[#1B1F27]"
-              />
-              {filters.q && (
-                <button
-                  type="button"
-                  aria-label="Xóa từ khóa"
-                  onClick={() => onChangeFilter({ q: "", page: 1 })}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <select
-              aria-label="Lọc chủ đề"
-              value={filters.theme_id}
-              onChange={(e) => onChangeFilter({ theme_id: e.target.value, page: 1 })}
-              className={selectCls}
-            >
-              <option value="all">Tất cả chủ đề</option>
-              {Object.entries(THEME_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Lọc cảm xúc"
-              value={filters.sentiment}
-              onChange={(e) => onChangeFilter({ sentiment: e.target.value, page: 1 })}
-              className={selectCls}
-            >
-              <option value="all">Tất cả cảm xúc</option>
-              <option value="positive">Tích cực</option>
-              <option value="neutral">Trung tính</option>
-              <option value="mixed">Hỗn hợp</option>
-              <option value="negative">Tiêu cực</option>
-            </select>
-
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-200">
-              <input
-                type="checkbox"
-                checked={filters.hide_spam}
-                onChange={(e) => onChangeFilter({ hide_spam: e.target.checked, page: 1 })}
-                className="h-3.5 w-3.5 accent-emerald-600"
-              />
-              Ẩn tin rác
-            </label>
-
-            <Button
-              variant="primary"
-              onClick={onSearch}
-              className="rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
-            >
-              Tìm kiếm
-            </Button>
-          </div>
-        </div>
-      </div>
-
       {/* Loading / Error / Empty */}
       {loading && items.length === 0 && <ListDetailSkeleton />}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-danger-ink dark:border-rose-900 dark:bg-rose-950/40">
           {error}
         </div>
       )}
@@ -219,46 +146,44 @@ export function ExplorerView({
       {items.length > 0 && (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-start">
           {/* Master Table (Left 7 cols) */}
-          <div className={`${cardShell} overflow-hidden xl:col-span-7`}>
-            {/* Mobile Cards (<640px) */}
-            <div className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto sm:hidden dark:divide-zinc-800/70">
+          <div ref={listRef} className="ui-card scroll-mt-20 overflow-hidden xl:col-span-7">
+            {/* Mobile Cards (<640px): there is no room for the detail panel, so a tap opens the evidence drawer. */}
+            <div className="divide-y divide-line sm:hidden">
               {items.map((it) => {
-                const isSelected = selected?.record_id === it.record_id;
-                const primaryAspect = it.aspects?.[0];
                 return (
                   <button
                     key={it.record_id}
                     type="button"
-                    onClick={() => setSelectedId(it.record_id)}
-                    className={`block w-full cursor-pointer p-4 text-left transition-colors ${
-                      isSelected
-                        ? "bg-emerald-50/70 dark:bg-emerald-500/10"
-                        : "hover:bg-slate-50/80 dark:hover:bg-zinc-800/40"
-                    }`}
+                    onClick={() => onInspect(it.record_id)}
+                    className="block w-full cursor-pointer p-4 text-left transition-colors hover:bg-inset active:bg-emerald-50/70 dark:active:bg-emerald-500/10"
                   >
-                    <p className="line-clamp-3 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
+                    <p className="line-clamp-3 text-sm font-medium leading-snug text-ink">
                       {feedbackTextOrPlaceholder(it.text_preview || it.full_text)}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="font-medium text-slate-700 dark:text-zinc-200">
-                        {primaryAspect?.theme_label || "Chưa phân loại"}
-                      </span>
-                      {primaryAspect && (
-                        <Badge variant={sentVariant(primaryAspect.sentiment)} className={pillBadge}>
-                          {sentimentLabelVi(primaryAspect.sentiment)}
-                        </Badge>
+                      {!it.aspects?.length && (
+                        <span className="font-medium text-soft">Chưa phân loại</span>
                       )}
-                      {it.priority_flag && (
-                        <Badge variant="negative" className={`${pillBadge} voc-priority-ping-once`}>
+                      {(it.aspects || []).slice(0, 2).map((asp, ai) => (
+                        <AspectTag key={`${asp.theme_id}-${ai}`} theme={asp.theme_label} sentiment={asp.sentiment} />
+                      ))}
+                      {(it.aspects?.length || 0) > 2 && (
+                        <span className="text-soft">+{(it.aspects?.length || 0) - 2} chủ đề</span>
+                      )}
+                      {it.priority_flag && !priorityOnly && (
+                        <Badge variant="negative" className="voc-priority-ping-once">
                           Ưu tiên
                         </Badge>
                       )}
                     </div>
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-zinc-300">
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
                       <span className="tabular-nums">
                         {channelLabelVi(it.channel)} · {formatDateVi(it.event_time)} · {it.record_id}
                       </span>
-                      {renderVerificationBadge(it)}
+                      <span className="flex flex-wrap gap-1.5">
+                        <HandlingBadge handling={it.handling} showUnassigned={priorityOnly} />
+                        {renderVerificationBadge(it)}
+                      </span>
                     </div>
                   </button>
                 );
@@ -266,16 +191,15 @@ export function ExplorerView({
             </div>
 
             {/* Desktop Table (>=640px) */}
-            <div className="hidden max-h-[640px] overflow-x-auto overflow-y-auto sm:block" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-xs font-semibold text-slate-500 backdrop-blur-xs dark:border-zinc-800 dark:bg-[#1E222B]/95 dark:text-zinc-400">
+            <div className="hidden max-h-[max(28rem,calc(100vh-15.5rem))] overflow-x-auto overflow-y-auto sm:block" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
+              <table className="ui-table">
+                <thead className="sticky top-0 z-10">
                   <tr>
-                    <th className="px-4 py-3">Nội dung &amp; Chủ đề</th>
-                    <th className="px-4 py-3">Nguồn</th>
-                    <th className="px-4 py-3 text-right">Trạng thái</th>
+                    <th>Phản hồi</th>
+                    <th>Nguồn</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
+                <tbody>
                   {items.map((it, idx) => {
                     const isSelected = selected?.record_id === it.record_id;
                     const primaryAspect = it.aspects?.[0];
@@ -292,46 +216,43 @@ export function ExplorerView({
                         className={`relative cursor-pointer transition-colors ${
                           isSelected
                             ? "bg-emerald-50/70 dark:bg-emerald-500/10"
-                            : "hover:bg-slate-50/80 dark:hover:bg-zinc-800/40"
+                            : "hover:bg-inset"
                         }`}
                       >
-                        <td className="max-w-[340px] px-4 py-3 align-top">
-                          <p className="line-clamp-2 text-sm font-medium text-slate-900 dark:text-zinc-100">
+                        <td className="w-full align-top">
+                          <p className="line-clamp-2 text-sm font-medium text-ink">
                             {feedbackTextOrPlaceholder(it.text_preview || it.full_text)}
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                             {!primaryAspect && (
-                              <span className="font-medium text-slate-700 dark:text-zinc-200">Chưa phân loại</span>
+                              <span className="font-medium text-soft">Chưa phân loại</span>
                             )}
                             {/* Every aspect counts (one item can carry several themes), so show up to two and a count. */}
                             {(it.aspects || []).slice(0, 2).map((asp, ai) => (
-                              <span key={`${asp.theme_id}-${ai}`} className="inline-flex items-center gap-1.5">
-                                <span className="font-medium text-slate-700 dark:text-zinc-200">{asp.theme_label}</span>
-                                <Badge variant={sentVariant(asp.sentiment)} className={pillBadge}>
-                                  {sentimentLabelVi(asp.sentiment)}
-                                </Badge>
-                              </span>
+                              <AspectTag key={`${asp.theme_id}-${ai}`} theme={asp.theme_label} sentiment={asp.sentiment} />
                             ))}
                             {(it.aspects?.length || 0) > 2 && (
-                              <span className="text-slate-500 dark:text-zinc-400">+{(it.aspects?.length || 0) - 2} chủ đề</span>
+                              <span className="text-soft">+{(it.aspects?.length || 0) - 2} chủ đề</span>
                             )}
-                            {it.priority_flag && (
-                              <span className="voc-priority-ping-once inline-flex items-center gap-0.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {it.priority_flag && !priorityOnly && (
+                              <span className="voc-priority-ping-once inline-flex items-center gap-0.5 text-xs font-medium text-danger-ink">
                                 <AlertTriangle className="h-3.5 w-3.5" /> Ưu tiên
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top">
-                          <div className="text-xs font-medium text-slate-700 dark:text-zinc-200">
+                        <td className="align-top">
+                          <div className="text-xs font-medium text-soft">
                             {channelLabelVi(it.channel)}
                           </div>
-                          <div className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
-                            {formatDateVi(it.event_time)} · {it.record_id}
+                          <div className="mt-0.5 text-xs tabular-nums text-soft">
+                            {formatDateVi(it.event_time)}
                           </div>
-                        </td>
-                        <td className="px-4 py-3 text-right align-top">
-                          {renderVerificationBadge(it)}
+                          <div className="mt-0.5 text-xs text-soft">{it.record_id}</div>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">
+                            <HandlingBadge handling={it.handling} showUnassigned={priorityOnly} />
+                            {renderVerificationBadge(it)}
+                          </div>
                         </td>
                       </motion.tr>
                     );
@@ -341,24 +262,23 @@ export function ExplorerView({
             </div>
 
             {/* Pagination Footer */}
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-zinc-800 dark:text-zinc-400">
+            <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-soft">
               <span>
-                Trang <strong className="text-slate-800 dark:text-zinc-200">{filters.page}</strong> / {totalPages}
+                Trang <strong className="text-ink">{filters.page}</strong> / {totalPages}
               </span>
               <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
                   disabled={filters.page <= 1}
-                  onClick={() => onChangeFilter({ page: Math.max(1, filters.page - 1) })}
-                  className="rounded-lg font-sans text-xs normal-case shadow-none"
-                >
+                  onClick={() => goToPage(Math.max(1, filters.page - 1))}
+>
                   <ChevronLeft className="h-3.5 w-3.5" /> Trước
                 </Button>
                 <Button
                   size="sm"
                   disabled={filters.page >= totalPages}
-                  onClick={() => onChangeFilter({ page: Math.min(totalPages, filters.page + 1) })}
-                  className="rounded-lg font-sans text-xs normal-case shadow-none"
+                  onClick={() => goToPage(Math.min(totalPages, filters.page + 1))}
+                  className="min-h-10 rounded-lg sm:min-h-0 font-sans text-xs normal-case shadow-none"
                 >
                   Sau <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
@@ -368,7 +288,7 @@ export function ExplorerView({
 
           {/* Detail Panel (Right 5 cols, Sticky on Desktop) */}
           {selected && (
-            <aside className={`${cardShell} p-5 xl:sticky xl:top-20 xl:col-span-5`}>
+            <aside className="ui-card hidden p-5 sm:block xl:sticky xl:top-20 xl:col-span-5">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={selected.record_id}
@@ -378,9 +298,9 @@ export function ExplorerView({
                   transition={{ duration: 0.15, ease: WS_EASE }}
                   className="space-y-4"
                 >
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-zinc-800">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
                 <div>
-                  <div className="text-base font-semibold text-slate-900 dark:text-zinc-100">
+                  <div className="text-base font-semibold text-ink">
                     {selected.record_id}
                   </div>
                   {(() => {
@@ -394,8 +314,8 @@ export function ExplorerView({
                     if (siteVal !== "Chưa rõ") metaParts.push(siteVal);
                     if (custLabel) metaParts.push(custLabel);
                     return (
-                      <div className="mt-0.5 text-xs text-slate-600 dark:text-zinc-300">
-                        {metaParts.length > 0 ? metaParts.join(" · ") : "Chưa liên kết vụ việc / sản phẩm"}
+                      <div className="mt-0.5 text-xs text-soft">
+                        {[...metaParts, ...(renderVerificationBadge(selected) ? [] : ["Nhãn AI, chưa kiểm duyệt"])].join(" · ")}
                       </div>
                     );
                   })()}
@@ -404,36 +324,35 @@ export function ExplorerView({
               </div>
 
               {selected.priority_flag && (
-                <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300">
+                <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-danger-ink dark:border-rose-500/30 dark:bg-rose-950/40">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>Cảnh báo ưu tiên: {formatKw(selected.priority_keywords)}</span>
+                  <span>Ưu tiên: {formatKw(selected.priority_keywords)}</span>
                 </div>
               )}
 
+              <HandlingPanel key={selected.record_id} item={selected} role={role} onAssigned={onAssigned} onGoReports={onGoReports} />
+
               <div>
-                <div className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-zinc-400">
-                  Văn bản phản hồi (đã che thông tin cá nhân)
-                </div>
                 <p
                   // Re-keyed per record and aspect so the highlight sweeps in again on every change.
                   key={`${selected.record_id}-${activeAspectIdx}`}
-                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-[14px] leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-[#13161D] dark:text-zinc-200"
+                  className="text-base leading-relaxed text-ink"
                 >
                   <HighlightSpan
                     text={feedbackTextOrPlaceholder(selected.full_text || selected.text_preview)}
                     span={selected.aspects?.[activeAspectIdx]?.evidence_span}
                   />
                 </p>
-                {(selected.aspects?.length || 0) > 1 && (selected.aspects || []).some((a) => a.evidence_span) && (
-                  <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
-                    Rê chuột hoặc bấm vào từng khía cạnh bên dưới để xem đoạn bằng chứng tương ứng.
-                  </p>
-                )}
               </div>
 
               <div>
-                <div className="mb-2 text-xs font-semibold text-slate-500 dark:text-zinc-400">
-                  Khía cạnh &amp; Độ tin cậy ({selected.aspects?.length || 0})
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-soft">Chủ đề</span>
+                  {onEditLabels && (
+                    <Button size="sm" onClick={() => onEditLabels(selected.record_id)}>
+                      <Edit3 className="h-3.5 w-3.5" /> Sửa nhãn
+                    </Button>
+                  )}
                 </div>
                 <div className="space-y-2">
                   {(selected.aspects || []).map((a, idx) => (
@@ -449,30 +368,30 @@ export function ExplorerView({
                       className={`cursor-pointer rounded-lg border p-3 text-xs outline-none transition-colors ${
                         idx === activeAspectIdx
                           ? "border-emerald-400 bg-emerald-50/60 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                          : "border-slate-100 bg-slate-50/50 dark:border-zinc-800 dark:bg-[#13161D]"
+                          : "border-line bg-slate-50/50 dark:bg-[#13161D]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                        <span className="font-semibold text-ink">
                           {a.theme_label}
                         </span>
                         <div className="flex items-center gap-2">
                           {a.confidence != null && (
-                            <span className="text-xs text-slate-500 dark:text-zinc-400">
+                            <span className="text-xs text-soft">
                               {Math.round(a.confidence * 100)}% tin cậy
                             </span>
                           )}
-                          <Badge variant={sentVariant(a.sentiment)} className={pillBadge}>
+                          <Badge variant={sentVariant(a.sentiment)}>
                             {sentimentLabelVi(a.sentiment)}
                           </Badge>
                         </div>
                       </div>
                       {a.evidence_span ? (
-                        <p className="mt-1.5 text-sm text-slate-700 dark:text-zinc-300">
+                        <p className="mt-1.5 text-sm text-soft">
                           &ldquo;{a.evidence_span}&rdquo;
                         </p>
                       ) : (
-                        <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                        <p className="mt-1.5 text-xs text-soft">
                           Áp dụng cho toàn bộ phản hồi
                         </p>
                       )}
@@ -482,12 +401,11 @@ export function ExplorerView({
               </div>
 
               <Button
-                variant="primary"
                 onClick={() => onInspect(selected.record_id)}
-                className="w-full rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+                className="w-full"
               >
                 <Eye className="h-3.5 w-3.5" />
-                Mở toàn bộ bằng chứng nguồn
+                Xem đầy đủ bằng chứng
               </Button>
                 </motion.div>
               </AnimatePresence>

@@ -37,9 +37,16 @@ từ những dòng này. Nếu chuyển dòng giữa train và test, số đo s�
 | Mã | Khi nào dùng |
 |---|---|
 | `positive` | Khen, hài lòng |
-| `negative` | Chê, phàn nàn, có sự cố |
+| `negative` | Chê, phàn nàn, đang gặp sự cố hoặc sự cố chưa xử lý xong |
 | `mixed` | Cùng một chủ đề nhưng vừa khen vừa chê, ví dụ "giao đúng hẹn nhưng giao nhầm địa chỉ" |
 | `neutral` | Hỏi thông tin, yêu cầu, thông báo, không có ý khen hay chê |
+
+### Quy tắc bổ sung khi phân biệt nhãn
+
+1. **Sự cố đã xử lý xong, khách không phàn nàn thiết bị → `neutral`:** Ví dụ *"Kỹ thuật viên khắc phục lỗi quạt gió nhanh và lịch sự."* → `reported_product_concern=neutral`, `service_coordination=positive`.
+2. **Kể sự việc rõ ràng là xấu dù không có từ chê → `negative`:** Ví dụ *"Bản vẽ gửi kèm không khớp với mã hàng đặt mua."* → `product_documentation=negative`.
+3. **Phân biệt `"sửa nhanh"` và `response_time`:** `"Sửa nhanh"` là khen dịch vụ (`service_coordination=positive`); `response_time` chỉ dùng cho tốc độ trả lời khách (ví dụ *"Kỹ thuật viên sửa nhanh, xử lý gọn trong buổi sáng."* → `service_coordination=positive`).
+4. **Câu không thuộc 6 chủ đề:** Để trống `chu_de`, `cam_xuc` và ghi chú `không thuộc 6 chủ đề` (ví dụ *"Nhờ xuất lại hóa đơn VAT tháng trước giúp bên mình."*).
 
 **Ví dụ:** `chu_de` = `quotation_clarity;delivery_communication`, `cam_xuc` =
 `quotation_clarity=positive;delivery_communication=negative`

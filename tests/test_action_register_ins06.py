@@ -27,6 +27,10 @@ class ActionRegisterStoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.store = _make_store(self.tmp.name)
+        self.store.ingest_single_feedback(
+            {"record_id": "REC_SC_00003", "customer_key": "C1", "text": "Giao hàng trễ."},
+            actor="admin",
+        )
         self.action = self.store.create_action(
             "Rà soát quy trình báo trễ giao hàng", "delivery_communication", "Tổ trưởng CSKH",
             evidence_ref="REC_SC_00003", review_date="2026-12-20",
@@ -91,7 +95,11 @@ class ActionRegisterStoreTests(unittest.TestCase):
 
     def test_later_stages_keep_the_decision_reason(self):
         self.store.update_action_status(self.action["id"], "accepted", reason="Ưu tiên cao trong quý", actor="reviewer")
-        implemented = self.store.update_action_status(self.action["id"], "implemented")
+        implemented = self.store.update_action_status(
+            self.action["id"],
+            "implemented",
+            outcome_note="Đã triển khai quy trình mới",
+        )
         self.assertEqual(implemented["decision_reason"], "Ưu tiên cao trong quý")
         self.assertEqual(implemented["decided_by"], "reviewer")
 

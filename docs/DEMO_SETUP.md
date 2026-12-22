@@ -117,5 +117,5 @@ Trước khi đưa lên môi trường thật (hoặc Render/VPS), cần cấu h
 - `VOC_DEMO_ACCOUNTS_ENABLED=false` — tắt hoàn toàn nút điền nhanh tài khoản Demo trên hộp thoại đăng nhập.
 - `VOC_ADMIN_PASSWORD`, `VOC_REVIEWER_PASSWORD`, `VOC_ANALYST_PASSWORD` — đổi mật khẩu mạnh ngay khi khởi tạo lần đầu.
 - `VOC_SESSION_TTL_HOURS=8` — thời hạn phiên đăng nhập (giờ).
-- `VOC_WEBHOOK_TOKEN=<secret>` — bắt buộc header `X-Webhook-Token` cho `POST /api/webhook`.
+- `VOC_WEBHOOK_TOKEN=<secret>` — bật `POST /api/webhook` và bắt buộc header `X-Webhook-Token`. Không đặt biến này thì webhook tắt (trả `403`).
 - **Lưu trữ bền vững:** Nếu deploy qua `render.yaml` trên gói **Render Free**, ổ đĩa là tạm thời (ephemeral) nên file SQLite `data/runtime/voc_workspace.db` sẽ bị xóa khi server khởi động lại. Môi trường Production cần gắn Persistent Disk hoặc chạy trên máy chủ có ổ lưu trữ cố định kèm lịch chạy `voc.cli backup` hàng ngày.

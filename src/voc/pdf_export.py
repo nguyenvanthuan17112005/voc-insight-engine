@@ -1,160 +1,264 @@
 """Zero-dependency stdlib PDF 1.4 generator for RFP DEL 03 internal report export."""
+from datetime import datetime, timedelta, timezone
 import unicodedata
+import zlib
 
+from .pdf_font import find_vietnamese_font
 from .pii import mask_pii
+from .reporting import THEME_VN_LABELS, report_claims
+
+PAGE_W, PAGE_H, MARGIN = 595, 842, 48
+STATUS_VI = {
+    "draft": "Bản nháp",
+    "under_review": "Đang kiểm duyệt",
+    "approved": "Đã phê duyệt",
+    "rejected": "Đã từ chối",
+    "superseded": "Đã thay thế",
+}
+# kiểu dòng: (cỡ chữ, khoảng cách dòng, khoảng trống phía trên, thụt lề)
+LINE_STYLES = {
+    "title": (16, 21, 0, 0),
+    "heading": (12.5, 17, 12, 0),
+    "body": (10, 14, 0, 0),
+    "item": (10, 14, 2, 12),
+    "detail": (9, 12.5, 0, 24),
+}
 
 
 def _ascii_pdf_safe(text):
-    """Normalize Vietnamese/Unicode to clean ASCII so built-in PDF Type1 Helvetica renders reliably."""
+    """Bỏ dấu, chỉ dùng khi máy không có phông tiếng Việt nào để nhúng."""
     if text is None:
         return ""
-    s = str(text)
-    s = s.replace("đ", "d").replace("Đ", "D")
+    s = str(text).replace("đ", "d").replace("Đ", "D").replace("—", "-").replace("–", "-")
     nfkd = unicodedata.normalize("NFKD", s)
-    ascii_str = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
     out = []
-    for ch in ascii_str:
-        code = ord(ch)
-        if 32 <= code <= 126:
-            if ch in ("\\", "(", ")"):
-                out.append("\\" + ch)
-            else:
-                out.append(ch)
-        elif ch in ("\n", "\r", "\t"):
+    for ch in nfkd:
+        if unicodedata.combining(ch):
+            continue
+        if 32 <= ord(ch) <= 126:
+            out.append("\\" + ch if ch in "\\()" else ch)
+        elif ch in "\n\r\t":
             out.append(" ")
     return "".join(out)
 
 
-def _wrap_line(text, width=86):
-    words = text.split()
-    if not words:
-        return [""]
-    lines = []
-    cur = words[0]
-    for w in words[1:]:
-        if len(cur) + 1 + len(w) <= width:
-            cur += " " + w
-        else:
+def _wrap(text, max_width, measure):
+    """Ngắt dòng theo độ rộng thật của chữ; từ dài hơn cả dòng thì bị cắt đôi."""
+    lines, cur = [], ""
+    for word in str(text).split():
+        candidate = f"{cur} {word}" if cur else word
+        if measure(candidate) <= max_width:
+            cur = candidate
+            continue
+        if cur:
             lines.append(cur)
-            cur = w
+        while measure(word) > max_width and len(word) > 1:
+            cut = len(word) - 1
+            while cut > 1 and measure(word[:cut]) > max_width:
+                cut -= 1
+            lines.append(word[:cut])
+            word = word[cut:]
+        cur = word
     lines.append(cur)
     return lines
 
 
+def _vn_time(raw):
+    """Giờ Việt Nam, dạng 22/12/2026 13:45."""
+    try:
+        moment = datetime.fromisoformat(str(raw or "").replace("Z", "+00:00"))
+    except ValueError:
+        return str(raw)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone(timedelta(hours=7))).strftime("%d/%m/%Y %H:%M")
+
+
+def _export_counts(summary):
+    counts = summary.get("counts") or {}
+    if counts or not summary:
+        return counts
+    units = summary.get("units") or {}
+    manifest = summary.get("manifest") or {}
+    return {
+        "valid_items": int(units.get("items", 0)),
+        "distinct_cases": int(units.get("cases", 0)),
+        "distinct_customers": int(units.get("known_customers", 0)),
+        "needs_review": int((summary.get("review_counts") or {}).get("needs_review", 0)),
+        "priority_flagged": int(summary.get("priority_count", 0)),
+        "unanalyzed": int(manifest.get("unanalyzed", 0)),
+        "quarantined": int(manifest.get("quarantined", 0)),
+    }
+
+
+def report_pdf_lines(report, summary=None, redact_contact=True):
+    """Nội dung báo cáo dưới dạng các dòng (kiểu dòng, chữ), chưa ngắt dòng."""
+    summary = summary or {}
+    counts = _export_counts(summary)
+
+    def clean(text):
+        return mask_pii(text or "") if redact_contact else (text or "")
+
+    status = report.get("status") or "draft"
+    lines = [
+        ("title", report.get("title") or "Báo cáo phản hồi khách hàng"),
+        ("body", f"Song Nhật · Báo cáo số {report.get('id', '—')} · Tạo lúc {_vn_time(report.get('created_at')) or '—'}"),
+        ("body", f"Trạng thái: {STATUS_VI.get(status, status)}"),
+    ]
+    if status != "approved":
+        lines.append(("body", "LƯU Ý: Báo cáo CHƯA PHÊ DUYỆT, chỉ dùng nội bộ."))
+    if report.get("created_by") or report.get("approved_by"):
+        approver = report.get("approved_by") or "chưa có"
+        if report.get("self_approved"):
+            approver += " (tự duyệt)"
+        lines.append(("body", f"Người tạo: {report.get('created_by') or 'không rõ'} · Người duyệt: {approver}"))
+    lines.append(("body", "Dữ liệu mẫu tổng hợp, không kèm thông tin liên hệ cá nhân."))
+    if report.get("notes"):
+        lines.append(("body", f"Ghi chú: {clean(report['notes'])}"))
+
+    lines += [
+        ("heading", "1. Số liệu"),
+        ("item", f"Phản hồi hợp lệ: {counts.get('valid_items', 0)}"),
+        ("item", f"Vụ việc riêng biệt: {counts.get('distinct_cases', 0)}"),
+        ("item", f"Khách hàng định danh: {counts.get('distinct_customers', 0)}"),
+        ("item", f"Chờ kiểm duyệt: {counts.get('needs_review', 0)}"),
+        ("item", f"Cảnh báo ưu tiên: {counts.get('priority_flagged', 0)}"),
+        ("item", f"Chưa phân tích: {counts.get('unanalyzed', 0)} · Bị tách riêng do lỗi: {counts.get('quarantined', 0)}"),
+        ("heading", "2. Phản hồi theo chủ đề"),
+    ]
+    themes = [t for t in summary.get("themes") or [] if (t.get("theme_name") or t.get("theme_id") or "") != "spam"]
+    for th in themes[:12]:
+        key = th.get("theme_name") or th.get("theme_id") or ""
+        label = th.get("theme_label") or THEME_VN_LABELS.get(key, key)
+        if th.get("suppressed"):
+            lines.append(("item", f"{label}: đã ẩn vì có dưới 5 khách hàng"))
+        else:
+            lines.append(("item", f"{label}: {th.get('count', 0)} phản hồi ({th.get('share_pct', 0)}%)"))
+    if not themes:
+        lines.append(("item", "Chưa có số liệu theo chủ đề."))
+
+    lines.append(("heading", "3. Nhận định và bằng chứng"))
+    claims = report_claims(report.get("structured"))
+    if not claims:
+        lines.append(("item", "Bản này chưa có nhận định nào."))
+    for cl in claims:
+        lines.append(("item", f"[{cl['claim_id']}] {clean(cl['text'])}"))
+        lines.append(("detail", "Bằng chứng: " + (", ".join(cl["evidence"]) or "chỉ có số liệu tổng hợp")))
+        if cl["counter"]:
+            lines.append(("detail", "Ý kiến ngược lại: " + ", ".join(cl["counter"])))
+    return lines
+
+
+def _paginate(lines, font):
+    """Chia trang: mỗi trang là danh sách (x, y, cỡ chữ, chữ)."""
+    pages, y = [[]], PAGE_H - MARGIN
+    for kind, text in lines:
+        size, leading, gap, indent = LINE_STYLES[kind]
+        if font:
+            text = unicodedata.normalize("NFC", str(text))
+
+            def measure(s, size=size):
+                return font.text_width(s, size)
+        else:
+            text = _ascii_pdf_safe(text)
+
+            def measure(s, size=size):
+                return len(s) * size * 0.56
+        # Tiêu đề mục không đứng một mình ở cuối trang.
+        needed = leading + (LINE_STYLES["item"][1] * 2 if kind == "heading" else 0)
+        y -= gap
+        for part in _wrap(text, PAGE_W - 2 * MARGIN - indent, measure):
+            if y - needed < MARGIN:
+                pages.append([])
+                y = PAGE_H - MARGIN
+            y -= leading
+            pages[-1].append((MARGIN + indent, y, size, part))
+    return pages
+
+
+def _stream(dictionary, data):
+    packed = zlib.compress(data)
+    return f"<< {dictionary} /Filter /FlateDecode /Length {len(packed)} >>\nstream\n".encode("latin-1") + packed + b"\nendstream"
+
+
+def _font_objects(font, used):
+    """Các object của phông nhúng, bắt đầu từ số 3. `used` là {mã nét: chữ}."""
+    if not font:
+        return [b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    program = font.subset(used)
+    widths = " ".join(f"{gid} [{font.width(gid)}]" for gid in sorted(used))
+    pairs = [f"<{gid:04X}> <{ch.encode('utf-16-be').hex().upper()}>" for gid, ch in sorted(used.items())]
+    blocks = "\n".join(
+        f"{len(pairs[i:i + 100])} beginbfchar\n" + "\n".join(pairs[i : i + 100]) + "\nendbfchar"
+        for i in range(0, len(pairs), 100)
+    )
+    to_unicode = (
+        "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+        "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
+        "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
+        "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+        f"{blocks}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend"
+    )
+    name = "VOCAAA+VocReport"
+    bbox = " ".join(str(v) for v in font.bbox)
+    return [
+        f"<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /Identity-H "
+        "/DescendantFonts [4 0 R] /ToUnicode 7 0 R >>".encode("latin-1"),
+        f"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{name} "
+        "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> "
+        f"/FontDescriptor 5 0 R /CIDToGIDMap /Identity /DW 500 /W [{widths}] >>".encode("latin-1"),
+        f"<< /Type /FontDescriptor /FontName /{name} /Flags 32 /FontBBox [{bbox}] /ItalicAngle 0 "
+        f"/Ascent {font.ascent} /Descent {font.descent} /CapHeight {font.ascent} /StemV 80 /FontFile2 6 0 R >>".encode("latin-1"),
+        _stream(f"/Length1 {len(program)}", program),
+        _stream("", to_unicode.encode("latin-1")),
+    ]
+
+
 def render_report_pdf(report, summary=None, redact_contact=True):
     """Build a valid multi-page PDF-1.4 byte buffer with zero external libraries."""
-    summary = summary or {}
-    counts = summary.get("counts") or {}
-    if not counts and summary:
-        units = summary.get("units") or {}
-        manifest = summary.get("manifest") or {}
-        review_counts = summary.get("review_counts") or {}
-        counts = {
-            "valid_items": int(units.get("items", 0)),
-            "distinct_cases": int(units.get("cases", 0)),
-            "distinct_customers": int(units.get("known_customers", 0)),
-            "needs_review": int(review_counts.get("needs_review", 0)),
-            "priority_flagged": int(summary.get("priority_count", 0)),
-            "unanalyzed": int(manifest.get("unanalyzed", 0)),
-            "quarantined": int(manifest.get("quarantined", 0)),
-        }
-    themes = [
-        th for th in (summary.get("themes") or [])
-        if (th.get("theme_name") or th.get("theme_id") or "") != "spam"
+    font = find_vietnamese_font()
+    pages = _paginate(report_pdf_lines(report, summary, redact_contact), font)
+    for number, page in enumerate(pages, 1):
+        footer = f"Trang {number}/{len(pages)}"
+        page.append((MARGIN, MARGIN - 20, 8, footer))
+
+    used = {}
+
+    def show(text):
+        if not font:
+            return f"({text})"
+        gids = [(font.glyph(c), c) for c in text]
+        for gid, c in gids:
+            used.setdefault(gid, c)
+        return "<" + "".join(f"{gid:04X}" for gid, _ in gids) + ">"
+
+    contents = [
+        "\n".join(f"BT /F1 {size} Tf {x} {y:.2f} Td {show(text)} Tj ET" for x, y, size, text in page).encode("latin-1")
+        for page in pages
     ]
-    structured = report.get("structured") or {}
-    claims = structured.get("claims") or []
-
-    lines = [
-        "SONG NHAT - VOICE OF CUSTOMER INSIGHT ENGINE (RFP AI-12)",
-        f"Report ID: {report.get('id', 'N/A')} | Status: {report.get('status', 'draft')} | Created: {report.get('created_at', '')}",
-        "Notice: Du lieu tong hop (Synthetic) - Khong nhung thong tin lien he ca nhan (SEC 04/DEL 03).",
-        "-" * 86,
-        f"Title: {report.get('title', 'Bao cao VoC')}",
-        f"Notes: {mask_pii(report.get('notes') or '') if redact_contact else (report.get('notes') or '')}",
-        "",
-        "1. DETERMINISTIC UNIT COUNTS (DAT 06 / INS 04):",
-        f"  - Valid Feedback Items: {counts.get('valid_items', 0)}",
-        f"  - Distinct Cases: {counts.get('distinct_cases', 0)}",
-        f"  - Known Customers: {counts.get('distinct_customers', 0)}",
-        f"  - Needs Review Items: {counts.get('needs_review', 0)}",
-        f"  - Priority Flagged Items: {counts.get('priority_flagged', 0)}",
-        f"  - Unanalyzed / Quarantined: {counts.get('unanalyzed', 0)} / {counts.get('quarantined', 0)}",
-        "",
-        "2. THEME BREAKDOWN (SEC 04 SUPPRESSION APPLIED):",
+    fonts = _font_objects(font, used)
+    first_page = 3 + len(fonts)
+    kids = " ".join(f"{first_page + i * 2} 0 R" for i in range(len(pages)))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R /Lang (vi-VN) >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode("latin-1"),
+        *fonts,
     ]
-
-    for th in themes[:12]:
-        label = th.get("theme_label") or th.get("theme_id") or ""
-        if th.get("suppressed"):
-            lines.append(f"  - {label}: [SUPPRESSED <5 distinct customers]")
-        else:
-            lines.append(f"  - {label}: {th.get('count', 0)} items ({th.get('share_pct', 0)}%)")
-
-    lines.append("")
-    lines.append("3. SOURCE-CITED CLAIMS (INS 02):")
-    if not claims:
-        lines.append("  - (No claims recorded in this draft)")
-    for idx, cl in enumerate(claims[:15], start=1):
-        txt = cl.get("text") or cl.get("statement") or ""
-        if redact_contact:
-            txt, _ = mask_pii(txt)
-        cite = cl.get("evidence_ref") or cl.get("record_id") or "aggregate"
-        for wrapped in _wrap_line(f"  [{idx}] {txt} (Ref: {cite})", 86):
-            lines.append(wrapped)
-
-    safe_lines = [_ascii_pdf_safe(ln) for ln in lines]
-
-    # Paginate 48 lines per page
-    pages_lines = [safe_lines[i : i + 48] for i in range(0, len(safe_lines), 48)] or [["Empty report"]]
-
-    objects = []
-    # 1: Catalog, 2: Pages, 3: Font
-    objects.append("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
-    page_obj_nums = []
-    content_obj_nums = []
-    next_id = 4
-    for _ in pages_lines:
-        page_obj_nums.append(next_id)
-        content_obj_nums.append(next_id + 1)
-        next_id += 2
-
-    kids_str = " ".join(f"{n} 0 R" for n in page_obj_nums)
-    objects.append(f"2 0 obj\n<< /Type /Pages /Kids [{kids_str}] /Count {len(page_obj_nums)} >>\nendobj\n")
-    objects.append("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
-
-    for p_num, c_num, plines in zip(page_obj_nums, content_obj_nums, pages_lines):
-        stream_cmds = ["BT", "/F1 10 Tf", "42 752 Td", "14 TL"]
-        for i, ln in enumerate(plines):
-            if i == 0:
-                stream_cmds.append(f"({ln}) Tj")
-            else:
-                stream_cmds.append(f"T* ({ln}) Tj")
-        stream_cmds.append("ET")
-        stream_bytes = ("\n".join(stream_cmds)).encode("latin-1", errors="replace")
-
+    for i, content in enumerate(contents):
         objects.append(
-            f"{p_num} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {c_num} 0 R >>\nendobj\n"
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {first_page + i * 2 + 1} 0 R >>".encode("latin-1")
         )
-        objects.append(
-            f"{c_num} 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n"
-            + stream_bytes.decode("latin-1")
-            + "\nendstream\nendobj\n"
-        )
+        objects.append(_stream("", content))
 
-    buf = bytearray(b"%PDF-1.4\n")
-    offsets = [0]
-    for obj in objects:
+    buf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for number, obj in enumerate(objects, 1):
         offsets.append(len(buf))
-        buf.extend(obj.encode("latin-1", errors="replace"))
-
+        buf += f"{number} 0 obj\n".encode("latin-1") + obj + b"\nendobj\n"
     xref_pos = len(buf)
-    buf.extend(f"xref\n0 {len(objects) + 1}\n".encode("latin-1"))
-    buf.extend(b"0000000000 65535 f \n")
-    for off in offsets[1:]:
-        buf.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
-    buf.extend(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("latin-1")
-    )
+    buf += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("latin-1")
+    for off in offsets:
+        buf += f"{off:010d} 00000 n \n".encode("latin-1")
+    buf += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("latin-1")
     return bytes(buf)

@@ -39,7 +39,7 @@ THEME_KEYWORDS = {
         "thông số kỹ thuật", "manual",
     ],
     "service_coordination": [
-        "kỹ thuật viên", "hẹn lịch", "bảo trì", "lắp đặt",
+        "kỹ thuật viên", "hẹn lịch", "bảo trì", "lắp đặt", "đội dịch vụ",
         # SongNhat draft: workshop and field services listed on songnhat.com.vn (rewinding, repair,
         # bearing replacement, brake/encoder/fan fitting, control cabinets, advice, training, diagnosis)
         "quấn dây", "quấn lại", "sửa chữa", "thay bạc đạn", "thay vòng bi", "lắp encoder",
@@ -53,6 +53,7 @@ THEME_KEYWORDS = {
     "reported_product_concern": [
         "nóng bất thường", "mùi khét", "bốc khói", "cháy", "nổ",
         "chập điện", "giật điện", "quá nhiệt", "dừng sản xuất",
+        "rò điện", "rò rỉ điện", "nhiễm điện", "điện giật", "tia lửa điện",
         "ngừng máy", "máy dừng", "sự cố", "hỏng", "lỗi",
         "không lên", "không hoạt động", "không bật", "không chạy",
         # SongNhat draft: symptoms customers report on motors, drives, gearboxes and bearings.
@@ -65,6 +66,7 @@ THEME_KEYWORDS = {
 NEGATIVE_HINTS = [
     "chậm", "trễ", "thiếu", "không ai", "chưa ai", "nóng bất thường",
     "mùi khét", "bốc khói", "cháy", "nổ", "chập điện", "giật điện",
+    "rò điện", "rò rỉ điện", "nhiễm điện", "điện giật", "tia lửa điện",
     "quá nhiệt", "dừng sản xuất", "ngừng máy", "máy dừng", "lỗi", "hỏng",
     "không lên", "không hoạt động", "không bật", "không chạy",
     "kém", "tệ",
@@ -78,6 +80,16 @@ NEGATIVE_HINTS = [
     "chưa ghi rõ", "chưa rõ", "không rõ", "không đúng hẹn", "trễ hẹn", "lỡ hẹn", "sai hẹn",
     "rung mạnh", "rung bất thường", "vẫn rung", "kêu to", "tiếng kêu", "đã kêu", "bị kêu",
     "quá dòng", "rò dầu", "chảy dầu", "hết hàng", "không nghe máy",
+    # Bước 4E (K2): cụm từ chê rút từ tập train & từ thông dụng
+    "không khớp", "không báo trước", "khó hiểu", "còn hạn chế", "không ghi", "chưa bao gồm",
+    "rò rỉ", "không thấy ai nghe máy", "sai mã hàng", "chưa được chốt", "bị sai",
+    "chờ cả tuần", "chờ gần một tuần", "không hề đến", "đều bị dời", "giao hàng trễ",
+    "cẩu thả", "sơ sài", "thất vọng",
+    # Lời nhắc cải thiện là chê nhẹ, không phải trung tính
+    "cần được cải thiện", "cần cải thiện", "cần phải cải thiện",
+    # Cụm từ chê thông dụng, rút từ phần train của phiếu gán nhãn (không lấy từ phần test)
+    "dịch sai", "không đọc được", "không hiểu", "mập mờ", "bị móp", "chung chung", "chưa giải quyết",
+    "hỏi lại mấy lần", "hơi nóng", "dời lịch", "không để lại", "thiếu thốn",
 ]
 
 POSITIVE_HINTS = [
@@ -86,6 +98,11 @@ POSITIVE_HINTS = [
     "tận tình", "đúng hẹn", "đầy đủ",
     "minh bạch", "dễ đối chiếu", "dễ hiểu", "nhanh chóng",
     "kịp thời", "chi tiết", "hợp lý", "đúng hạn",
+    # Bước 4E (K2): cụm từ khen rút từ tập train & từ thông dụng
+    "đúng trọng tâm", "tách rõ", "gửi sớm", "hữu ích", "khớp nhau", "trả lời ngay",
+    "nhận đủ", "sớm hơn dự kiến",
+    # Rút từ phần train của phiếu gán nhãn (không lấy từ phần test)
+    "đúng lịch", "chạy êm", "chạy khỏe", "đánh giá cao", "tiện lợi", "rất tiện", "cẩn thận", "về sớm",
 ]
 
 # Cụm không dấu nhiều chữ an toàn cho văn bản không có dấu (tránh trùng chữ đơn như "chăm"/"chậm", "chạy"/"cháy")
@@ -96,6 +113,10 @@ UNACCENTED_NEGATIVE_HINTS = [
     "chua hai long", "khong minh bach", "chua kip thoi", "qua lau", "lau qua",
     "khong dung hen", "khong ai tra loi", "chua thay phan hoi",
     "chua thay ai phan hoi", "chua ai phan hoi", "chua nhan duoc phan hoi",
+    "giao hang tre", "giao hang cham", "khong bao truoc", "tu mo mam",
+    "khong khop", "kho hieu", "con han che", "chua duoc chot",
+    "thieu phan", "khong co tai lieu",
+    "can duoc cai thien", "can cai thien", "can phai cai thien",
 ]
 
 UNACCENTED_POSITIVE_HINTS = [
@@ -103,6 +124,7 @@ UNACCENTED_POSITIVE_HINTS = [
     "hai long", "chuyen nghiep", "dung hen", "dung han", "on dinh",
     "chu dao", "tan tinh", "nhanh chong", "kip thoi", "hop ly", "day du",
     "rat tot", "phan hoi nhanh", "giao nhanh",
+    "dung trong tam", "tach ro", "huu ich", "tra loi ngay", "nhan du", "khop nhau",
 ]
 
 # ANL 03: "an absence of complaint is not positive sentiment". These statements carry no theme
@@ -363,6 +385,13 @@ def _is_negated_before(text, span_start):
     return any(tok in NEGATION_CUES for tok in recent)
 
 
+# "cần được cải thiện nhanh chóng" asks for speed, it does not praise it.
+_IMPROVE_FAST_RE = re.compile(
+    r"(\b(?:cần|can)\s+(?:(?:được|duoc|phải|phai)\s+)?(?:cải\s+thiện|cai\s+thien))\s+(?:một\s+cách\s+|mot\s+cach\s+)?nhanh(?:\s+(?:chóng|chong))?\b",
+    re.IGNORECASE,
+)
+
+
 def _score_sentiment_window(window, negative_hints, positive_hints, counts=None):
     """Score negative/positive hits in a clause with Vietnamese negation handling.
 
@@ -370,6 +399,7 @@ def _score_sentiment_window(window, negative_hints, positive_hints, counts=None)
     is negated ("không trễ", "không hề chậm"): the rules then know the aspect was addressed and is
     neutral, not that they found nothing.
     """
+    window = _IMPROVE_FAST_RE.sub(r"\1", window)
     neg_hits = 0
     pos_hits = 0
     use_unaccented = not _has_vietnamese_diacritics(window)
@@ -401,6 +431,96 @@ def _score_sentiment_window(window, negative_hints, positive_hints, counts=None)
     return neg_hits, pos_hits
 
 
+_CLAUSE_BREAK_RE = re.compile(r"[.,;!?\n]+|\b(?:nhưng|tuy nhiên|nhung|tuy nhien|but)\b", re.IGNORECASE)
+_DELIVERY_CONTEXT_RE = re.compile(
+    r"\b(?:giao|hàng|hang|vận\s+chuyển|van\s+chuyen|lô|lo|đơn|don|ship|shipping|kho|phụ\s+tùng|phu\s+tung|linh\s+kiện|linh\s+kien|vật\s+tư|vat\s+tu|nhận|nhan|về|ve|tiến\s+độ|tien\s+do|tồn\s+kho|ton\s+kho)\b",
+    re.IGNORECASE,
+)
+# Planned stops only. "Tạm dừng hoàn toàn" alone may be a real outage and must keep its flag (ANL 05).
+_MAINTENANCE_STOP_CONTEXT_RE = re.compile(
+    r"(?:lịch\s+bảo\s+trì|lich\s+bao\s+tri|bảo\s+trì\s+định\s+kỳ|bao\s+tri\s+dinh\s+ky|nghỉ\s+tết|nghi\s+tet|theo\s+thông\s+báo|theo\s+thong\s+bao|dịp\s+tết|dip\s+tet|nghỉ\s+lễ|nghi\s+le)",
+    re.IGNORECASE,
+)
+# K4: naming the repair is not enough. "đề nghị xử lý", "không ai khắc phục" are open complaints, so a
+# clause counts as resolved only when it says the work is done, or praises the person who did it.
+_FIX_VERB = r"(?:xử\s+lý|xu\s+ly|khắc\s+phục|khac\s+phuc|sửa(?:\s+chữa)?|sua(?:\s+chua)?)"
+_FIX_VERB_RE = re.compile(r"\b" + _FIX_VERB + r"\b", re.IGNORECASE)
+_FIX_DONE_RE = re.compile(
+    r"\b(?:đã|da)\s+(?:(?:được|duoc|kịp\s+thời|kip\s+thoi|nhanh\s+chóng|nhanh\s+chong|hoàn\s+tất|hoan\s+tat)\s+){0,2}" + _FIX_VERB + r"\b"
+    r"|\b" + _FIX_VERB + r"\s+(?:\w+\s+){0,4}?(?:xong|thành\s+công|thanh\s+cong|triệt\s+để|triet\s+de|dứt\s+điểm|dut\s+diem)\b"
+    r"|\b" + _FIX_VERB + r"\s+được\b"
+    r"|\b" + _FIX_VERB + r"\b.*\b(?:trong|sau)\s+(?:vòng\s+|vong\s+)?\d+\s*(?:phút|phut|giờ|gio|tiếng|tieng|ngày|ngay)\b"
+    r"|\b(?:mất|mat)\s+\d+\s*(?:phút|phut|giờ|gio|tiếng|tieng|ngày|ngay)\s+(?:để|de)\s+" + _FIX_VERB + r"\b",
+    re.IGNORECASE,
+)
+_FIX_NOT_DONE_RE = re.compile(
+    r"\b(?:đề\s+nghị|de\s+nghi|yêu\s+cầu|yeu\s+cau|cần|can|mong|nhờ|nho|vui\s+lòng|vui\s+long|hãy|hay|phải|phai|sẽ|se|hứa|hua|cam\s+kết|cam\s+ket"
+    r"|đang|dang|chờ|đợi|không|khong|chưa|chua|chẳng|chả|bao\s+giờ|bao\s+gio|khi\s+nào|khi\s+nao|tạm\s+thời|tam\s+thoi|nếu|neu|giùm|dùm"
+    r"|(?:giúp|giup)\s+(?:em|tôi|toi|mình|minh|chúng|chung|bên|ben|với|voi))\b",
+    re.IGNORECASE,
+)
+_FIX_ACTOR_RE = re.compile(
+    r"\b(?:kỹ\s+thuật|ky\s+thuat|kỹ\s+sư|ky\s+su|nhân\s+viên|nhan\s+vien|đội|thợ|anh\s+em|bảo\s+trì|bao\s+tri)\b", re.IGNORECASE
+)
+_FIX_PRAISE_RE = re.compile(r"\bnhanh\b", re.IGNORECASE)
+_FAULT_NOUN_RE = re.compile(r"\b(?:lỗi|loi|sự\s+cố|su\s+co|tình\s+trạng|tinh\s+trang|hiện\s+tượng|hien\s+tuong)\b", re.IGNORECASE)
+_FIX_DONE_WORD_RE = re.compile(r"\b(?:xong|thành\s+công|thanh\s+cong)\b", re.IGNORECASE)
+_INCIDENT_ONGOING_RE = re.compile(
+    r"\b(?:vẫn|van\s+(?:con|rung|keu|loi|hong|bi|chua|nong|ro)|lại\s+(?:báo|gặp|phát\s+sinh)|lai\s+(?:bao|gap|phat\s+sinh)|lại\s+hỏng|lai\s+hong|lại\s+bị|lai\s+bi|lại\s+kêu|lai\s+keu|lại\s+rung|lai\s+rung|lại\s+lỗi|lai\s+loi|tái\s+phát|tai\s+phat|chưa\s+khắc\s+phục|chua\s+khac\s+phuc|chưa\s+xử\s+lý|chua\s+xu\s+ly|chưa\s+sửa|chua\s+sua|chưa\s+xong|chua\s+xong|không\s+hết|khong\s+het)\b",
+    re.IGNORECASE,
+)
+_EQUIPMENT_DIRECT_PRAISE_RE = re.compile(
+    r"\b(?:máy\s+chạy\s+êm|may\s+chay\s+em|chạy\s+êm|chay\s+em|chạy\s+ổn\s+định|chay\s+on\s+dinh|hoạt\s+động\s+tốt|hoat\s+dong\s+tot|vận\s+hành\s+ổn\s+định|van\s+hanh\s+on\s+dinh|thiết\s+bị\s+tốt|thiet\s+bi\s+tot|máy\s+tốt|may\s+tot|chạy\s+mượt|chay\s+muot)\b",
+    re.IGNORECASE,
+)
+
+
+# Invoicing is outside the six themes (HUONG_DAN_GAN_NHAN.md): "xuất hóa đơn chậm" is neither an unclear
+# quotation nor a slow reply. The complaint keeps its sentiment and goes to a reviewer.
+_INVOICE_RE = re.compile(r"\b(?:h[óo]a\s+đơn|ho[áa]\s+đơn|hoa\s+don|invoice)\b", re.IGNORECASE)
+_QUOTE_TERM_RE = re.compile(
+    r"\b(?:báo\s+giá|bao\s+gia|chào\s+giá|chao\s+gia|đơn\s+giá|don\s+gia|hạng\s+mục|hang\s+muc|chi\s+phí|chi\s+phi"
+    r"|điều\s+khoản|dieu\s+khoan|quotation|quote)\b",
+    re.IGNORECASE,
+)
+# A real complaint about being answered, even when the subject is an invoice.
+_REPLY_DELAY_RE = re.compile(
+    r"\b(?:trả\s+lời|tra\s+loi|nghe\s+máy|nghe\s+may|chưa\s+ai|chua\s+ai|không\s+ai|khong\s+ai|hotline|zalo)\b"
+    r"|\b(?:chậm|cham|lâu|lau|chưa|chua|không|khong|chờ|cho|đợi|doi)\s+(?:\w+\s+){0,2}(?:phản\s+hồi|phan\s+hoi|hỗ\s+trợ|ho\s+tro)\b"
+    r"|\b(?:phản\s+hồi|phan\s+hoi|hỗ\s+trợ|ho\s+tro)\s+(?:\w+\s+){0,2}(?:chậm|cham|lâu|lau)\b",
+    re.IGNORECASE,
+)
+# "Hiện chưa có phản hồi mới về ABB-..." only says there is no new remark.
+_NO_NEW_REMARK_RE = re.compile(
+    r"\b(?:chưa|chua|không|khong)\s+có\s+(?:phản\s+hồi)\s+(?:(?:gì|nào|mới|thêm|cụ\s+thể)\s+)+(?:về|cho)\b",
+    re.IGNORECASE,
+)
+# "Tổ bảo trì A #118" names the customer's team; it says nothing about our service.
+_TEAM_NAME_RE = re.compile(r"\btổ\s+(bảo\s+trì)\s+(?:[A-ZĐ]\b|#)", re.IGNORECASE)
+
+
+def _is_off_theme_span(text, theme_name, start, end, mentions_invoice):
+    """True when a theme keyword does not address its theme (invoicing remark or a team's name)."""
+    if theme_name == "response_time" and mentions_invoice:
+        clause = _clause_for_span(text, start, end)
+        if _NO_NEW_REMARK_RE.search(clause):
+            return True
+        return bool(_INVOICE_RE.search(clause)) and not _REPLY_DELAY_RE.search(clause)
+    if theme_name == "service_coordination":
+        return any(m.start(1) <= start and end <= m.end(1) for m in _TEAM_NAME_RE.finditer(text))
+    return False
+
+
+def _clause_for_span(text, start, end):
+    before = text[:start]
+    after = text[end:]
+    prev_breaks = list(_CLAUSE_BREAK_RE.finditer(before))
+    win_start = prev_breaks[-1].end() if prev_breaks else 0
+    next_break = _CLAUSE_BREAK_RE.search(after)
+    win_end = end + next_break.start() if next_break else len(text)
+    return text[win_start:win_end]
+
+
 def scan_priority_only(text, config_dir=None):
     """Run deterministic priority keyword scan even when full analysis is held (DAT 03, ANL 05)."""
     text = text or ""
@@ -409,6 +529,14 @@ def scan_priority_only(text, config_dir=None):
     evidence = []
     for rule in priority_rules:
         spans = _find_all_spans(text, rule["keyword"])
+        if rule["rule_id"] == "P15" or rule["keyword"].strip().lower() == "dừng hoàn toàn":
+            filtered_spans = []
+            for start, end, quote in spans:
+                clause = _clause_for_span(text, start, end)
+                if _MAINTENANCE_STOP_CONTEXT_RE.search(clause):
+                    continue
+                filtered_spans.append((start, end, quote))
+            spans = filtered_spans
         if spans:
             priority_flags.append({
                 "rule_id": rule["rule_id"],
@@ -432,10 +560,10 @@ def scan_priority_only(text, config_dir=None):
 # to keep product context separate; these mentions are context only and never change a theme or a
 # sentiment. Patterns are case-insensitive and need word boundaries.
 PRODUCT_PATTERNS = [
-    ("model", r"(?:ABB|Baldor|Dodge|RBC|Italvibras|Vortex)[\s-]+(?:AC[SHQ]\s?-?\d{3}|M[23][A-Z]{2,3}|NEMA|SLEEVOIL|Tigear(?:-2)?|Maxum(?:\s+XTR)?|TBB-EED)"),
+    ("model", r"(?:ABB|Baldor|Dodge|RBC|Italvibras|Vortex)[\s-]+(?:AC[SHQ]\s?-?\d{3}|M[23][A-Z]{2,3}|NEMA|SLEEVOIL|Tigear(?:-2)?|Maxum(?:[\s-]+XTR)?|TBB-EED)"),
     ("model", r"AC[SHQ]\s?-?\d{3}"),                       # ABB drives: ACS580, ACH580, ACQ580
     ("model", r"M[23][A-Z]{2,3}"),                          # ABB LV motors: M2BAX, M3BP, M3AA, M2QA
-    ("model", r"Tigear(?:-2)?|Maxum(?:\s+XTR)?|TBB-EED"),  # Dodge gear units, ABB geared motors
+    ("model", r"Tigear(?:-2)?|Maxum(?:[\s-]+XTR)?|TBB-EED"),  # Dodge gear units, ABB geared motors
     ("brand", r"ABB|Baldor|Dodge|RBC|Italvibras|Vortex|MACHsense(?:-P)?"),
     ("efficiency", r"IE[1-5]"),
     ("rating", r"\d+(?:[.,]\d+)?\s?kW"),
@@ -472,6 +600,34 @@ def _strip_trailing_team_signature(text):
     return text[: m.start()] if m else text
 
 
+def _incident_resolved(clauses, negative_hints, positive_hints):
+    """True when the text says the incident was fixed and reports no open or new fault.
+
+    ``clauses`` is a list of (clause text, clause names the product). Any doubt returns False, so the
+    normal negative label stays: a missed complaint costs more than a missed "neutral".
+    """
+    resolved = False
+    for window, has_product in clauses:
+        if _FIX_VERB_RE.search(window):
+            if _FIX_NOT_DONE_RE.search(window):
+                return False
+            praised = _FIX_ACTOR_RE.search(window) and (
+                _FIX_PRAISE_RE.search(window) or _score_sentiment_window(window, [], positive_hints)[1] > 0
+            )
+            if not (_FIX_DONE_RE.search(window) or praised):
+                continue
+            resolved = True
+            done = _FIX_DONE_WORD_RE.search(window)
+            tail = window[done.end():] if done else ""
+            # "sửa xong máy kêu to" is a new fault; "sửa xong lỗi rò dầu" names the fixed one.
+            if tail and not _FAULT_NOUN_RE.search(tail) and _score_sentiment_window(tail, negative_hints, [])[0] > 0:
+                return False
+        elif resolved and has_product:
+            if _score_sentiment_window(_FAULT_NOUN_RE.sub(" ", window), negative_hints, [])[0] > 0:
+                return False
+    return resolved
+
+
 def analyze_text(text, config_dir=None):
     """Return rule-based priority flags, themes, exact evidence spans, and sentiment hint."""
     text = text or ""
@@ -483,11 +639,21 @@ def analyze_text(text, config_dir=None):
 
     priority_flags, evidence = scan_priority_only(analysis_text, config_dir=config_dir)
 
+    mentions_invoice = bool(_INVOICE_RE.search(analysis_text))
     themes = []
     for theme_name, keywords in theme_keywords.items():
         matched = False
         for kw in keywords:
             spans = _find_all_spans(analysis_text, kw)
+            if theme_name == "delivery_communication" and kw.strip().lower() == "trễ" and spans:
+                spans = [
+                    sp for sp in spans
+                    if _DELIVERY_CONTEXT_RE.search(_clause_for_span(analysis_text, sp[0], sp[1]))
+                ]
+            spans = [
+                sp for sp in spans
+                if not _is_off_theme_span(analysis_text, theme_name, sp[0], sp[1], mentions_invoice)
+            ]
             if spans:
                 matched = True
                 for start, end, quote in spans:
@@ -523,36 +689,69 @@ def analyze_text(text, config_dir=None):
 
     evidence.sort(key=lambda e: (e["start"], e["end"]))
 
-    # Per-aspect sentiment heuristic scoped to the clause containing each theme span
+    # Per-aspect sentiment heuristic scoped to the clause containing each theme span,
+    # plus propagation from a theme-less trailing clause to the nearest preceding theme
+    # within the same sentence (Bước 4E K3).
+    sent_break_re = re.compile(r"[.!?\n]+")
+    sub_clause_re = re.compile(
+        r"[,;]+|\b(?:nhưng|tuy\s+nhiên|tuy\s+vậy|song|mặc\s+dù|riêng|chỉ\s+tiếc|nhung|tuy\s+nhien|but)\b",
+        re.IGNORECASE,
+    )
+    theme_acc = {t: {"neg": 0, "pos": 0, "negated": 0} for t in themes}
+    theme_ev_spans = [e for e in evidence if e["type"] == "theme"]
+    incident_clauses = []
+
+    def _split_spans(txt_slice, base_off, rx):
+        parts = []
+        pos = 0
+        for m in rx.finditer(txt_slice):
+            if m.start() > pos:
+                parts.append((base_off + pos, base_off + m.start()))
+            pos = m.end()
+        if pos < len(txt_slice):
+            parts.append((base_off + pos, base_off + len(txt_slice)))
+        return parts
+
+    for s_start, s_end in _split_spans(analysis_text, 0, sent_break_re):
+        last_theme = None
+        for c_start, c_end in _split_spans(analysis_text[s_start:s_end], s_start, sub_clause_re):
+            window = analysis_text[c_start:c_end]
+            if not window.strip():
+                continue
+            clause_spans = [
+                e for e in theme_ev_spans
+                if e["start"] >= c_start and e["end"] <= c_end
+            ]
+            # Preserve order of appearance; nearest-to-end theme becomes last_theme for next clause
+            clause_themes = []
+            for e in sorted(clause_spans, key=lambda x: (x["end"], x["start"])):
+                if e["label"] not in clause_themes:
+                    clause_themes.append(e["label"])
+            incident_clauses.append((window, "reported_product_concern" in clause_themes))
+            c_counts = {}
+            wn, wp = _score_sentiment_window(window, negative_hints, positive_hints, c_counts)
+            if clause_themes:
+                for tname in clause_themes:
+                    if tname in theme_acc:
+                        theme_acc[tname]["neg"] += wn
+                        theme_acc[tname]["pos"] += wp
+                        theme_acc[tname]["negated"] += c_counts.get("negated", 0)
+                last_theme = clause_themes[-1]
+            elif last_theme and not _INVOICE_RE.search(window) and (wn > 0 or wp > 0 or c_counts.get("negated", 0) > 0):
+                theme_acc[last_theme]["neg"] += wn
+                theme_acc[last_theme]["pos"] += wp
+                theme_acc[last_theme]["negated"] += c_counts.get("negated", 0)
+
     aspect_sentiments = {}
-    # "rule": the clause around the theme had sentiment cues (or a negated cue), so the rule label
-    # is grounded and a model must not overwrite it. "fallback": no cue, defaults to neutral.
     aspect_basis = {}
     for theme_name in themes:
         if priority_flags and theme_name == "reported_product_concern":
             aspect_sentiments[theme_name] = "negative"
             aspect_basis[theme_name] = "rule"
             continue
-        theme_spans = [e for e in evidence if e["type"] == "theme" and e["label"] == theme_name]
-        local_neg = 0
-        local_pos = 0
-        local_counts = {}
-        seen_windows = set()
-        for sp in theme_spans:
-            before = analysis_text[: sp["start"]]
-            after = analysis_text[sp["end"] :]
-            prev_breaks = list(clause_break_re.finditer(before))
-            win_start = prev_breaks[-1].end() if prev_breaks else 0
-            next_break = clause_break_re.search(after)
-            win_end = sp["end"] + next_break.start() if next_break else len(analysis_text)
-            win_key = (win_start, win_end)
-            if win_key in seen_windows:
-                continue
-            seen_windows.add(win_key)
-            window = analysis_text[win_start:win_end]
-            wn, wp = _score_sentiment_window(window, negative_hints, positive_hints, local_counts)
-            local_neg += wn
-            local_pos += wp
+        acc = theme_acc[theme_name]
+        local_neg = acc["neg"]
+        local_pos = acc["pos"]
         aspect_basis[theme_name] = "rule"
         if local_neg > 0 and local_pos == 0:
             aspect_sentiments[theme_name] = "negative"
@@ -560,13 +759,23 @@ def analyze_text(text, config_dir=None):
             aspect_sentiments[theme_name] = "positive"
         elif local_pos > 0 and local_neg > 0:
             aspect_sentiments[theme_name] = "mixed"
-        elif local_counts.get("negated"):
-            # "giao hàng không trễ": the aspect is addressed without complaint -> neutral, never
-            # positive (ANL 03) and never the item's overall polarity.
+        elif acc["negated"] > 0:
             aspect_sentiments[theme_name] = "neutral"
         else:
             aspect_sentiments[theme_name] = "neutral"
             aspect_basis[theme_name] = "fallback"
+
+    # Bước 4E (K4): Sự cố đã xử lý xong, khách chỉ nhắc tới sự cố mà không còn phàn nàn thiết bị
+    # và không có cờ ưu tiên -> reported_product_concern = neutral (basis='rule' để mô hình không ghi đè).
+    if (
+        "reported_product_concern" in themes
+        and not priority_flags
+        and _incident_resolved(incident_clauses, negative_hints, positive_hints)
+        and not _INCIDENT_ONGOING_RE.search(analysis_text)
+        and not _EQUIPMENT_DIRECT_PRAISE_RE.search(analysis_text)
+    ):
+        aspect_sentiments["reported_product_concern"] = "neutral"
+        aspect_basis["reported_product_concern"] = "rule"
 
     if no_complaint and not themes and not priority_flags:
         sentiment_hint = "neutral"
@@ -593,6 +802,13 @@ def analyze_text(text, config_dir=None):
         "aspect_sentiments": aspect_sentiments,
         "aspect_sentiment_basis": aspect_basis,
         "sentiment_basis": sentiment_basis,
+        # Themes the model may not add: nothing in an invoicing remark supports them.
+        "model_blocked_themes": [
+            t for t, supported in (
+                ("quotation_clarity", _QUOTE_TERM_RE.search(analysis_text)),
+                ("response_time", _REPLY_DELAY_RE.search(analysis_text)),
+            ) if mentions_invoice and not supported and t not in themes
+        ],
         "no_complaint_statement": bool(no_complaint and not themes),
         "needs_review": needs_review,
         "needs_review_reason": needs_review_reason,

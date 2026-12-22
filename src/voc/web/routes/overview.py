@@ -1,6 +1,7 @@
 """Các route tổng quan, khám phá phản hồi và đánh giá chủ đề."""
 from http import HTTPStatus
 
+from ...store import _can_view_restricted
 from .. import adapters
 
 
@@ -16,7 +17,7 @@ def handle_item_detail(handler, query, user, rec_id):
     try:
         handler._send_json(HTTPStatus.OK, adapters.build_item_payload(handler.store, user["role"], rec_id))
     except KeyError as exc:
-        handler._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+        handler._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc.args[0])})
 
 
 def handle_summary(handler, query, user):
@@ -50,6 +51,14 @@ def handle_items(handler, query, user):
         limit=limit,
         offset=offset,
     )
+    if not _can_view_restricted(user["role"]):
+        redacted_msg = "[SEC 04: Nội dung chi tiết cần quyền Reviewer hoặc Administrator]"
+        for item in items:
+            item["text"] = redacted_msg
+            item["evidence"] = [
+                {**ev, "quote": ""} if isinstance(ev, dict) else ev
+                for ev in (item.get("evidence") or [])
+            ]
     handler._send_json(HTTPStatus.OK, {"items": items, "count": len(items), "role": user["role"]})
 
 

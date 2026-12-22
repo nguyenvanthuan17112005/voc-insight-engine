@@ -84,6 +84,14 @@ _GZIP_TEXT_EXTS = {".js", ".css", ".html", ".svg", ".json", ".map", ".txt"}
 _GZIP_CACHE: dict[tuple[str, int, int], bytes] = {}
 
 MAX_CSV_BUNDLE_FILES = 20
+# Request fields that handlers read as text. Anything else in them is the caller's mistake, not a server error.
+TEXT_FIELDS = (
+    "username", "password", "reason", "notes", "title", "decision", "status", "next_status", "review_status",
+    "review_note", "theme_name", "owner", "due_date", "review_date", "evidence_ref", "text", "question", "csv_text",
+    "schema", "schema_name", "filename", "source_name", "rating_scale", "record_id", "customer_key", "case_key",
+    "event_time", "channel", "outcome_note", "implementation_evidence", "decision_reason", "group_type", "batch_id",
+    "sentiment_hint", "adjudication_status", "preset", "sheet_url",
+)
 INTAKE_MANAGER_ROLES = set(REVIEWER_OR_ADMIN)
 
 
@@ -139,8 +147,22 @@ def _detect_csv_schema(csv_text, filename=""):
     raise ValueError(f"Không nhận diện được loại dữ liệu từ tiêu đề cột CSV ({filename or 'upload.csv'}).")
 
 
+def _normalize_csv_delimiter(csv_text):
+    """Rewrite ';' or tab separated files with commas: Excel on a Vietnamese Windows saves CSV with ';'."""
+    cleaned = (csv_text or "").lstrip("\ufeff") if isinstance(csv_text, str) else ""
+    first_line = cleaned.split("\n", 1)[0]
+    width = {sep: len(next(csv.reader([first_line], delimiter=sep), [])) for sep in (",", ";", "\t")}
+    best = max((";", "\t"), key=width.get)
+    if width[best] <= width[","]:
+        return csv_text
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(csv.reader(io.StringIO(cleaned, newline=""), delimiter=best))
+    return out.getvalue()
+
+
 def _prepare_csv_payload(csv_text, schema_name, filename="", rating_scale="0-10"):
     """Resolve 'auto' schema and convert raw Google Forms exports to survey_response CSV."""
+    csv_text = _normalize_csv_delimiter(csv_text)
     schema_name = (schema_name or "").strip()
     if schema_name in ("", "auto"):
         schema_name = _detect_csv_schema(csv_text, filename)
@@ -315,6 +337,9 @@ def make_handler(store, login_limiter=None):
                 raise ValueError("Dữ liệu JSON không hợp lệ.") from exc
             if not isinstance(data, dict):
                 raise ValueError("Nội dung yêu cầu phải là JSON object.")
+            for field in TEXT_FIELDS:
+                if data.get(field) is not None and not isinstance(data[field], str):
+                    raise ValueError(f"Trường '{field}' phải là chữ.")
             return data
 
         def _extract_token(self):
@@ -479,16 +504,22 @@ def make_handler(store, login_limiter=None):
             except PermissionError as exc:
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
             except KeyError as exc:
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+                # str(KeyError) wraps the message in quotes.
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc.args[0]) if exc.args else "Không tìm thấy."})
             except (ValueError, json.JSONDecodeError) as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            except Exception as exc:
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi máy chủ: {exc}"})
+            except RecursionError:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Dữ liệu JSON không hợp lệ."})
+            except Exception:
+                logging.exception("POST %s failed", path)
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Lỗi máy chủ nội bộ."})
 
     return VocRequestHandler
 
 
 class _ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    # The default backlog of 5 refuses connections when a few people open the app at the same moment.
+    request_queue_size = 128
     allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
 
     def server_bind(self):

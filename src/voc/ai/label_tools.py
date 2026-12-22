@@ -16,6 +16,7 @@ from ..rules import analyze_text, load_taxonomy
 from .local_model import LocalVocModel, enrich_with_model, load_cached
 from .training_data import (
     DEFAULT_TRAINING_DIR,
+    OUT_OF_SCOPE_NOTE,
     SELF_LABELED_FILE,
     SENTIMENTS,
     THEMES,
@@ -193,10 +194,13 @@ def generate_label_sheet(
 def _parse_label_row(row: dict, line_no: int) -> tuple[dict | None, str | None]:
     rid = (row.get("id") or f"dong-{line_no}").strip()
     split = (row.get("tap") or "").strip().lower()
-    themes = [t.strip() for t in (row.get("chu_de") or "").split(";") if t.strip()]
+    raw_themes = (row.get("chu_de") or "").strip()
+    raw_sents = (row.get("cam_xuc") or "").strip()
+    note = (row.get("ghi_chu") or "").strip().lower()
+    themes = [t.strip() for t in raw_themes.split(";") if t.strip()]
     sents = {}
     bad_parts = []
-    for part in (row.get("cam_xuc") or "").split(";"):
+    for part in raw_sents.split(";"):
         part_s = part.strip()
         if not part_s:
             continue
@@ -214,6 +218,16 @@ def _parse_label_row(row: dict, line_no: int) -> tuple[dict | None, str | None]:
     if split not in ("train", "test"):
         return None, f"Dòng {line_no} ({rid}): cột tap phải là 'train' hoặc 'test' (hiện là '{split}')."
     if not themes:
+        if not raw_sents and OUT_OF_SCOPE_NOTE in note:
+            return {
+                "record_id": rid,
+                "case_key": rid,
+                "tap": split,
+                "text": (row.get("cau_phan_hoi") or "").strip(),
+                "gold_themes": [],
+                "gold_aspect_sentiments": {},
+                "out_of_scope": True,
+            }, None
         return None, f"Dòng {line_no} ({rid}): chưa có chủ đề."
     if bad or missing:
         return None, f"Dòng {line_no} ({rid}): nhãn không hợp lệ {bad} / thiếu cảm xúc cho {missing}."
@@ -225,6 +239,7 @@ def _parse_label_row(row: dict, line_no: int) -> tuple[dict | None, str | None]:
         "text": (row.get("cau_phan_hoi") or "").strip(),
         "gold_themes": themes,
         "gold_aspect_sentiments": sents,
+        "out_of_scope": False,
     }, None
 
 
@@ -295,6 +310,7 @@ def check_label_sheet(csv_path: Path | str, training_dir: Path | str | None = No
     human_reviewed = 0
     ai_checked = 0
     unreviewed = 0
+    out_of_scope_count = 0
 
     with path.open(encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -315,9 +331,11 @@ def check_label_sheet(csv_path: Path | str, training_dir: Path | str | None = No
 
             # Kiểm tra nhãn nếu dòng đã được gán hoặc đã đánh dấu duyệt
             if mark in _REVIEWED_MARKS or mark == _AI_CHECKED_MARK or has_any_label:
-                _, err = _parse_label_row(row, line_no)
+                parsed, err = _parse_label_row(row, line_no)
                 if err:
                     errors.append(err)
+                elif parsed and parsed.get("out_of_scope"):
+                    out_of_scope_count += 1
 
     leakage = find_leakage(path, training_dir=training_dir)
     return {
@@ -326,6 +344,7 @@ def check_label_sheet(csv_path: Path | str, training_dir: Path | str | None = No
         "human_reviewed": human_reviewed,
         "ai_checked": ai_checked,
         "unreviewed": unreviewed,
+        "out_of_scope_count": out_of_scope_count,
         "valid": len(errors) == 0,
         "errors": errors,
         "leakage": {
@@ -440,15 +459,45 @@ def _train_holdout_model(
     return reloaded, stats
 
 
+def _sentiment_confusion_and_accuracy(records: list[dict], preds: list[dict]) -> tuple[dict, dict]:
+    """Ma trận nhầm lẫn cảm xúc 4x5 và tỷ lệ đúng cảm xúc trên các chủ đề tìm đúng."""
+    cols = ["positive", "negative", "mixed", "neutral", "missing_theme"]
+    cm = {s: {c: 0 for c in cols} for s in SENTIMENTS}
+    matched_total = 0
+    matched_correct = 0
+    for r, p in zip(records, preds):
+        gold_asp = r.get("gold_aspect_sentiments") or {}
+        pred_themes = set(p.get("themes") or [])
+        pred_asp = p.get("aspect_sentiments") or {}
+        for theme_name, gs in gold_asp.items():
+            if gs not in SENTIMENTS:
+                continue
+            if theme_name not in pred_themes:
+                cm[gs]["missing_theme"] += 1
+                continue
+            ps = (pred_asp.get(theme_name) or "neutral").strip().lower()
+            if ps not in SENTIMENTS:
+                ps = "neutral"
+            cm[gs][ps] += 1
+            matched_total += 1
+            if ps == gs:
+                matched_correct += 1
+    pct = round(100.0 * matched_correct / matched_total, 1) if matched_total else 0.0
+    return cm, {"correct": matched_correct, "total": matched_total, "pct": pct}
+
+
 def _render_eval_markdown(summary: dict) -> str:
     mode_label = "holdout-retrain (mô hình tạm đã loại sạch câu test)" if summary.get("holdout_retrain") else "production-model (mô hình đang lưu)"
+    split_name = summary.get("split", "test")
     lines = [
         f"# Kết quả đánh giá trên nhãn người duyệt ({date.today().isoformat()})",
         "",
         f"- **Phiếu đánh giá:** `{summary['csv_path']}`",
+        f"- **Tập đo (`split`):** `{split_name}`",
         f"- **Chế độ đo:** `{mode_label}`",
-        f"- **Số câu `tap=test` do người duyệt:** **{summary['evaluated_test_count']}** "
-        f"(bỏ qua `ai`: {summary['ignored_ai_count']}, `train` đã duyệt: {summary['ignored_train_count']}, chưa duyệt: {summary['ignored_unreviewed_count']})",
+        f"- **Số câu `tap={split_name}` tính F1:** **{summary['evaluated_test_count']}** "
+        f"(ngoài 6 chủ đề: {summary.get('out_of_scope_count', 0)}, bỏ qua `ai`: {summary['ignored_ai_count']}, "
+        f"tập còn lại đã duyệt: {summary['ignored_train_count']}, chưa duyệt: {summary['ignored_unreviewed_count']})",
     ]
     leak = summary.get("leakage") or {}
     lines.append(
@@ -500,6 +549,30 @@ def _render_eval_markdown(summary: dict) -> str:
             f"| {m['theme_min_f1']:.4f} | {m['aspect_sentiment_e2e_macro_f1']:.4f} |"
         )
     lines.append("")
+
+    for mode_name in ("rules_only", "model_only", "hybrid"):
+        m = summary["modes"][mode_name]
+        acc = m.get("matched_theme_sentiment_accuracy") or {}
+        lines.extend([
+            f"### Chi tiết cảm xúc `{mode_name}`",
+            f"- Tỷ lệ đúng cảm xúc trên chủ đề tìm đúng: **{acc.get('correct', 0)}/{acc.get('total', 0)} ({acc.get('pct', 0.0)}%)**",
+            f"- Câu ngoài 6 chủ đề bị gắn nhầm chủ đề: **{m.get('out_of_scope_false_positives', 0)}/{summary.get('out_of_scope_count', 0)}**",
+            "",
+            "| Cảm xúc | Support | F1 |",
+            "|---|---:|---:|",
+        ])
+        for s_name in SENTIMENTS:
+            s_row = (m.get("per_sentiment") or {}).get(s_name) or {}
+            lines.append(f"| `{s_name}` | {s_row.get('support', 0)} | {s_row.get('f1', 0.0):.4f} |")
+        lines.append("")
+        cm_s = m.get("sentiment_confusion") or {}
+        s_cols = ["positive", "negative", "mixed", "neutral", "missing_theme"]
+        lines.append("| Nhãn đúng \\ Dự đoán | " + " | ".join(s_cols) + " |")
+        lines.append("|---|" + "|".join(["---:"] * len(s_cols)) + "|")
+        for g in SENTIMENTS:
+            row_map = cm_s.get(g) or {}
+            lines.append(f"| `{g}` | " + " | ".join(str(row_map.get(c, 0)) for c in s_cols) + " |")
+        lines.append("")
 
     best_mode = summary["best_mode"]
     lines.append(f"## 3. F1 từng chủ đề của cấu hình tốt nhất (`{best_mode}`)")
@@ -556,8 +629,13 @@ def evaluate_human_labels(
     retrain_epochs: int = 250,
     include_visfd: bool = True,
     exclude_note: str = "câu do nhân viên viết",
+    split: str = "test",
 ) -> dict:
-    """Đo và so sánh rules_only, model_only, hybrid trên dòng tap=test do người duyệt."""
+    """Đo và so sánh rules_only, model_only, hybrid trên dòng tap=<split> do người duyệt."""
+    target_split = (split or "test").strip().lower()
+    if target_split not in ("train", "test"):
+        raise ValueError(f"split phải là 'train' hoặc 'test' (nhận '{split}').")
+
     path = Path(csv_path)
     if not path.exists():
         raise FileNotFoundError(f"Không tìm thấy tệp: {path}")
@@ -567,10 +645,11 @@ def evaluate_human_labels(
     out_file = Path(out_path) if out_path else (ROOT_DIR / "docs" / "evidence" / "BUOC_4A" / f"KET_QUA_{date.today().isoformat()}.md")
     out_file.parent.mkdir(parents=True, exist_ok=True)
 
-    test_human: list[dict] = []
-    all_test_template_keys: set[str] = set()
+    eval_records: list[dict] = []
+    out_of_scope_records: list[dict] = []
+    all_split_template_keys: set[str] = set()
     ignored_ai = 0
-    ignored_train = 0
+    ignored_other_split = 0
     ignored_unreviewed = 0
     excluded_by_note_count = 0
     errors: list[str] = []
@@ -582,8 +661,8 @@ def evaluate_human_labels(
             if not text:
                 continue
             row_tap = (row.get("tap") or "").strip().lower()
-            if row_tap == "test":
-                all_test_template_keys.add(template_key(text) or text.lower())
+            if row_tap == target_split:
+                all_split_template_keys.add(template_key(text) or text.lower())
             note = (row.get("ghi_chu") or "").strip().lower()
             if exclude_needle and exclude_needle in note:
                 excluded_by_note_count += 1
@@ -599,18 +678,21 @@ def evaluate_human_labels(
             if err:
                 errors.append(err)
                 continue
-            if parsed["tap"] != "test":
-                ignored_train += 1
+            if parsed["tap"] != target_split:
+                ignored_other_split += 1
                 continue
-            test_human.append(parsed)
+            if parsed.get("out_of_scope"):
+                out_of_scope_records.append(parsed)
+            else:
+                eval_records.append(parsed)
 
     if errors:
         raise ValueError("Phiếu gán nhãn có lỗi:\n" + "\n".join(errors))
 
     leakage = find_leakage(path, training_dir=tdir)
-    insufficient = len(test_human) < 50
+    insufficient = len(eval_records) < 50
     warning = (
-        f"chưa đủ dữ liệu để kết luận (cần >= 50 câu test do người duyệt, hiện có {len(test_human)} câu)."
+        f"chưa đủ dữ liệu để kết luận (cần >= 50 câu {target_split} do người duyệt, hiện có {len(eval_records)} câu)."
         if insufficient
         else ""
     )
@@ -618,9 +700,9 @@ def evaluate_human_labels(
     retrain_stats = None
     production_warning = ""
     if holdout_retrain:
-        if test_human:
+        if eval_records:
             model, retrain_stats = _train_holdout_model(
-                all_test_template_keys,
+                all_split_template_keys,
                 training_dir=tdir,
                 epochs=retrain_epochs,
                 include_visfd=include_visfd,
@@ -651,9 +733,9 @@ def evaluate_human_labels(
     modes_out: dict[str, dict] = {}
     preds_by_mode: dict[str, list[dict]] = {}
     for mode_name, fn in (("rules_only", predict_rules), ("model_only", predict_model), ("hybrid", predict_hybrid)):
-        preds = [fn(r["text"]) for r in test_human]
+        preds = [fn(r["text"]) for r in eval_records]
         preds_by_mode[mode_name] = preds
-        sc = score(test_human, fn) if test_human else {
+        sc = score(eval_records, fn) if eval_records else {
             "records": 0,
             "abstentions": 0,
             "theme_macro_f1": 0.0,
@@ -662,14 +744,19 @@ def evaluate_human_labels(
             "per_theme": {},
             "per_sentiment": {},
         }
-        ci = _cluster_bootstrap_ci(list(zip(test_human, preds)), THEMES, n_bootstrap=n_bootstrap) if test_human else {"low": 0.0, "high": 0.0, "clusters": 0, "n_bootstrap": n_bootstrap}
+        ci = _cluster_bootstrap_ci(list(zip(eval_records, preds)), THEMES, n_bootstrap=n_bootstrap) if eval_records else {"low": 0.0, "high": 0.0, "clusters": 0, "n_bootstrap": n_bootstrap}
         sc["ci_95"] = ci
-        sc["confusion_matrix"] = _theme_confusion_matrix(test_human, preds, THEMES)
+        sc["confusion_matrix"] = _theme_confusion_matrix(eval_records, preds, THEMES)
+        sent_cm, sent_acc = _sentiment_confusion_and_accuracy(eval_records, preds)
+        sc["sentiment_confusion"] = sent_cm
+        sc["matched_theme_sentiment_accuracy"] = sent_acc
+        oos_fp = sum(1 for r in out_of_scope_records if (fn(r["text"]).get("themes") or []))
+        sc["out_of_scope_false_positives"] = oos_fp
         modes_out[mode_name] = sc
 
     best_mode = max(("hybrid", "rules_only", "model_only"), key=lambda m: modes_out[m]["theme_macro_f1"])
     typical_errors = []
-    for r, p in zip(test_human, preds_by_mode[best_mode]):
+    for r, p in zip(eval_records, preds_by_mode[best_mode]):
         if set(r["gold_themes"]) != set(p.get("themes") or []):
             typical_errors.append({
                 "id": r["record_id"],
@@ -680,17 +767,18 @@ def evaluate_human_labels(
         if len(typical_errors) >= 10:
             break
 
-    theme_support = {t: sum(1 for r in test_human if t in r["gold_themes"]) for t in THEMES}
-    agreement = _compute_ai_human_agreement(test_human, sl_path)
+    theme_support = {t: sum(1 for r in eval_records if t in r["gold_themes"]) for t in THEMES}
+    agreement = _compute_ai_human_agreement(eval_records, sl_path)
 
     if insufficient:
-        recommendation = "Chưa đủ 50 câu test do người duyệt; giữ nguyên cấu hình hiện tại và tiếp tục gán nhãn."
+        recommendation = f"Chưa đủ 50 câu {target_split} do người duyệt; giữ nguyên cấu hình hiện tại và tiếp tục gán nhãn."
     else:
         recommendation = f"Cấu hình `{best_mode}` đạt F1 macro cao nhất ({modes_out[best_mode]['theme_macro_f1']:.4f}); cân nhắc dùng cấu hình này sau khi rà thêm 10 câu sai điển hình."
 
     summary = {
         "csv_path": str(path),
         "report_path": str(out_file),
+        "split": target_split,
         "holdout_retrain": holdout_retrain,
         "retrain_stats": retrain_stats,
         "leakage": {
@@ -699,11 +787,12 @@ def evaluate_human_labels(
             "clean_test_count": leakage["clean_test_count"],
         },
         "production_warning": production_warning,
-        "evaluated_test_count": len(test_human),
+        "evaluated_test_count": len(eval_records),
+        "out_of_scope_count": len(out_of_scope_records),
         "excluded_by_note_count": excluded_by_note_count,
         "exclude_note": exclude_note,
         "ignored_ai_count": ignored_ai,
-        "ignored_train_count": ignored_train,
+        "ignored_train_count": ignored_other_split,
         "ignored_unreviewed_count": ignored_unreviewed,
         "insufficient_data": insufficient,
         "warning": warning,

@@ -18,9 +18,16 @@ Tài liệu này dùng cho nhân viên gán nhãn kiểm tra trên phiếu CSV (
 ## 2. Nhãn cảm xúc (`cam_xuc`)
 
 - `positive`: Tích cực (khen, hài lòng, đáp ứng tốt).
-- `negative`: Tiêu cực (phàn nàn, trễ, thiếu, lỗi, chưa đạt).
+- `negative`: Tiêu cực (phàn nàn, trễ, thiếu, lỗi, chưa đạt, đang gặp sự cố hoặc sự cố chưa xử lý xong).
+- `mixed`: Hỗn hợp (cùng một chủ đề nhưng vừa khen vừa chê, ví dụ *"Giao hàng đúng hẹn nhưng đóng gói cẩu thả."* → `delivery_communication=mixed`).
 - `neutral`: Trung tính (nêu thông tin, hỏi đáp bình thường, không khen/chê).
-- *(Khi một khía cạnh vừa khen vừa chê trong cùng ý có thể dùng `mixed`.)*
+
+### Quy tắc bổ sung khi phân biệt nhãn
+
+1. **Sự cố đã xử lý xong, khách không phàn nàn thiết bị → `neutral`:** Nếu khách chỉ nhắc tới sự cố đã được xử lý xong và khen nhân viên xử lý, phần `reported_product_concern` là `neutral` (ví dụ *"Kỹ thuật viên khắc phục lỗi quạt gió nhanh và lịch sự."* → `reported_product_concern=neutral`, `service_coordination=positive`).
+2. **Kể sự việc rõ ràng là xấu dù không có từ chê → `negative`:** Nếu nội dung mô tả tình huống bất lợi rõ ràng như sai thông số, thiếu tài liệu hoặc giao nhầm, vẫn gán `negative` (ví dụ *"Bản vẽ gửi kèm không khớp với mã hàng đặt mua."* → `product_documentation=negative`).
+3. **Phân biệt `"sửa nhanh"` và `response_time`:** `"Sửa nhanh"` là khen dịch vụ (`service_coordination=positive`); `response_time` chỉ dùng cho tốc độ trả lời khách qua điện thoại, email, Zalo hoặc hotline (ví dụ *"Kỹ thuật viên sửa nhanh, xử lý gọn trong buổi sáng."* → `service_coordination=positive`).
+4. **Câu không thuộc 6 chủ đề:** Để trống cả `chu_de` lẫn `cam_xuc`, điền ghi chú `không thuộc 6 chủ đề` (ví dụ *"Nhờ xuất lại hóa đơn VAT tháng trước giúp bên mình."* → `chu_de` trống, `cam_xuc` trống, `ghi_chu=không thuộc 6 chủ đề`).
 
 ## 3. Cách điền vào phiếu CSV
 
@@ -44,3 +51,7 @@ $env:PYTHONPATH="src"; python -m voc.cli label-check data\training\phieu_gan_nha
 # 2. Đo và so sánh 3 cấu hình (rules_only, model_only, hybrid) trên tập test do người duyệt
 $env:PYTHONPATH="src"; python -m voc.cli eval-human data\training\phieu_gan_nhan_300.csv
 ```
+
+## Lưu ý khi viết báo cáo
+
+Đây là câu do sinh viên soạn (có AI hỗ trợ gợi ý câu và nhãn) và tự duyệt nhãn, không phải phản hồi thật của khách hàng Song Nhật. Số đo trên bộ này chỉ dùng để so sánh các cách làm, không dùng để nghiệm thu AT 01/AT 02.

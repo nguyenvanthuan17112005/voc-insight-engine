@@ -11,11 +11,11 @@ MAX_REPORT_INPUT_TOKENS = 24000
 
 THEME_VN_LABELS = {
     "response_time": "Thời gian phản hồi",
-    "quotation_clarity": "Rõ ràng báo giá",
-    "delivery_communication": "Thông tin giao hàng",
-    "product_documentation": "Tài liệu sản phẩm",
-    "service_coordination": "Phối hợp dịch vụ",
-    "reported_product_concern": "Vấn đề sản phẩm được phản ánh",
+    "quotation_clarity": "Độ rõ ràng báo giá",
+    "delivery_communication": "Trao đổi giao hàng & tiến độ",
+    "product_documentation": "Tài liệu kỹ thuật sản phẩm",
+    "service_coordination": "Điều phối dịch vụ & kỹ thuật",
+    "reported_product_concern": "Phản ánh về sản phẩm / thiết bị",
     "spam": "Tin rác / không liên quan",
 }
 
@@ -51,7 +51,7 @@ def deidentify_paraphrase(item):
     themes = item.get("themes") or []
     theme_str = ", ".join(THEME_VN_LABELS.get(t, t) for t in themes) if themes else "nội dung chưa phân loại chủ đề"
     sent = (item.get("sentiment_hint") or "neutral").strip().lower()
-    sent_vn = {"negative": "tiêu cực", "positive": "tích cực", "mixed": "hỗn hợp", "neutral": "trung lập"}.get(sent, sent)
+    sent_vn = {"negative": "tiêu cực", "positive": "tích cực", "mixed": "hỗn hợp", "neutral": "trung tính"}.get(sent, sent)
     pflags = item.get("priority_flags") or []
     priority_note = f"; có gắn cờ rà soát ưu tiên ({', '.join(f['rule_id'] for f in pflags)})" if pflags else ""
     channel = (item.get("channel") or "không rõ kênh").strip()
@@ -298,12 +298,13 @@ def build_structured_report(
     }
 
 
-def redact_structured_report_for_role(structured, role):
+def redact_structured_report_for_role(structured, role, restricted_ids=None):
     """Re-apply SEC 04 / INS 03 masking to structured report based on caller's current role."""
     if not isinstance(structured, dict) or not structured:
         return {}
     allow_quotes = _can_view_exact_quotes(role)
     cloned = json.loads(json.dumps(structured, ensure_ascii=False))
+    restricted_set = {str(r).strip() for r in (restricted_ids or ()) if str(r).strip()}
     if not allow_quotes:
         if isinstance(cloned.get("disclosure_summary"), dict):
             cloned["disclosure_summary"]["quote_preview_allowed"] = False
@@ -316,13 +317,64 @@ def redact_structured_report_for_role(structured, role):
                     claim["aggregate_ref"]["count"] = None
                     claim["aggregate_ref"]["share_pct"] = None
                     claim["aggregate_ref"]["distinct_customers"] = None
+            elif restricted_set:
+                claim["evidence_spans"] = [
+                    sp for sp in (claim.get("evidence_spans") or [])
+                    if str(sp.get("record_id") or "").strip() not in restricted_set
+                ]
+                claim["counter_examples"] = [
+                    sp for sp in (claim.get("counter_examples") or [])
+                    if str(sp.get("record_id") or "").strip() not in restricted_set
+                ]
             for sp in (claim.get("evidence_spans") or []) + (claim.get("counter_examples") or []):
                 sp["quote"] = "[SEC 04: Trích dẫn nguyên văn bị ẩn - xem paraphrase ẩn danh]"
                 sp["quote_redacted"] = True
+        if restricted_set:
+            cloned["priority_issue_list"] = [
+                p for p in (cloned.get("priority_issue_list") or [])
+                if str(p.get("record_id") or "").strip() not in restricted_set
+            ]
+            if isinstance(cloned.get("claims"), list):
+                cloned["claims"] = [
+                    cl for cl in cloned["claims"]
+                    if str(cl.get("record_id") or cl.get("evidence_ref") or "").strip() not in restricted_set
+                ]
         for p in cloned.get("priority_issue_list") or []:
             p["quote"] = "[SEC 04: Ẩn nguyên văn]"
             p["quote_redacted"] = True
     return cloned
+
+
+def report_claims(structured):
+    """Flatten a structured report's claims for exports: statement plus the records that back or contradict it."""
+    structured = structured if isinstance(structured, dict) else {}
+
+    def record_ids(spans):
+        return list(dict.fromkeys(str(sp.get("record_id") or "") for sp in spans or [] if sp.get("record_id")))
+
+    claims = [
+        {
+            "claim_id": cl.get("claim_id") or f"CLM-{idx:02d}",
+            "theme_name": cl.get("theme_name") or "",
+            "text": cl.get("statement") or "",
+            "evidence": record_ids(cl.get("evidence_spans")),
+            "counter": record_ids(cl.get("counter_examples")),
+        }
+        for idx, cl in enumerate(structured.get("customer_allegations") or [], start=1)
+    ]
+    if claims:
+        return claims
+    # Reports stored before report-v2 kept a flat `claims` list.
+    return [
+        {
+            "claim_id": cl.get("claim_id") or f"CLM-{idx:02d}",
+            "theme_name": cl.get("theme_name") or "",
+            "text": cl.get("text") or cl.get("statement") or "",
+            "evidence": [ref for ref in [cl.get("evidence_ref") or cl.get("record_id")] if ref and ref != "aggregate"],
+            "counter": [],
+        }
+        for idx, cl in enumerate(structured.get("claims") or [], start=1)
+    ]
 
 
 def verify_report_grounding(report, permitted_items, summary_ref):

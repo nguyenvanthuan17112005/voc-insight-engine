@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CalendarClock, CheckCircle2, Loader2, PauseCircle, Star, X, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export type DecisionKind = "accepted" | "deferred" | "rejected" | "outcome_reviewed";
+export type DecisionKind = "accepted" | "deferred" | "rejected" | "implemented" | "outcome_reviewed";
 
 export interface DecisionTarget {
   actionId: string;
@@ -40,9 +40,9 @@ const COPY: Record<
     field: "Lý do tiếp nhận",
     placeholder: "Ví dụ: Phản ánh lặp lại ở 3 chi nhánh trong tháng 11, ảnh hưởng trực tiếp tới khách hàng dự án.",
     confirm: "Tiếp nhận",
-    icon: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
+    icon: <CheckCircle2 className="h-4 w-4 text-brand-ink" />,
     confirmCls:
-      "border-emerald-600 bg-emerald-700 text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950",
+      "border-emerald-600 bg-brand text-on-brand hover:bg-brand-hover dark:border-emerald-500",
   },
   deferred: {
     title: "Tạm hoãn đề xuất",
@@ -58,9 +58,18 @@ const COPY: Record<
     field: "Lý do từ chối",
     placeholder: "Ví dụ: Trùng với đề xuất đã triển khai trước đó.",
     confirm: "Từ chối",
-    icon: <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />,
+    icon: <XCircle className="h-4 w-4 text-danger-ink" />,
     confirmCls:
       "border-rose-600 bg-rose-600 text-white hover:bg-rose-700 dark:border-rose-500 dark:bg-rose-500 dark:text-zinc-950",
+  },
+  implemented: {
+    title: "Xác nhận đã triển khai",
+    field: "Bằng chứng / ghi chú triển khai",
+    placeholder: "Ví dụ: Đã cập nhật quy trình phản hồi trong 24h tại tổ CSKH.",
+    confirm: "Xác nhận triển khai",
+    icon: <CheckCircle2 className="h-4 w-4 text-brand-ink" />,
+    confirmCls:
+      "border-emerald-600 bg-brand text-on-brand hover:bg-brand-hover dark:border-emerald-500",
   },
   outcome_reviewed: {
     title: "Đánh giá kết quả sau triển khai",
@@ -124,12 +133,15 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
   const copy = decision ? COPY[decision] : null;
   const trimmed = text.trim();
   const needsDate = decision === "deferred";
-  const minChars = decision === "outcome_reviewed" ? 1 : MIN_REASON_CHARS;
+  const isEvidenceKind = decision === "outcome_reviewed" || decision === "implemented";
+  const minChars = isEvidenceKind ? 1 : MIN_REASON_CHARS;
   const textError =
     trimmed.length < minChars
-      ? decision === "outcome_reviewed"
-        ? "Cần ghi bằng chứng kết quả (INS 07)."
-        : `Cần ghi lý do tối thiểu ${MIN_REASON_CHARS} ký tự (INS 06).`
+      ? decision === "implemented"
+        ? "Cần ghi bằng chứng hoặc ghi chú triển khai (INS 07)."
+        : decision === "outcome_reviewed"
+          ? "Cần ghi bằng chứng kết quả (INS 07)."
+          : `Cần ghi lý do tối thiểu ${MIN_REASON_CHARS} ký tự (INS 06).`
       : "";
   const dateError = needsDate
     ? !/^\d{4}-\d{2}-\d{2}$/.test(reviewDate)
@@ -145,14 +157,11 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
     setTouched(true);
     if (!decision || invalid || busy) return;
     const payload: DecisionPayload = { decision };
-    if (decision === "outcome_reviewed") payload.outcome_note = trimmed;
+    if (isEvidenceKind) payload.outcome_note = trimmed;
     else payload.reason = trimmed;
     if (needsDate) payload.review_date = reviewDate;
     onConfirm(payload);
   };
-
-  const fieldCls =
-    "w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:ring-2 focus:ring-emerald-500/30 dark:bg-zinc-950 dark:text-zinc-100";
 
   return (
     <AnimatePresence>
@@ -173,17 +182,17 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
             initial={{ y: 12, opacity: 0, scale: 0.98 }}
             animate={{ y: 0, opacity: 1, scale: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
             exit={{ y: 8, opacity: 0, transition: { duration: 0.15 } }}
-            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#0E1117]"
+            className="w-full max-w-lg rounded-2xl border border-line bg-white shadow-2xl dark:bg-[#0E1117]"
             onClick={(e) => e.stopPropagation()}
           >
             <form onSubmit={submit} noValidate>
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-zinc-800">
+              <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
                 <div className="min-w-0">
-                  <h2 id="decision-title" className="flex items-center gap-2 font-display text-base font-bold text-slate-900 dark:text-zinc-50">
+                  <h2 id="decision-title" className="ui-title flex items-center gap-2">
                     {copy.icon}
                     {copy.title}
                   </h2>
-                  <p className="mt-1 truncate text-xs text-slate-500 dark:text-zinc-400" title={target.title}>
+                  <p className="mt-1 truncate text-xs text-soft" title={target.title}>
                     #{target.actionId} · {target.title}
                     {target.owner ? ` · Phụ trách: ${target.owner}` : ""}
                   </p>
@@ -202,7 +211,7 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
               <div className="space-y-4 px-5 py-4">
                 <div>
                   <div className="mb-1 flex items-center justify-between">
-                    <label htmlFor="decision-text" className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                    <label htmlFor="decision-text" className="text-xs font-semibold text-soft">
                       {copy.field} <span className="text-rose-600">*</span>
                     </label>
                     <span className="text-[11px] tabular-nums text-slate-400">
@@ -220,13 +229,13 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                     placeholder={copy.placeholder}
                     aria-invalid={touched && Boolean(textError)}
                     aria-describedby="decision-text-help"
-                    className={`${fieldCls} resize-y ${
-                      touched && textError ? "border-rose-400 dark:border-rose-700" : "border-slate-200 dark:border-zinc-800"
+                    className={`ui-field w-full resize-y ${
+                      touched && textError ? "border-rose-400 dark:border-rose-700" : "border-line"
                     }`}
                   />
                   <p
                     id="decision-text-help"
-                    className={`mt-1 text-[11px] ${touched && textError ? "text-rose-600 dark:text-rose-400" : "text-slate-500 dark:text-zinc-400"}`}
+                    className={`mt-1 text-[11px] ${touched && textError ? "text-danger-ink" : "text-soft"}`}
                   >
                     {touched && textError
                       ? textError
@@ -238,7 +247,7 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
 
                 {needsDate && (
                   <div>
-                    <label htmlFor="decision-date" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                    <label htmlFor="decision-date" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-soft">
                       <CalendarClock className="h-3.5 w-3.5" /> Ngày review lại <span className="text-rose-600">*</span>
                     </label>
                     <input
@@ -248,8 +257,8 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                       value={reviewDate}
                       onChange={(e) => setReviewDate(e.target.value)}
                       aria-invalid={touched && Boolean(dateError)}
-                      className={`${fieldCls} ${
-                        touched && dateError ? "border-rose-400 dark:border-rose-700" : "border-slate-200 dark:border-zinc-800"
+                      className={`ui-field w-full ${
+                        touched && dateError ? "border-rose-400 dark:border-rose-700" : "border-line"
                       }`}
                     />
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -262,13 +271,13 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                           key={q.days}
                           type="button"
                           onClick={() => setReviewDate(localIsoDate(q.days))}
-                          className="cursor-pointer rounded-full border border-slate-200 px-2.5 py-0.5 text-[11px] text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                          className="cursor-pointer rounded-full border border-line px-2.5 py-0.5 text-[11px] text-soft transition hover:border-slate-300 hover:bg-inset"
                         >
                           {q.label}
                         </button>
                       ))}
                     </div>
-                    {touched && dateError && <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">{dateError}</p>}
+                    {touched && dateError && <p className="mt-1 text-[11px] text-danger-ink">{dateError}</p>}
                   </div>
                 )}
 
@@ -279,15 +288,15 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-slate-200/80 px-5 py-3.5 dark:border-zinc-800">
-                <Button type="button" size="sm" onClick={onCancel} disabled={busy} className="rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none">
+              <div className="flex justify-end gap-2 border-t border-line px-5 py-3.5">
+                <Button type="button" size="sm" onClick={onCancel} disabled={busy}>
                   Hủy
                 </Button>
                 <Button
                   type="submit"
                   size="sm"
                   disabled={busy || (touched && invalid)}
-                  className={`rounded-lg font-sans text-xs font-semibold normal-case tracking-normal shadow-none ${copy.confirmCls}`}
+                  className={`${copy.confirmCls}`}
                 >
                   {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {copy.confirm}

@@ -74,7 +74,7 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
     setBusy("retrain");
     try {
       const res = await apiRequest<any>("/api/ai/local-model/retrain", role, { method: "POST" });
-      onToast?.(`Đã train lại mô hình trong ${res.train_seconds} giây.`);
+      onToast?.(`Đã huấn luyện lại mô hình trong ${res.train_seconds} giây.`);
       await load();
     } catch (e: any) {
       onToast?.(`Lỗi khi train: ${e?.message || e}`);
@@ -91,8 +91,8 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
         <div className="flex w-full flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <BrainCircuit className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <CardTitle className="font-sans text-[15px] font-semibold normal-case tracking-normal">Mô hình AI cục bộ</CardTitle>
+              <BrainCircuit className="h-4 w-4 text-brand-ink" />
+              <CardTitle>Mô hình AI cục bộ</CardTitle>
               {status && (
                 <Badge variant={status.enabled && status.trained ? "positive" : "neutral"}>
                   {!status.trained ? "Chưa train" : status.enabled ? "Đang bật" : "Đang tắt"}
@@ -109,68 +109,72 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
                 size="sm"
                 onClick={toggle}
                 disabled={!status?.trained || busy !== ""}
-                className="rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none"
-              >
+>
                 {busy === "toggle" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {status?.enabled ? "Tắt" : "Bật"}
               </Button>
-              <Button
+              <Button variant="primary"
                 size="sm"
                 onClick={retrain}
                 disabled={busy !== ""}
-                className="rounded-lg border-emerald-600 bg-emerald-700 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
-              >
+>
                 {busy === "retrain" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                Train lại
+                Huấn luyện lại
               </Button>
             </div>
           )}
         </div>
       </CardHeader>
       <CardContent>
-        {error && <div className="text-xs text-rose-600 dark:text-rose-400">{error}</div>}
+        {error && <div className="text-xs text-danger-ink">{error}</div>}
         {status && (
-          <div className="space-y-3 text-xs text-slate-600 dark:text-zinc-300">
+          <div className="space-y-3 text-xs text-soft">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
-                { label: "Lần train gần nhất", val: status.trained_at ? formatDateTimeVn(status.trained_at) : "—" },
-                { label: "Bản ghi train", val: status.data?.train_records ?? status.train_records ?? "—" },
+                { label: "Huấn luyện gần nhất", val: status.trained_at ? formatDateTimeVn(status.trained_at) : "—" },
+                { label: "Phản hồi đã học", val: status.data?.train_records ?? status.train_records ?? "—" },
                 { label: "Nhãn từ kiểm duyệt", val: status.data?.human_review_records ?? 0 },
                 { label: "Nhãn mới chờ học", val: status.human_review_records_available ?? 0 },
               ].map((x) => (
-                <div key={x.label} className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/50">
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">{x.label}</div>
-                  <div className="mt-0.5 font-semibold tabular-nums text-slate-900 dark:text-zinc-100">{x.val}</div>
+                <div key={x.label} className="rounded-lg border border-line bg-inset p-2.5">
+                  <div className="text-[11px] text-soft">{x.label}</div>
+                  <div className="mt-0.5 font-semibold tabular-nums text-ink">{x.val}</div>
                 </div>
               ))}
             </div>
             {evalRows.length > 0 && (
-              <table className="w-full border-collapse text-xs">
+              <div className="scroll-thin overflow-x-auto" tabIndex={0} role="region" aria-label="Kết quả đo mô hình, cuộn ngang để xem thêm"><table className="ui-table">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                    <th className="p-2">Cách phân loại (tập test)</th>
-                    <th className="p-2 text-right">F1 chủ đề</th>
-                    <th className="p-2 text-right">F1 cảm xúc</th>
-                    <th className="p-2 text-right">Không gán được</th>
+                  <tr>
+                    <th>Cách phân loại (tập mỗi câu một chủ đề)</th>
+                    <th className="text-right">F1 chủ đề</th>
+                    <th className="text-right">F1 cảm xúc</th>
+                    <th className="text-right">Không gán được</th>
                   </tr>
                 </thead>
                 <tbody>
                   {evalRows.map(([k, r]) => (
-                    <tr key={k} className={`border-b border-slate-100 dark:border-slate-800/70 ${k === "hybrid" ? "font-semibold text-slate-900 dark:text-zinc-100" : ""}`}>
-                      <td className="p-2">{EVAL_LABELS[k] || k}</td>
-                      <td className="p-2 text-right tabular-nums">{pct(r.theme_macro_f1)}</td>
-                      <td className="p-2 text-right tabular-nums">{pct(r.aspect_sentiment_e2e_macro_f1)}</td>
-                      <td className="p-2 text-right tabular-nums">
+                    <tr key={k} className={`border-b border-line ${k === "hybrid" ? "font-semibold text-ink" : ""}`}>
+                      <td>{EVAL_LABELS[k] || k}</td>
+                      <td className="text-right tabular-nums">{pct(r.theme_macro_f1)}</td>
+                      <td className="text-right tabular-nums">{pct(r.aspect_sentiment_e2e_macro_f1)}</td>
+                      <td className="text-right tabular-nums">
                         {r.abstentions}/{r.records}
                       </td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
-            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
+            {evalRows.length > 0 && (
+              <p className="text-xs leading-relaxed text-ink">
+                Tập đo này chỉ gắn một chủ đề cho mỗi câu, còn “Luật + mô hình” tách nhiều ý trong một câu. Ý tìm thêm bị tính là
+                sai, nên điểm ở đây chưa phản ánh đúng cách đang dùng. Cần đo lại trên bộ câu gắn nhiều chủ đề do người duyệt.
+              </p>
+            )}
+            <p className="text-[11px] leading-relaxed text-soft">
               Số liệu đo trên dữ liệu tổng hợp của nhóm, chưa phải dữ liệu thật của Song Nhật — chỉ dùng để so sánh các cách
-              phân loại, không dùng để nghiệm thu AT 01/AT 02. Mỗi lần nhân viên sửa hoặc duyệt nhãn, bấm “Train lại” để mô hình
+              phân loại, không dùng để nghiệm thu AT 01/AT 02. Mỗi lần nhân viên sửa hoặc duyệt nhãn, bấm “Huấn luyện lại” để mô hình
               học thêm.
             </p>
           </div>

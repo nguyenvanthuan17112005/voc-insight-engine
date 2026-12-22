@@ -59,9 +59,9 @@ class WebAppTests(unittest.TestCase):
         self.thread.join(timeout=2)
         self.tmp.cleanup()
 
-    def _request(self, method, path, payload=None, role="admin"):
+    def _request(self, method, path, payload=None, role="admin", headers=None):
         data = None
-        headers = {}
+        headers = dict(headers or {})
         if role:
             headers["Authorization"] = f"Bearer {self._tokens[role]}"
         if payload is not None:
@@ -163,17 +163,19 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(q_res["created_items"][0]["status"], "quarantined")
         self.assertEqual(q_res["created_items"][0]["quarantine_reason"], "empty_text_no_rating")
 
-        status, wh = self._request(
-            "POST",
-            "/api/webhook",
-            {
-                "data": {
-                    "id": "fb_101",
-                    "personId": "C888",
-                    "data": {"q_score": 9, "q_comment": "Báo giá rõ ràng, phản hồi nhanh."},
-                }
-            },
-        )
+        with patch.dict(os.environ, {"VOC_WEBHOOK_TOKEN": "test-webhook-token"}):
+            status, wh = self._request(
+                "POST",
+                "/api/webhook",
+                {
+                    "data": {
+                        "id": "fb_101",
+                        "personId": "C888",
+                        "data": {"q_score": 9, "q_comment": "Báo giá rõ ràng, phản hồi nhanh."},
+                    }
+                },
+                headers={"X-Webhook-Token": "test-webhook-token"},
+            )
         self.assertEqual(status, 201)
         self.assertEqual(wh["manifest"]["accepted"], 1)
 
@@ -290,6 +292,14 @@ class WebAppTests(unittest.TestCase):
             role="analyst",
         )
         self.assertEqual(status, 201)
+        # H6: proposed -> accepted -> completed
+        status, _ = self._request(
+            "POST",
+            f"/api/actions/{action['id']}/status",
+            {"status": "accepted", "reason": "Xác nhận tiếp nhận đề xuất xử lý"},
+            role="reviewer",
+        )
+        self.assertEqual(status, 200)
         status, updated_action = self._request(
             "POST",
             f"/api/actions/{action['id']}/status",

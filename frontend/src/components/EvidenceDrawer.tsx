@@ -1,23 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, CheckCircle2, Copy, Sparkles, X, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Edit3, Sparkles, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HandlingPanel } from "@/components/HandlingPanel";
 import { HighlightSpan } from "@/components/HighlightSpan";
 import { displayOrUnknown, formatKw, sentVariant } from "@/lib/api";
 import { CHANNEL_LABEL, SOURCE_KIND_LABEL, formatCustomerLabel, humanizeBackendText, label } from "@/lib/labels";
 import { sentimentLabelVi, stageLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
-import type { FeedbackItem } from "@/types/voc";
+import type { FeedbackItem, RoleType } from "@/types/voc";
 
 interface EvidenceDrawerProps {
   item: FeedbackItem | null;
   onClose: () => void;
   onCopyId: (id: string) => void;
+  role: RoleType;
+  onAssigned: (recordId: string) => void;
+  onGoReports: () => void;
+  onEditLabels?: (recordId: string) => void;
 }
-
-const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
 
 function formatDateTimeVi(raw: string): string {
   const s = String(raw || "");
@@ -41,7 +43,7 @@ function attributionLabelVi(val: string): string {
   return map[val] || val;
 }
 
-export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGoReports, onEditLabels }: EvidenceDrawerProps) {
   const [activeAspectIdx, setActiveAspectIdx] = useState(0);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
@@ -94,7 +96,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
   const renderStagePill = (it: FeedbackItem) => {
     if (it.label_stage === "reviewed" || it.label_stage === "approved") {
       return (
-        <Badge variant="positive" className={`${pillBadge} gap-1`}>
+        <Badge variant="positive" className="gap-1">
           <CheckCircle2 className="h-3 w-3" />
           Nhân viên đã xác nhận ({stageLabelVi(it.label_stage)})
         </Badge>
@@ -102,14 +104,14 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
     }
     if (it.label_stage === "rejected") {
       return (
-        <Badge variant="negative" className={`${pillBadge} gap-1`}>
+        <Badge variant="negative" className="gap-1">
           <XCircle className="h-3 w-3" />
           Đã từ chối
         </Badge>
       );
     }
     return (
-      <Badge variant={it.needs_review ? "mixed" : "neutral"} className={`${pillBadge} gap-1`}>
+      <Badge variant={it.needs_review ? "mixed" : "neutral"} className="gap-1">
         <Sparkles className="h-3 w-3" />
         {it.needs_review ? "Kết quả AI · Chờ kiểm duyệt" : "Kết quả phân tích AI"}
       </Badge>
@@ -136,17 +138,17 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
             initial={{ x: 40, opacity: 0.8 }}
             animate={{ x: 0, opacity: 1, transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] } }}
             exit={{ x: 40, opacity: 0, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-            className="h-full w-full max-w-xl overflow-y-auto border-l border-slate-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-[#0E1117]"
+            className="h-full w-full max-w-xl overflow-y-auto border-l border-line bg-white p-6 shadow-2xl dark:bg-[#0E1117]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="mb-5 flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-zinc-800">
+            <div className="mb-5 flex items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <div className="text-xs font-semibold text-brand-ink">
                   {VI_WORKSPACE.evidence.eyebrow}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <h3 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-zinc-50">
+                  <h3 className="font-display text-lg font-bold tracking-tight text-ink">
                     {item.record_id}
                   </h3>
                   <button
@@ -164,8 +166,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
               <Button
                 size="sm"
                 onClick={onClose}
-                className="rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none"
-              >
+>
                 <X className="h-3.5 w-3.5" /> {VI_WORKSPACE.evidence.close}
               </Button>
             </div>
@@ -180,25 +181,25 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
               const hasCust = Boolean(custLabel);
               const hasProd = prodVal !== "Chưa rõ";
               return (
-                <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/75 p-4 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+                <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-line bg-inset p-4 text-xs">
                   {!hasCase && !hasCust && !hasProd ? (
-                    <div className="col-span-2 text-slate-600 dark:text-zinc-300">
+                    <div className="col-span-2 text-soft">
                       Chưa liên kết vụ việc / sản phẩm
                     </div>
                   ) : (
                     <>
                       {hasCase && (
                         <div>
-                          <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.caseId}</span>{" "}
-                          <strong className="text-slate-900 dark:text-zinc-100">{caseVal}</strong>
+                          <span className="text-soft">{VI_WORKSPACE.evidence.caseId}</span>{" "}
+                          <strong className="text-ink">{caseVal}</strong>
                         </div>
                       )}
                       {hasCust && (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.customer}</span>{" "}
+                          <span className="text-soft">{VI_WORKSPACE.evidence.customer}</span>{" "}
                           <strong
                             title={custRaw}
-                            className="cursor-help text-slate-900 underline decoration-dotted underline-offset-2 dark:text-zinc-100"
+                            className="cursor-help text-ink underline decoration-dotted underline-offset-2"
                           >
                             {custLabel}
                           </strong>
@@ -207,7 +208,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                             onClick={() => onCopyId(custRaw)}
                             title={`Sao chép mã khách hàng (${custRaw})`}
                             aria-label={`Sao chép mã khách hàng ${custRaw}`}
-                            className="cursor-pointer rounded p-0.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                            className="cursor-pointer rounded p-0.5 text-soft hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                           >
                             <Copy className="h-3 w-3" />
                           </button>
@@ -215,27 +216,27 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                       )}
                       {hasProd && (
                         <div>
-                          <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.product}</span>{" "}
-                          <strong className="text-slate-900 dark:text-zinc-100">{prodVal}</strong>
+                          <span className="text-soft">{VI_WORKSPACE.evidence.product}</span>{" "}
+                          <strong className="text-ink">{prodVal}</strong>
                         </div>
                       )}
                     </>
                   )}
                   <div>
-                    <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.channel}</span>{" "}
-                    <strong className="text-slate-900 dark:text-zinc-100">
+                    <span className="text-soft">{VI_WORKSPACE.evidence.channel}</span>{" "}
+                    <strong className="text-ink">
                       {label(CHANNEL_LABEL, item.channel)}
                     </strong>
                   </div>
                   <div className="col-span-2">
-                    <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.attribution}</span>{" "}
-                    <strong className="text-slate-900 dark:text-zinc-100">
+                    <span className="text-soft">{VI_WORKSPACE.evidence.attribution}</span>{" "}
+                    <strong className="text-ink">
                       {label(SOURCE_KIND_LABEL, item.attribution_type)}
                     </strong>
                   </div>
                   <div className="col-span-2">
-                    <span className="text-slate-600 dark:text-zinc-300">{VI_WORKSPACE.evidence.eventTime}</span>{" "}
-                    <strong className="tabular-nums text-slate-900 dark:text-zinc-100">
+                    <span className="text-soft">{VI_WORKSPACE.evidence.eventTime}</span>{" "}
+                    <strong className="tabular-nums text-ink">
                       {formatDateTimeVi(item.event_time)}
                     </strong>
                   </div>
@@ -246,28 +247,35 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
             {/* Priority Alert */}
             {item.priority_flag && (
               <div className="mb-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger-ink" />
                 <div>
                   <strong>{VI_WORKSPACE.evidence.priorityAlert}</strong> {formatKw(item.priority_keywords)}
                 </div>
               </div>
             )}
 
+            <HandlingPanel key={item.record_id} item={item} role={role} onAssigned={onAssigned} onGoReports={onGoReports} className="mb-5" />
+            {onEditLabels && (
+              <Button onClick={() => onEditLabels(item.record_id)} className="mb-5 w-full">
+                <Edit3 className="h-4 w-4" /> Sửa nhãn
+              </Button>
+            )}
+
             {/* Source Full Text with Interactive Highlight */}
-            <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            <div className="mb-1.5 text-xs font-semibold text-soft">
               {VI_WORKSPACE.evidence.rawTextHeading}
             </div>
-            <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
+            <div className="mb-5 rounded-xl border border-line bg-inset p-4 text-sm leading-relaxed text-ink">
               <HighlightSpan text={humanizeBackendText(item.full_text)} span={activeAspect?.evidence_span} />
             </div>
 
             {/* Aspects & Evidence List */}
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+              <span className="text-xs font-semibold text-soft">
                 {VI_WORKSPACE.evidence.aspectsHeading(item.aspects?.length || 0)}
               </span>
               {(item.aspects?.length || 0) > 1 && (
-                <span className="text-xs text-slate-500 dark:text-zinc-400">
+                <span className="text-xs text-soft">
                   Nhấp từng khía cạnh để tô sáng đoạn trích
                 </span>
               )}
@@ -284,23 +292,23 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                     className={`block w-full cursor-pointer rounded-xl border p-3.5 text-left text-sm transition ${
                       isSelected
                         ? "border-emerald-500/60 bg-emerald-50/40 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                        : "border-slate-200 hover:border-slate-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+                        : "border-line hover:border-slate-300 dark:hover:border-zinc-700"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <strong className="text-slate-900 dark:text-zinc-100">{a.theme_label}</strong>
-                        <Badge variant={sentVariant(a.sentiment)} className={pillBadge}>
+                        <strong className="text-ink">{a.theme_label}</strong>
+                        <Badge variant={sentVariant(a.sentiment)}>
                           {sentimentLabelVi(a.sentiment)}
                         </Badge>
                       </div>
                       {a.confidence != null && (
-                        <span className="text-xs tabular-nums text-slate-600 dark:text-zinc-300">
+                        <span className="text-xs tabular-nums text-soft">
                           {VI_WORKSPACE.evidence.confidencePrefix} {(a.confidence * 100).toFixed(0)}%
                         </span>
                       )}
                     </div>
-                    <div className="mt-1.5 text-sm text-slate-700 dark:text-zinc-300">
+                    <div className="mt-1.5 text-sm text-soft">
                       {snippet ? `“${snippet}”` : "Áp dụng cho toàn bộ phản hồi"}
                     </div>
                   </button>

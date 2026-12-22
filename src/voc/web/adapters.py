@@ -7,9 +7,11 @@ import os
 from ..ai_client import load_ai_config, public_ai_config
 from ..auth import external_calls_allowed, normalize_role
 from ..compliance import get_compliance_report
-from ..counting import SPAM_THEME, is_spam_item, parse_event_period
+from ..counting import SPAM_THEME, is_spam_item, matches_sentiment, parse_event_period
 from ..pii import mask_pii
+from ..reporting import report_claims
 from ..rules import load_priority_rules, load_taxonomy
+from ..schemas import csv_guides
 
 THEME_LABELS_VI = {
     "response_time": "Thời gian phản hồi",
@@ -29,11 +31,98 @@ def canonical_role(role):
     return "analyst"
 
 
+HANDLING_OPEN_STATUSES = {"proposed", "accepted", "deferred"}
+HANDLING_DONE_STATUSES = {"implemented", "completed", "outcome_reviewed"}
+MIN_MONTH_ITEMS_FOR_COMPARISON = 30
+
+
+def handling_by_record(store):
+    """Map record_id -> the action that currently handles it. Rejected actions leave the record unassigned.
+
+    An open action wins over a finished one; among equals the newest wins (list_actions is newest first).
+    """
+    out = {}
+    for action in store.list_actions():
+        rid = (action.get("evidence_ref") or "").strip()
+        status = action.get("status") or ""
+        if not rid or status not in HANDLING_OPEN_STATUSES | HANDLING_DONE_STATUSES:
+            continue
+        state = "open" if status in HANDLING_OPEN_STATUSES else "done"
+        known = out.get(rid)
+        if known and (known["state"] == "open" or state == "done"):
+            continue
+        out[rid] = {
+            "action_id": action["id"],
+            "state": state,
+            "status": status,
+            "owner": action.get("owner") or "",
+            "due_date": action.get("review_date") or "",
+        }
+    return out
+
+
+def previous_month(period):
+    year, month = int(period[:4]), int(period[5:7])
+    return f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
+
+
+def _month_comparison(items, trend_series, period):
+    """Negative share of one month against the calendar month before it, or None when there is nothing to compare.
+
+    `items` must not be filtered by period. Months hidden for privacy (SEC 04) are never compared.
+    """
+    visible = {e["period"] for e in trend_series if not e["suppressed"]}
+    if period in ("", "all"):
+        period = max((e["period"] for e in trend_series), default="")
+    if period not in visible or previous_month(period) not in visible:
+        return None
+
+    def month_stats(month):
+        rows = [i for i in items if parse_event_period(i.get("event_time")) == month]
+        negative = sum(1 for i in rows if (i.get("sentiment_hint") or "neutral").lower() == "negative")
+        return {
+            "period": month,
+            "items": len(rows),
+            "negative": negative,
+            "negative_pct": int(negative * 100 / len(rows) + 0.5) if rows else 0,
+        }
+
+    current, previous = month_stats(period), month_stats(previous_month(period))
+    return {
+        "current": current,
+        "previous": previous,
+        "change_points": current["negative_pct"] - previous["negative_pct"],
+        "low_sample": min(current["items"], previous["items"]) < MIN_MONTH_ITEMS_FOR_COMPARISON,
+    }
+
+
+def _build_trend_series(summary, period_sent):
+    trends_raw = summary.get("trends") or {}
+    raw_series = trends_raw.get("series") if isinstance(trends_raw, dict) else (trends_raw if isinstance(trends_raw, list) else [])
+    trend_series = []
+    for entry in raw_series or []:
+        per = str(entry.get("period") or entry.get("date") or "")
+        if not per:
+            continue
+        suppressed = bool(entry.get("suppressed"))
+        # A hidden month hides its sentiment counts too, otherwise they would give the size away.
+        ps = {} if suppressed else period_sent.get(per, {})
+        trend_series.append({
+            "date": per,
+            "period": per,
+            "items": 0 if suppressed else int(entry.get("items") or entry.get("count") or 0),
+            "positive": int(entry.get("positive") if entry.get("positive") is not None else ps.get("positive", 0)),
+            "negative": int(entry.get("negative") if entry.get("negative") is not None else ps.get("negative", 0)),
+            "suppressed": suppressed,
+        })
+    return trend_series
+
+
 def _is_privileged(role):
     return canonical_role(role) in {"reviewer", "admin"}
 
 
-def _filter_items(items, params):
+def _filter_items(items, params, role="admin"):
     period = (params.get("period") or ["all"])[0].strip()
     site = (params.get("site") or ["all"])[0].strip()
     channel = (params.get("channel") or ["all"])[0].strip()
@@ -49,36 +138,37 @@ def _filter_items(items, params):
             ev = (item.get("event_time") or "").strip()
             if not ev.startswith(period):
                 continue
-        if site not in ("", "all") and (item.get("site") or "") != site:
+        if site not in ("", "all") and (item.get("site") or "unknown") != site:
             continue
-        if channel not in ("", "all") and (item.get("channel") or "") != channel:
+        if channel not in ("", "all") and (item.get("channel") or "unknown") != channel:
             continue
-        if product_id not in ("", "all") and (item.get("product_id") or "") != product_id:
+        if product_id not in ("", "all") and (item.get("product_id") or "unknown") != product_id:
             continue
         if theme_id not in ("", "all") and theme_id not in (item.get("themes") or []):
             continue
         if sentiment not in ("", "all"):
-            asp = item.get("aspect_sentiments") or {}
-            item_sent = (item.get("sentiment_hint") or "neutral").lower()
-            if sentiment != item_sent and sentiment not in [str(v).lower() for v in asp.values()]:
+            if not matches_sentiment(item, sentiment, () if theme_id in ("", "all") else (theme_id,)):
                 continue
         if priority_only and not (item.get("priority_flags") or []):
             continue
         if q:
-            hay = " ".join([
-                str(item.get("record_id") or ""),
-                str(item.get("case_key") or ""),
-                str(item.get("customer_key") or ""),
-                str(item.get("text") or ""),
-                " ".join(item.get("themes") or []),
-            ]).lower()
+            if _is_privileged(role):
+                hay = " ".join([
+                    str(item.get("record_id") or ""),
+                    str(item.get("case_key") or ""),
+                    str(item.get("customer_key") or ""),
+                    str(item.get("text") or ""),
+                    " ".join(item.get("themes") or []),
+                ]).lower()
+            else:
+                hay = str(item.get("record_id") or "").lower()
             if q not in hay:
                 continue
         out.append(item)
     return out
 
 
-def _serialize_frontend_item(item, role):
+def _serialize_frontend_item(item, role, handling=None):
     allow_quotes = _is_privileged(role)
     raw_text = item.get("text") or ""
     display_text = mask_pii(raw_text) if allow_quotes else "[SEC 04: Nội dung chi tiết cần quyền Reviewer hoặc Administrator]"
@@ -137,6 +227,7 @@ def _serialize_frontend_item(item, role):
         "text_preview": display_text[:180],
         "full_text": display_text,
         "passage_anchor": item.get("passage_anchor") or "",
+        "handling": (handling or {}).get(item.get("record_id") or ""),
         "unanalyzed": bool(item.get("is_oversized") or item.get("status") == "quarantined"),
     }
 
@@ -163,12 +254,12 @@ def build_overview_payload(store, role, params=None):
     summary = store.get_summary(
         role=role,
         view_mode="shared",
-        filter_fn=(lambda items: _filter_items(items, params)) if has_filters else None,
+        filter_fn=(lambda items: _filter_items(items, params, role=role)) if has_filters else None,
     )
-    accepted_raw = _filter_items(all_accepted, params) if has_filters else all_accepted
+    accepted_raw = _filter_items(all_accepted, params, role=role) if has_filters else all_accepted
     spam_items_count = sum(1 for i in accepted_raw if is_spam_item(i))
     accepted = [i for i in accepted_raw if not is_spam_item(i)]
-    quarantined = _filter_items(all_quarantined, params) if has_filters else all_quarantined
+    quarantined = _filter_items(all_quarantined, params, role=role) if has_filters else all_quarantined
     raw_units = summary.get("units") or {}
     if "spam_items" in raw_units:
         spam_items_count = int(raw_units.get("spam_items") or 0)
@@ -244,21 +335,26 @@ def build_overview_payload(store, role, params=None):
         if len(v["custs"]) >= 5 or v["site"] == "Chưa rõ"
     ]
     trends_raw = summary.get("trends") or {}
-    raw_series = trends_raw.get("series") if isinstance(trends_raw, dict) else (trends_raw if isinstance(trends_raw, list) else [])
-    trend_series = []
-    for entry in raw_series or []:
-        per = str(entry.get("period") or entry.get("date") or "")
-        if not per:
-            continue
-        ps = period_sent.get(per, {})
-        trend_series.append({
-            "date": per,
-            "period": per,
-            "items": 0 if entry.get("suppressed") else int(entry.get("items") or entry.get("count") or 0),
-            "positive": int(entry.get("positive") if entry.get("positive") is not None else ps.get("positive", 0)),
-            "negative": int(entry.get("negative") if entry.get("negative") is not None else ps.get("negative", 0)),
-            "suppressed": bool(entry.get("suppressed")),
-        })
+    trend_series = _build_trend_series(summary, period_sent)
+
+    # The month before is outside a period filter, so the comparison reads the same data without that filter.
+    period = (params.get("period") or ["all"])[0].strip()
+    comparison_items, comparison_series = accepted, trend_series
+    if period not in ("", "all"):
+        wide_params = {k: v for k, v in params.items() if k != "period"}
+        comparison_items = [i for i in _filter_items(all_accepted, wide_params, role=role) if not is_spam_item(i)]
+        wide_summary = store.get_summary(
+            role=role,
+            view_mode="shared",
+            filter_fn=(lambda items: _filter_items(items, wide_params, role=role)) if _has_active_filters(wide_params) else None,
+        )
+        comparison_series = _build_trend_series(wide_summary, {})
+    month_comparison = _month_comparison(comparison_items, comparison_series, period)
+
+    handled = handling_by_record(store)
+    priority_unassigned_items = max(
+        0, priority_flagged_items - sum(1 for i in accepted if i.get("priority_flags") and i.get("record_id") in handled)
+    )
     unknown_event_time_items = int(
         (trends_raw.get("unknown_date_excluded") if isinstance(trends_raw, dict) else 0)
         or raw_units.get("unknown_event_dates")
@@ -328,6 +424,7 @@ def build_overview_payload(store, role, params=None):
             "needs_review_items": needs_review_items,
             "unreviewed_items": unreviewed_items,
             "priority_flagged_items": priority_flagged_items,
+            "priority_unassigned_items": priority_unassigned_items,
             "unknown_event_time_items": unknown_event_time_items,
             "total_aspect_labels": sum(len(i.get("themes") or []) for i in accepted),
             "spam_items": spam_items_count,
@@ -351,6 +448,7 @@ def build_overview_payload(store, role, params=None):
         "action_review": store.action_review_summary(),
         "trends": trends_raw,
         "trend_series": trend_series,
+        "month_comparison": month_comparison,
         "trend_unit": (trends_raw.get("granularity") if isinstance(trends_raw, dict) else None) or "month",
         "filter_options": {
             "periods": sorted({p for p in (parse_event_period(i.get("event_time")) for i in all_accepted) if p is not None}),
@@ -367,7 +465,13 @@ def build_explorer_payload(store, role, params):
     explicit_spam_theme = (params.get("theme_id") or [""])[0].strip().lower() == SPAM_THEME
     if hide_spam and not explicit_spam_theme:
         accepted = [i for i in accepted if not is_spam_item(i)]
-    filtered = _filter_items(accepted, params)
+    filtered = _filter_items(accepted, params, role=role)
+    handled = handling_by_record(store)
+    handling = (params.get("handling") or ["all"])[0].strip().lower()
+    if handling in {"unassigned", "open", "done"}:
+        filtered = [
+            i for i in filtered if (handled.get(i.get("record_id")) or {"state": "unassigned"})["state"] == handling
+        ]
     page = max(1, int((params.get("page") or ["1"])[0]))
     page_size = max(1, min(100, int((params.get("page_size") or ["20"])[0])))
     start = (page - 1) * page_size
@@ -377,7 +481,7 @@ def build_explorer_payload(store, role, params):
         "page": page,
         "page_size": page_size,
         "synthetic_notice": True,
-        "items": [_serialize_frontend_item(i, role) for i in slice_items],
+        "items": [_serialize_frontend_item(i, role, handled) for i in slice_items],
     }
 
 
@@ -385,12 +489,17 @@ def build_item_payload(store, role, record_id):
     accepted = store.list_items(status="accepted", role=role)
     for it in accepted:
         if str(it.get("record_id")) == str(record_id) or str(it.get("id")) == str(record_id):
-            return _serialize_frontend_item(it, role)
+            return _serialize_frontend_item(it, role, handling_by_record(store))
     raise KeyError(f"Không tìm thấy hồ sơ '{record_id}' trong phạm vi quyền hiện tại.")
+
+
+# Among queued items, the kinds that were most often wrong come first.
+_REVIEW_ORDER = {"many_themes": 0, "model_disagrees": 1, "weak_sentiment": 2, "random_check": 3}
 
 
 def build_review_queue_payload(store, role, params):
     accepted = store.list_items(status="accepted", role=role)
+    every_item = accepted
     hide_spam = (params.get("hide_spam") or ["true"])[0].strip().lower() not in {"0", "false", "no", "off"}
     if hide_spam:
         accepted = [i for i in accepted if not is_spam_item(i)]
@@ -408,14 +517,37 @@ def build_review_queue_payload(store, role, params):
             if i.get("review_status") == "pending" and (i.get("needs_review") or i.get("priority_flags"))
         ]
     matching.sort(key=lambda i: (i.get("event_time") or "", int(i.get("id") or 0)), reverse=True)
-    matching.sort(key=lambda i: (0 if i.get("priority_flags") else 1, 0 if i.get("needs_review") else 1))
+    matching.sort(key=lambda i: (0 if i.get("priority_flags") else 1, 0 if i.get("needs_review") else 1,
+                                 _REVIEW_ORDER.get(i.get("needs_review_reason") or "", 4)))
+    # Search and the priority switch narrow the list only; total_matching stays the size of the whole
+    # queue. _filter_items lets analysts search by record id only, never by hidden content.
+    filtered = _filter_items(
+        matching, {k: params[k] for k in ("q", "priority_only") if k in params}, role=role
+    )
+    record = (params.get("record") or [""])[0].strip()
+    if record:  # one item opened from another screen, queued or not
+        filtered = [i for i in every_item if str(i.get("record_id")) == record]
+    random_checked = [
+        i for i in accepted
+        if i.get("needs_review_reason") == "random_check" and i.get("review_status") in {"approved", "rejected"}
+    ]
+    page_count = max(1, -(-len(filtered) // limit))
+    page = min(max(1, int((params.get("page") or ["1"])[0])), page_count)
+    start = (page - 1) * limit
     return {
         "total_matching": len(matching),
+        "filtered_total": len(filtered),
+        "page": page,
+        "page_count": page_count,
         "unreviewed_total": sum(1 for i in accepted if i.get("review_status") == "pending"),
         "priority_total": sum(1 for i in matching if i.get("priority_flags")),
         "unanalyzed_total": sum(1 for i in accepted if i.get("is_oversized")) + len(quarantined),
+        "random_check": {
+            "checked": len(random_checked),
+            "wrong": sum(1 for i in random_checked if i.get("override_at") or i.get("review_status") == "rejected"),
+        },
         "synthetic_notice": True,
-        "items": [_serialize_frontend_item(i, role) for i in matching[:limit]],
+        "items": [_serialize_frontend_item(i, role) for i in filtered[start : start + limit]],
     }
 
 
@@ -450,6 +582,22 @@ def build_intake_payload(store, role):
         }
         for q in quarantined[:50]
     ]
+    usable = [i for i in accepted if not is_spam_item(i)]
+    pipeline = {
+        "received": len(accepted) + len(quarantined),
+        "valid": len(accepted),
+        "errors": len(quarantined),
+        "spam": len(accepted) - len(usable),
+        "usable": len(usable),
+        "labelled": sum(1 for i in usable if i.get("themes")),
+        "reviewed": sum(1 for i in usable if i.get("review_status") in {"approved", "rejected"}),
+        # Same rule as the review queue and the overview.
+        "needs_review": sum(
+            1
+            for i in usable
+            if i.get("review_status") == "pending" and (i.get("needs_review") or i.get("priority_flags"))
+        ),
+    }
     return {
         "synthetic_notice": True,
         "manifest": manifest,
@@ -459,10 +607,12 @@ def build_intake_payload(store, role):
             "batch_id": f"{int(manifest.get('batches') or len(recent_batches))} lô dữ liệu",
             "reconciliation": reconciliation,
         },
+        "pipeline": pipeline,
         "quarantine_rows": quarantine_rows,
         "quarantine_count": len(quarantined),
         "unanalyzed_items": [_serialize_frontend_item(i, role) for i in quarantined[:30]],
         "quarantined_count": len(quarantined),
+        "csv_guides": csv_guides(),
         "google_sheet_sync_enabled": bool(
             external_calls_allowed()
             and os.environ.get("VOC_GOOGLE_SHEET_SYNC_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -484,16 +634,15 @@ def build_reports_payload(store, role):
     if reports:
         r0 = reports[0]
         ov = build_overview_payload(store, role)
-        raw_claims = ((r0.get("structured") or {}).get("claims") or [])
+        raw_claims = report_claims(r0.get("structured"))
         claims_out = [
             {
-                "claim_id": f"CLM-{idx + 1:02d}",
-                "statement": cl.get("text") or cl.get("statement") or "",
-                "evidence_ref": cl.get("evidence_ref") or "",
-                "theme_label": THEME_LABELS_VI.get(cl.get("theme_name") or "", cl.get("theme_name") or "Tổng hợp"),
-                "sentiment": cl.get("sentiment") or "neutral",
+                "claim_id": cl["claim_id"],
+                "statement": cl["text"],
+                "evidence_ref": (cl["evidence"] or [""])[0],
+                "theme_label": THEME_LABELS_VI.get(cl["theme_name"], cl["theme_name"] or "Tổng hợp"),
             }
-            for idx, cl in enumerate(raw_claims)
+            for cl in raw_claims
         ]
         latest_bundle = {
             "report_id": r0.get("id"),
@@ -573,7 +722,15 @@ def render_report_csv(report, summary, redact_contact=True):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["section", "key", "value", "note"])
-    w.writerow(["meta", "report_id", report.get("id"), f"status={report.get('status')}"])
+    status_val = report.get("status") or "draft"
+    w.writerow(["meta", "report_id", report.get("id"), f"status={status_val}"])
+    if status_val != "approved":
+        w.writerow(["meta", "approval_warning", status_val, "CHUA PHE DUYET - CHI DUNG NOI BO"])
+    if report.get("created_by"):
+        w.writerow(["meta", "created_by", report.get("created_by"), report.get("created_by_role") or ""])
+    if report.get("approved_by"):
+        note_app = "tu duyet (self_approved)" if report.get("self_approved") else (report.get("approved_at") or "")
+        w.writerow(["meta", "approved_by", report.get("approved_by"), note_app])
     w.writerow(["meta", "notice", "synthetic_data", "Du lieu tong hop, khong nhung thong tin lien he"])
     counts = _extract_export_counts(summary)
     for k in ("valid_items", "distinct_cases", "distinct_customers", "needs_review", "priority_flagged", "unanalyzed", "quarantined"):
@@ -586,20 +743,36 @@ def render_report_csv(report, summary, redact_contact=True):
             w.writerow(["theme", tname, "[SUPPRESSED]", "SEC 04 <5 customers"])
         else:
             w.writerow(["theme", tname, th.get("count", 0), f"share_pct={th.get('share_pct', 0)}"])
-    for cl in (report.get("structured") or {}).get("claims") or []:
-        txt = cl.get("text") or cl.get("statement") or ""
-        if redact_contact:
-            txt = mask_pii(txt)
-        w.writerow(["claim", cl.get("evidence_ref") or "aggregate", txt, cl.get("type") or "claim"])
+    for cl in report_claims(report.get("structured")):
+        txt = mask_pii(cl["text"]) if redact_contact else cl["text"]
+        note = "evidence=" + (" ".join(cl["evidence"]) or "aggregate")
+        if cl["counter"]:
+            note += "; counter_evidence=" + " ".join(cl["counter"])
+        w.writerow(["claim", cl["claim_id"], txt, note])
     return buf.getvalue().encode("utf-8-sig")
 
 
 def render_report_markdown(report, summary, redact_contact=True):
     counts = _extract_export_counts(summary)
+    status_val = report.get("status") or "draft"
     lines = [
         f"# Báo cáo VoC #{report.get('id')} — {report.get('title')}",
         "",
-        f"- **Trạng thái:** `{report.get('status')}`",
+        f"- **Trạng thái:** `{status_val}`"
+        + (" *(CHƯA PHÊ DUYỆT — chỉ dùng nội bộ)*" if status_val != "approved" else ""),
+        *(
+            [f"- **Người tạo:** `{report.get('created_by')}`"]
+            if report.get("created_by")
+            else []
+        ),
+        *(
+            [
+                f"- **Người duyệt:** `{report.get('approved_by')}`"
+                + (" *(tự duyệt)*" if report.get("self_approved") else "")
+            ]
+            if report.get("approved_by")
+            else []
+        ),
         "- **Lưu ý:** Dữ liệu mẫu tổng hợp (Synthetic). Không nhúng thông tin liên hệ cá nhân (DEL 03 / SEC 04).",
         "",
         "## 1. Số liệu xác định (DAT 06 / INS 04)",
@@ -619,9 +792,10 @@ def render_report_markdown(report, summary, redact_contact=True):
             lines.append(f"- `{th.get('theme_name')}`: {th.get('count', 0)} ({th.get('share_pct', 0)}%)")
     lines.append("")
     lines.append("## 3. Trích dẫn & Khẳng định (INS 02)")
-    for cl in (report.get("structured") or {}).get("claims") or []:
-        txt = cl.get("text") or cl.get("statement") or ""
-        if redact_contact:
-            txt = mask_pii(txt)
-        lines.append(f"- {txt} *(Nguồn: `{cl.get('evidence_ref') or 'aggregate'}`)*")
+    for cl in report_claims(report.get("structured")):
+        txt = mask_pii(cl["text"]) if redact_contact else cl["text"]
+        lines.append(f"- **{cl['claim_id']}** {txt}")
+        lines.append("  - Bằng chứng: " + (", ".join(f"`{r}`" for r in cl["evidence"]) or "chỉ có số liệu tổng hợp"))
+        if cl["counter"]:
+            lines.append("  - Ý kiến ngược lại: " + ", ".join(f"`{r}`" for r in cl["counter"]))
     return "\n".join(lines).encode("utf-8")

@@ -1,0 +1,132 @@
+{
+  "service_templates": {
+    "response_time|negative": [
+      "Xin lỗi, tôi đã gửi yêu cầu đặt hàng của bạn từ {days} trước nhưng vẫn chưa nhận được phản hồi.",
+      "Chúng tôi đã chờ đợi liên lạc từ phía {site} suốt {days} qua và chưa nhận được bất kỳ phản hồi nào.",
+      "{product} đã đến tay khách hàng nhưng thời gian giao hàng quá lâu, ảnh hưởng đến tiến độ dự án.",
+      "Thời gian phản hồi từ phía bạn quá chậm, chúng tôi đã phải chờ đợi rất lâu để có được thông tin cần thiết.",
+      "Đơn hàng của tôi đã bị trễ hẹn, tôi rất lo lắng vì điều này."
+    ],
+    "response_time|positive": [
+      "Xin cảm ơn {site}, phản hồi của bạn đã đến sau {days} và chúng tôi rất hài lòng.",
+      "Tôi rất vui vì {site} đã phản hồi lại sau {days} và chúng tôi có thể tiếp tục thảo luận về dự án.",
+      "Chúng tôi rất hài lòng với thời gian phản hồi nhanh chóng và hiệu quả của bạn.",
+      "Quá trình giao hàng diễn ra rất nhanh chóng, giúp chúng tôi không bị chậm trễ trong dự án.",
+      "Thời gian giao hàng và phản hồi của bạn rất nhanh, rất phù hợp với yêu cầu của chúng tôi."
+    ],
+    "quotation_clarity|negative": [
+      "Quyết định đầu tư vào sản phẩm {product} của chúng tôi gặp trở ngại do thông tin giá và chi tiết còn thiếu.",
+      "Đề nghị của {site} chưa rõ ràng về chi tiết sản phẩm {product} và điều này khiến chúng tôi bối rối.",
+      "Báo giá mà bạn cung cấp không rõ ràng, chúng tôi gặp khó khăn trong việc hiểu các chi tiết.",
+      "Tôi thấy rằng báo giá của bạn chưa đủ chi tiết, gây hiểu lầm cho chúng tôi.",
+      "Các thông tin trong báo giá không đầy đủ, chúng tôi cần thêm thông tin để xác nhận."
+    ],
+    "quotation_clarity|positive": [
+      "{site} đã cung cấp đầy đủ thông tin về sản phẩm {product} và chúng tôi rất hài lòng với đề xuất.",
+      "Quyết định mua sắm của chúng tôi về {product} đã trở nên dễ dàng hơn nhờ sự rõ ràng của {site}.",
+      "Báo giá mà bạn cung cấp rất chi tiết và rõ ràng, giúp chúng tôi dễ dàng hiểu và quyết định.",
+      "Tôi rất hài lòng với sự rõ ràng và chi tiết của báo giá, nó rất hữu ích cho chúng tôi.",
+      "Báo giá của bạn rất rõ ràng, giúp chúng tôi nắm bắt được chi phí chính xác."
+    ],
+    "delivery_communication|negative": [
+      "Chúng tôi đã liên hệ với {site} nhiều lần để cập nhật tình trạng giao hàng nhưng chưa nhận được phản hồi.",
+      "Sản phẩm {product} của chúng tôi vẫn chưa đến từ {site} và việc thiếu thông tin về tiến độ giao hàng khiến chúng tôi lo lắng.",
+      "Phía khách hàng đã liên hệ nhiều lần nhưng vẫn chưa nhận được phản hồi từ phía bạn.",
+      "Chúng tôi đã gửi nhiều email và cuộc gọi, nhưng chưa nhận được bất kỳ phản hồi nào từ phía bạn.",
+      "Phía khách hàng đang rất lo lắng vì không nhận được phản hồi từ đơn vị cung cấp."
+    ],
+    "delivery_communication|positive": [
+      "Xin cảm ơn {site} đã giữ liên lạc thường xuyên với chúng tôi về tình trạng giao hàng của {product}.",
+      "Chúng tôi rất hài lòng với việc giao hàng của {site} và thông tin về tiến độ giao hàng luôn rõ ràng.",
+      "Chúng tôi rất hài lòng với sự tương tác và phản hồi nhanh chóng từ phía bạn.",
+      "Cảm ơn sự hỗ trợ kịp thời từ phía bạn, chúng tôi rất thích cách làm việc của bạn.",
+      "Phía khách hàng luôn nhận được phản hồi nhanh chóng và rõ ràng từ phía bạn."
+    ],
+    "product_documentation|negative": [
+      "Chúng tôi nhận thấy tài liệu kỹ thuật của {product} từ {site} không đầy đủ và gây hiểu lầm.",
+      "Đơn đặt hàng của chúng tôi liên quan đến sản phẩm {product} đã gặp khó khăn do tài liệu hướng dẫn từ {site} không rõ ràng.",
+      "Dữ liệu kỹ thuật mà bạn cung cấp không đầy đủ, chúng tôi cần thêm thông tin.",
+      "Dữ liệu kỹ thuật mà bạn cung cấp không rõ ràng, chúng tôi gặp khó khăn trong việc sử dụng.",
+      "Dữ liệu kỹ thuật không đầy đủ, gây khó khăn cho chúng tôi trong quá trình kiểm tra sản phẩm."
+    ],
+    "product_documentation|positive": [
+      "Tài liệu hướng dẫn sử dụng của {product} từ {site} rất chi tiết và hữu ích cho chúng tôi.",
+      "Chúng tôi rất hài lòng với chất lượng tài liệu kỹ thuật của {product} từ {site}.",
+      "Dữ liệu kỹ thuật mà bạn cung cấp rất đầy đủ và rõ ràng, rất có ích cho chúng tôi.",
+      "Tôi rất hài lòng với sự chi tiết và rõ ràng của dữ liệu kỹ thuật mà bạn cung cấp.",
+      "Dữ liệu kỹ thuật của bạn rất chi tiết và đầy đủ, giúp chúng tôi dễ dàng thực hiện kiểm tra."
+    ],
+    "service_coordination|negative": [
+      "Đội ngũ kỹ thuật của chúng tôi đã liên hệ với {site} nhiều lần nhưng vẫn chưa nhận được sự hỗ trợ cần thiết.",
+      "Thời gian phản hồi từ {site} cho các vấn đề kỹ thuật liên quan đến {product} khá lâu.",
+      "Chúng tôi đã liên hệ nhiều lần nhưng vẫn chưa nhận được phản hồi từ phía bạn.",
+      "Công việc phối hợp giữa chúng tôi và bạn gặp nhiều vấn đề, rất mong bạn giải quyết.",
+      "Phía khách hàng đã gửi nhiều yêu cầu nhưng vẫn chưa nhận được phản hồi."
+    ],
+    "service_coordination|positive": [
+      "Chúng tôi rất hài lòng với sự hỗ trợ kỹ thuật từ {site} khi gặp phải vấn đề với {product}.",
+      "Thời gian phản hồi nhanh chóng từ {site} giúp chúng tôi giải quyết vấn đề với {product} hiệu quả.",
+      "Chúng tôi rất hài lòng với sự phối hợp tốt từ phía bạn.",
+      "Phía khách hàng nhận được sự hỗ trợ nhanh chóng và hiệu quả từ phía bạn.",
+      "Cách làm việc phối hợp giữa chúng tôi và bạn rất hiệu quả."
+    ],
+    "reported_product_concern|negative": [
+      "Chúng tôi đã báo cáo lỗi với {site} về sản phẩm {product} nhưng vẫn chưa nhận được phản hồi.",
+      "Sản phẩm {product} đã gặp vấn đề và chúng tôi chưa nhận được phản hồi từ {site} về việc khắc phục.",
+      "Chúng tôi đã báo cáo về sản phẩm lỗi nhưng vẫn chưa nhận được phản hồi.",
+      "Chúng tôi đã gửi báo cáo về sản phẩm lỗi nhưng vẫn chưa nhận được phản hồi.",
+      "Chúng tôi đã báo cáo về vấn đề nhưng vẫn chưa nhận được phản hồi từ phía bạn."
+    ],
+    "response_time|neutral": [
+      "Chúng tôi đã gửi yêu cầu từ {days} trước và đang chờ đợi phản hồi.",
+      "Chúng tôi đã liên hệ với {site} nhưng chưa nhận được phản hồi từ phía họ.",
+      "Thời gian phản hồi từ phía bạn có thể cải thiện.",
+      "Chúng tôi hy vọng thời gian phản hồi từ phía bạn sẽ được cải thiện.",
+      "Chúng tôi nhận được phản hồi trong thời gian quy định, nhưng vẫn có thể nhanh hơn."
+    ]
+  },
+  "mixed_templates": [
+    "Xin chào {site}, tôi hy vọng bạn nhận được lời này và hãy thông báo cho chúng tôi về tình trạng đơn đặt hàng của {product}.",
+    "Chúng tôi hy vọng {site} sẽ phản hồi lại sau khi nhận được email này và cung cấp thông tin về tiến độ giao hàng.",
+    "Chúng tôi đã báo cáo về sản phẩm lỗi và đang chờ đợi phản hồi từ phía bạn.",
+    "Báo giá mà bạn cung cấp khá đầy đủ, nhưng vẫn còn một số thông tin cần bổ sung.",
+    "Thời gian giao hàng đã ổn, nhưng chúng tôi hy vọng có thể rút ngắn thêm."
+  ],
+  "safety_templates": [
+    "Chúng tôi rất quan tâm đến an toàn của sản phẩm {product} và mong {site} cung cấp thêm thông tin về các biện pháp đảm bảo an toàn.",
+    "Để đảm bảo an toàn cho người dùng, chúng tôi hy vọng {site} sẽ cung cấp thêm thông tin về các biện pháp bảo vệ an toàn của sản phẩm {product}.",
+    "Chúng tôi đã nhận được báo cáo an toàn về sản phẩm của bạn, nhưng vẫn cần thêm thông tin.",
+    "Chúng tôi rất quan tâm đến an toàn của sản phẩm, mong bạn cung cấp thêm thông tin.",
+    "Để đảm bảo an toàn, chúng tôi cần thêm thông tin về sản phẩm của bạn."
+  ],
+  "spam_templates": [
+    "Chúng tôi nhận được nhiều email từ {site} gần đây và chưa thấy thông tin liên quan đến đơn đặt hàng của chúng tôi.",
+    "Chúng tôi chưa thấy bất kỳ phản hồi nào từ {site} kể từ khi chúng tôi gửi yêu cầu đặt hàng gần đây.",
+    "Chúng tôi đã nhận được nhiều thông tin không liên quan từ phía bạn.",
+    "Chúng tôi xin được cảnh báo về việc gửi thông tin không liên quan.",
+    "Chúng tôi chỉ quan tâm đến thông tin liên quan, mong bạn gửi thông tin chính xác."
+  ],
+  "survey_positive": [
+    "Chúng tôi rất hài lòng với dịch vụ của {site} và sẽ tiếp tục làm việc với họ trong tương lai.",
+    "Đội ngũ bán hàng của {site} đã hỗ trợ chúng tôi rất tốt và chúng tôi sẽ giới thiệu họ cho các nhà cung cấp khác.",
+    "Xin cảm ơn quý công ty đã cung cấp dịch vụ tốt nhất.",
+    "Tôi hài lòng với cách làm việc và dịch vụ của quý công ty.",
+    "Chúng tôi rất hài lòng với chất lượng dịch vụ và sự hỗ trợ từ phía quý công ty."
+  ],
+  "survey_neutral": [
+    "Chúng tôi đã có trải nghiệm trung bình với {site} và hy vọng rằng dịch vụ sẽ cải thiện trong tương lai.",
+    "Dịch vụ của {site} ổn định và chúng tôi sẽ tiếp tục đánh giá họ trong thời gian tới.",
+    "Chúng tôi nhận được dịch vụ đúng theo cam kết, nhưng có thể cải thiện.",
+    "Chúng tôi đã nhận được dịch vụ như đã cam kết, nhưng còn dư địa cho cải tiến.",
+    "Chúng tôi hài lòng với dịch vụ, nhưng vẫn có thể cải thiện."
+  ],
+  "survey_negative": [
+    "Chúng tôi không hài lòng với dịch vụ của {site} và sẽ tìm kiếm nhà cung cấp khác trong tương lai.",
+    "Dịch vụ của {site} không đáp ứng kỳ vọng của chúng tôi và chúng tôi đã phải mất thời gian để giải quyết các vấn đề.",
+    "Chúng tôi gặp phải một số khó khăn trong quá trình làm việc với quý công ty.",
+    "Chúng tôi không hài lòng với một số dịch vụ mà quý công ty đã cung cấp.",
+    "Chúng tôi hy vọng quý công ty sẽ cải thiện chất lượng dịch vụ trong tương lai."
+  ],
+  "generated_by_model": "Qwen/Qwen2.5-7B-Instruct",
+  "generated_at": "2026-12-21T16:24:48Z"
+}

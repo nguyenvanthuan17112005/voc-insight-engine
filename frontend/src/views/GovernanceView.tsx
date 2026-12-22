@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { auditActionVi, formatDateTimeVn, THEME_LABELS } from "@/lib/api";
 import { formatActorLabel, formatAuditTarget, humanizeBackendText } from "@/lib/labels";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
+import { AccountsCard } from "@/components/AccountsCard";
 import { LocalModelCard } from "@/components/LocalModelCard";
 import type { RoleType } from "@/types/voc";
 
@@ -21,13 +22,14 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
   const auditRows = data?.audit_trail || [];
   return (
     <div className="animate-view-in space-y-4">
+      {role === "administrator" && <AccountsCard role={role} onToast={onToast} />}
       {role && <LocalModelCard role={role} onToast={onToast} />}
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <div>
-              <CardTitle className="font-sans text-[15px] font-semibold normal-case tracking-normal">
+              <CardTitle>
                 Giới hạn an toàn hệ thống
               </CardTitle>
               <CardDescription>Các quy tắc bảo vệ dữ liệu và ranh giới không tự động can thiệp</CardDescription>
@@ -38,7 +40,7 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
               <div
                 key={ex.code}
                 title={ex.code}
-                className="flex items-center justify-between gap-2 border-b border-slate-100 py-2.5 text-sm dark:border-slate-800"
+                className="flex items-center justify-between gap-2 border-b border-line py-2.5 text-sm"
               >
                 <span>
                   <strong>Giới hạn {idx + 1}:</strong> {ex.title}
@@ -49,7 +51,7 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
                 </Badge>
               </div>
             ))}
-            <details className="mt-3 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300">
+            <details className="mt-3 rounded-lg border border-line bg-inset px-3 py-2 text-xs text-soft">
               <summary className="cursor-pointer font-medium">Truy vết yêu cầu kỹ thuật</summary>
               <ul className="mt-2 space-y-1">
                 {exclusions.map((ex: any) => (
@@ -66,7 +68,7 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
           <CardHeader>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="font-sans text-[15px] font-semibold normal-case tracking-normal">
+                <CardTitle>
                   {VI_WORKSPACE.governance.taxonomyTitle}
                 </CardTitle>
                 <Badge variant="neutral">v0.1</Badge>
@@ -75,33 +77,35 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
             </div>
           </CardHeader>
           <CardContent>
-            <table className="w-full border-collapse text-xs">
+            <div className="scroll-thin overflow-x-auto" tabIndex={0} role="region" aria-label="Danh mục chủ đề, cuộn ngang để xem thêm">
+            <table className="ui-table">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                  <th className="p-2">Mã</th><th className="p-2">{VI_WORKSPACE.governance.colThemeName}</th><th className="p-2">{VI_WORKSPACE.governance.colMandatory}</th><th className="p-2">{VI_WORKSPACE.governance.colExclusions}</th>
+                <tr>
+                  <th>Mã</th><th>{VI_WORKSPACE.governance.colThemeName}</th><th>{VI_WORKSPACE.governance.colMandatory}</th><th>{VI_WORKSPACE.governance.colExclusions}</th>
                 </tr>
               </thead>
               <tbody>
                 {(data.taxonomy || []).map((t: any) => {
                   const isMandatory = t.mandatory === true || t.mandatory === "yes";
                   return (
-                  <tr key={t.theme_id} className="border-b border-slate-100 dark:border-slate-800/70">
-                    <td className="p-2 font-semibold">{t.theme_id}</td>
-                    <td className="p-2">
+                  <tr key={t.theme_id}>
+                    <td className="font-semibold">{t.theme_id}</td>
+                    <td>
                       <div
                         title={t.theme_name}
-                        className="font-medium text-slate-900 dark:text-zinc-100"
+                        className="font-medium text-ink"
                       >
                         {t.theme_label_vi || THEME_LABELS[t.theme_name] || t.theme_name}
                       </div>
                     </td>
-                    <td className="p-2"><Badge variant={isMandatory ? "default" : "neutral"}>{isMandatory ? VI_WORKSPACE.governance.yes : VI_WORKSPACE.governance.no}</Badge></td>
-                    <td className="p-2 text-slate-500 dark:text-slate-400">{t.exclusions || "—"}</td>
+                    <td><Badge variant={isMandatory ? "default" : "neutral"}>{isMandatory ? VI_WORKSPACE.governance.yes : VI_WORKSPACE.governance.no}</Badge></td>
+                    <td className="text-soft">{t.exclusions || "—"}</td>
                   </tr>
                   );
                 })}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -109,7 +113,7 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
       <Card>
         <CardHeader>
           <div>
-            <CardTitle className="font-sans text-[15px] font-semibold normal-case tracking-normal">
+            <CardTitle>
               {VI_WORKSPACE.governance.auditTitle}
             </CardTitle>
             <CardDescription>Lưu vết đầy đủ quyết định của nhân viên kiểm duyệt</CardDescription>
@@ -117,13 +121,13 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu, cuộn ngang để xem thêm">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                  <th className="p-2">{VI_WORKSPACE.governance.colTime}</th>
-                  <th className="p-2">{VI_WORKSPACE.governance.colRecord}</th>
-                  <th className="p-2">Người thao tác</th>
-                  <th className="p-2">{VI_WORKSPACE.governance.colReason}</th>
+            <table className="ui-table">
+              <thead className="max-sm:hidden">
+                <tr>
+                  <th>{VI_WORKSPACE.governance.colTime}</th>
+                  <th>{VI_WORKSPACE.governance.colRecord}</th>
+                  <th>Người thao tác</th>
+                  <th>{VI_WORKSPACE.governance.colReason}</th>
                 </tr>
               </thead>
               <tbody>
@@ -135,13 +139,13 @@ export function GovernanceView({ data, role, onToast }: { data: any; role?: Role
                   </tr>
                 ) : (
                   auditRows.map((a: any, i: number) => (
-                    <tr key={i} className="border-b border-slate-100 dark:border-slate-800/70">
-                      <td className="p-2 whitespace-nowrap tabular-nums">{formatDateTimeVn(a.corrected_at)}</td>
-                      <td className="p-2 font-medium" title={a.record_id || ""}>
+                    <tr key={i} className="max-sm:grid max-sm:grid-cols-2 max-sm:py-2">
+                      <td className="whitespace-nowrap tabular-nums max-sm:py-1">{formatDateTimeVn(a.corrected_at)}</td>
+                      <td className="font-medium whitespace-nowrap max-sm:py-1">
                         {formatAuditTarget(a.record_id)}
                       </td>
-                      <td className="p-2">{formatActorLabel(a.reviewer)}</td>
-                      <td className="p-2">{humanizeBackendText(auditActionVi(a.reason))}</td>
+                      <td className="whitespace-nowrap max-sm:py-1">{formatActorLabel(a.reviewer)}</td>
+                      <td className="max-sm:py-1">{humanizeBackendText(auditActionVi(a.reason))}</td>
                     </tr>
                   ))
                 )}

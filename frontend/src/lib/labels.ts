@@ -7,6 +7,11 @@ export const CHANNEL_LABEL: Record<string, string> = {
   support_ticket: "Phiếu hỗ trợ",
   ticket: "Phiếu hỗ trợ",
   field_note: "Ghi chú hiện trường",
+  phone: "Điện thoại",
+  zalo: "Zalo",
+  letter: "Thư",
+  web: "Biểu mẫu web",
+  survey_sim: "Khảo sát (dữ liệu giả)",
   unknown: "Chưa rõ",
 };
 
@@ -127,6 +132,9 @@ export function formatAuditTarget(raw?: string | null): string {
     return rest ? `Báo cáo #${rest}` : "Báo cáo";
   }
   if (/^REC_/i.test(s)) return s;
+  if (s.startsWith("model:") || s.startsWith("config:")) return "Mô hình AI";
+  const record = s.match(/\b(?:REC|SIM)_\w+/i);
+  if (record) return record[0];
   return "Khác";
 }
 
@@ -162,6 +170,11 @@ export const NEEDS_REVIEW_REASON_LABEL: Record<string, string> = {
   exceeds_five_themes: "Vượt quá 5 chủ đề",
   possible_sarcasm_or_contradiction: "Có thể mỉa mai hoặc mâu thuẫn",
   possible_sarcasm: "Có thể mỉa mai",
+  model_low_confidence: "Máy chưa chắc về chủ đề",
+  many_themes: "Nhiều chủ đề trong một câu",
+  model_disagrees: "Quy tắc và mô hình đoán khác nhau",
+  weak_sentiment: "Khen chê chưa rõ",
+  random_check: "Kiểm tra ngẫu nhiên",
 };
 
 export function needsReviewReasonLabelVi(raw?: string | null): string {

@@ -275,3 +275,18 @@ def compute_period_trends(items, theme_names=None):
         "note": "Chỉ so sánh tỷ lệ biến động khi 2 kỳ liền kề có cùng độ phủ kênh và schema; không suy diễn quan hệ nhân quả (ANL 06).",
         "series": series,
     }
+
+
+def matches_sentiment(item, wanted, themes=()):
+    """One rule for "phản hồi tiêu cực/tích cực", so every screen and the assistant count the same way.
+
+    Without a theme the overall sentiment decides, as on the overview. With themes, what the customer
+    said about those themes decides, as in the theme table.
+    """
+    overall = str(item.get("sentiment_hint") or "neutral").strip().lower()
+    if not themes:
+        return overall == wanted
+    aspects = item.get("aspect_sentiments") or {}
+    return any(
+        str(aspects.get(t) or overall).strip().lower() == wanted for t in themes if t in (item.get("themes") or [])
+    )

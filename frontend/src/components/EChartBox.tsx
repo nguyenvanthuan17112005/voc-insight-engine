@@ -73,7 +73,7 @@ export function EChartBox({
           spec.series.length > 1
             ? { bottom: 0, textStyle: { color: textColor, fontSize: 11 } }
             : undefined,
-        grid: { top: 24, left: 42, right: 16, bottom: spec.series.length > 1 ? 36 : 28 },
+        grid: { top: 24, left: 42, right: 16, bottom: spec.series.length > 1 ? 58 : 28 },
         xAxis: {
           type: "category",
           data: cats,
@@ -113,10 +113,10 @@ export function EChartBox({
   }, [spec]);
 
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-[#181B22]">
+    <div className="rounded-xl border border-line bg-card p-4 shadow-2xs">
       {spec.title && (
-        <div className="mb-3 border-b border-slate-100 pb-2 dark:border-zinc-800/80">
-          <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
+        <div className="mb-3 border-b border-line pb-2">
+          <span className="text-sm font-semibold text-ink">
             {spec.title}
           </span>
         </div>

@@ -152,9 +152,9 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
   const done = step >= final;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-[#13161D]">
+    <div className="overflow-hidden rounded-xl border border-line bg-white dark:bg-[#13161D]">
       {/* Step rail */}
-      <div className="relative flex items-start justify-between gap-2 border-b border-slate-100 px-4 pb-3 pt-4 dark:border-zinc-800">
+      <div className="relative flex items-start justify-between gap-2 border-b border-line px-4 pb-3 pt-4">
         <div className="absolute left-8 right-8 top-[30px] h-0.5 rounded bg-slate-200 dark:bg-zinc-800" />
         <motion.div
           className="absolute left-8 top-[30px] h-0.5 rounded bg-emerald-500"
@@ -173,7 +173,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
                     ? "border-emerald-500 bg-emerald-500 text-white"
                     : state === "active"
                       ? "border-emerald-500 bg-white text-emerald-600 dark:bg-zinc-900"
-                      : "border-slate-200 bg-white text-slate-400 dark:border-zinc-700 dark:bg-zinc-900"
+                      : "border-line bg-white text-slate-400 dark:bg-zinc-900"
                 }`}
                 animate={state === "active" && !reduced ? { scale: [1, 1.12, 1] } : { scale: 1 }}
                 transition={{ duration: 0.6, repeat: state === "active" && !reduced ? Infinity : 0 }}
@@ -182,7 +182,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
               </motion.div>
               <span
                 className={`text-[11px] leading-tight ${
-                  state === "todo" ? "text-slate-400 dark:text-zinc-500" : "font-medium text-slate-700 dark:text-zinc-200"
+                  state === "todo" ? "text-soft" : "font-medium text-soft"
                 }`}
               >
                 {s.label}
@@ -202,7 +202,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
             transition={{ duration: STEP_MS / 1000, repeat: 1, ease: "linear" }}
           />
         )}
-        <p className="relative text-base leading-9 text-slate-800 dark:text-zinc-100">{pieces}</p>
+        <p className="relative text-base leading-9 text-ink">{pieces}</p>
         {step >= 2 && (result?.product_mentions || []).length > 0 && (
           <motion.div
             initial={reduced ? false : { opacity: 0, y: 4 }}
@@ -210,14 +210,14 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
             transition={{ duration: 0.3 }}
             className="mt-3 flex flex-wrap items-center gap-1.5"
           >
-            <span className="text-xs text-slate-500 dark:text-zinc-400">Sản phẩm nhắc đến:</span>
+            <span className="text-xs text-soft">Sản phẩm nhắc đến:</span>
             {(result.product_mentions as Array<{ kind: string; text: string; start: number }>).map((m, i) => (
               <motion.span
                 key={`${m.start}-${m.text}`}
                 initial={reduced ? false : { opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.25, delay: reduced ? 0 : i * 0.07 }}
-                className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200"
+                className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-soft dark:border-zinc-600 dark:bg-zinc-800"
                 title={PRODUCT_KIND_VI[m.kind] || m.kind}
               >
                 {m.text}
@@ -230,7 +230,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
             <motion.p
               initial={reduced ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-2 text-xs text-slate-500 dark:text-zinc-400"
+              className="mt-2 text-xs text-soft"
             >
               {piiMasked ? `Đã che thông tin cá nhân: "${masked}"` : "Không phát hiện thông tin cá nhân trong câu."}
             </motion.p>
@@ -239,13 +239,13 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
       </div>
 
       {/* Results */}
-      <div className="space-y-3 border-t border-slate-100 px-5 py-4 dark:border-zinc-800">
+      <div className="space-y-3 border-t border-line px-5 py-4">
         <div className="flex flex-wrap gap-2">
           {step >= 4 && aspects.length === 0 && (
             <motion.span
               initial={reduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="text-sm text-slate-600 dark:text-zinc-300"
+              className="text-sm text-soft"
             >
               Không gán chủ đề nào: câu không chứa từ khóa có căn cứ.
             </motion.span>
@@ -261,7 +261,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
                 style={{ borderColor: themeColor[a.theme_id]?.ring }}
               >
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: themeColor[a.theme_id]?.ring }} />
-                <span className="text-sm font-medium text-slate-800 dark:text-zinc-100">{a.theme_label}</span>
+                <span className="text-sm font-medium text-ink">{a.theme_label}</span>
                 <Badge variant={sentVariant(a.sentiment)} className="rounded-full px-2 py-0.5 text-xs">
                   {sentimentLabelVi(a.sentiment)}
                 </Badge>
@@ -275,7 +275,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
               initial={reduced ? false : { opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: [0.9, 1.04, 1] }}
               transition={{ duration: 0.45 }}
-              className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+              className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-danger-ink dark:border-rose-500/30 dark:bg-rose-500/10"
             >
               <AlertTriangle className="h-4 w-4" />
               Phản ánh cần ưu tiên (luật cố định, không phụ thuộc AI)
@@ -296,7 +296,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
             <motion.div
               initial={reduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"
+              className="flex items-center gap-2 text-sm text-brand-ink"
             >
               <Check className="h-4 w-4" /> Đủ căn cứ, không cần chuyển người duyệt.
             </motion.div>

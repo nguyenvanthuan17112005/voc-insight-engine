@@ -13,12 +13,27 @@ def handle_reports_list(handler, query, user):
 
 def handle_reports_export(handler, query, user):
     role = user["role"]
+    norm_role = normalize_role(role)
     fmt = (query.get("format") or ["csv"])[0].strip().lower()
     rid = (query.get("report_id") or [""])[0].strip()
     reports = handler.store.list_reports(role=role)
     target_rep = None
     if rid and rid.isdigit():
         target_rep = next((r for r in reports if int(r["id"]) == int(rid)), None)
+        if not target_rep:
+            handler._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy báo cáo yêu cầu."})
+            return
+        if norm_role == "analyst" and target_rep.get("status") != "approved":
+            handler._send_json(
+                HTTPStatus.FORBIDDEN,
+                {"error": "Phân tích viên chỉ được xuất báo cáo đã phê duyệt (INS 05)."},
+            )
+            return
+    elif norm_role == "analyst":
+        target_rep = next((r for r in reports if r.get("status") == "approved"), None)
+        if not target_rep:
+            handler._send_json(HTTPStatus.NOT_FOUND, {"error": "Không có báo cáo đã phê duyệt nào để xuất."})
+            return
     elif reports:
         target_rep = reports[0]
     if not target_rep:
@@ -46,6 +61,7 @@ def handle_reports_create(handler, body, user):
         body.get("title") or "",
         body.get("notes") or "",
         role=user["role"],
+        actor=user["username"],
     )
     handler.store.audit(user["username"], user["role"], "report.create", "report", report["id"], 201)
     handler._send_json(HTTPStatus.CREATED, report)
@@ -56,6 +72,7 @@ def handle_reports_generate(handler, body, user):
         body.get("title") or "",
         body.get("notes") or "",
         role=user["role"],
+        actor=user["username"],
     )
     report.setdefault("report_id", report.get("id"))
     handler.store.audit(user["username"], user["role"], "report.generate", "report", report["id"], 201)
@@ -78,6 +95,7 @@ def handle_report_status(handler, body, user, report_id_str):
         next_status,
         body.get("notes") or body.get("reason"),
         role=role,
+        actor=user["username"],
     )
     handler.store.audit(user["username"], role, "report.status", "report", report_id_str, 200, {"status": next_status})
     handler._send_json(HTTPStatus.OK, updated)
@@ -95,6 +113,7 @@ def handle_actions_create(handler, body, user):
         body.get("due_date") or "",
         body.get("evidence_ref") or "",
         review_date=body.get("review_date") or "",
+        role=user["role"],
     )
     created.setdefault("action_id", created.get("id"))
     handler.store.audit(user["username"], user["role"], "action.create", "action", created["id"], 201)
@@ -130,7 +149,7 @@ def handle_action_status(handler, body, user, action_id_str):
     updated = handler.store.update_action_status(
         int(action_id_str),
         (body.get("status") or "").strip(),
-        outcome_note=body.get("outcome_note"),
+        outcome_note=body.get("outcome_note") or body.get("implementation_evidence"),
         reason=body.get("reason") or body.get("decision_reason"),
         review_date=body.get("review_date"),
         actor=user["username"],

@@ -4,94 +4,140 @@ import { WS_EASE } from "@/components/motion/WorkspaceMotion";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   Loader2,
   Search,
+  Plus,
   ShieldAlert,
-  Sparkles,
-  UserCheck,
+  X,
   XCircle,
 } from "lucide-react";
 import { EmptyWaveState, VoiceWaveLoader } from "@/components/loading";
 import { HighlightSpan } from "@/components/HighlightSpan";
-import { Badge } from "@/components/ui/badge";
+import { SENTIMENT_PARTS } from "@/components/SentimentBar";
 import { Button } from "@/components/ui/button";
-import { apiRequest, channelLabelVi, displayOrUnknown, formatKw, sentVariant, THEME_LABELS } from "@/lib/api";
+import { apiRequest, channelLabelVi, displayOrUnknown, formatKw, THEME_LABELS } from "@/lib/api";
 import { feedbackTextOrPlaceholder, humanizeBackendText, label, needsReviewReasonLabelVi, ROLE_LABEL } from "@/lib/labels";
 import { formatNumberVi, sentimentLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
+import type { ReviewQueueData, ReviewQueueQuery } from "@/lib/reviewQueue";
 import type { FeedbackItem, RoleType } from "@/types/voc";
 
 interface ReviewViewProps {
   role: RoleType;
-  queue: { total_matching: number; priority_total?: number; items: FeedbackItem[] };
-  hideSpam?: boolean;
-  onToggleHideSpam?: (hide: boolean) => void;
+  queue: ReviewQueueData;
+  query: ReviewQueueQuery;
+  onChangeQuery: (patch: Partial<ReviewQueueQuery>) => void;
   onReload: () => void;
+  /** Leave single-item mode and go back to the screen the item was opened from. */
+  onExitRecord: () => void;
   onToast: (msg: string) => void;
 }
 
-const cardShell =
-  "rounded-xl border border-slate-200/80 bg-white transition-colors dark:border-zinc-800/80 dark:bg-[#181B22]";
+interface LabelRow {
+  theme: string;
+  sent: string;
+}
 
-const saasBtn =
-  "rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none";
+interface LabelEdit {
+  labels: LabelRow[];
+  reason: string;
+}
 
-const pillBadge =
-  "rounded-full px-2.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal";
+const MAX_THEMES = 5;
 
-export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onReload, onToast }: ReviewViewProps) {
+function labelsOf(it: FeedbackItem): LabelRow[] {
+  return (it.aspects || []).map((a) => ({ theme: a.theme_id, sent: a.sentiment }));
+}
+
+function sameLabels(a: LabelRow[], b: LabelRow[]): boolean {
+  return a.length === b.length && a.every((row) => b.some((o) => o.theme === row.theme && o.sent === row.sent));
+}
+
+/** Overall sentiment of a feedback item, derived from the confirmed per-theme sentiments. */
+function overallSentiment(labels: LabelRow[]): string {
+  const sents = new Set(labels.map((l) => l.sent));
+  if (sents.has("mixed") || (sents.has("positive") && sents.has("negative"))) return "mixed";
+  if (sents.has("negative")) return "negative";
+  if (sents.has("positive")) return "positive";
+  return "neutral";
+}
+
+export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExitRecord, onToast }: ReviewViewProps) {
   const defaultReviewerLabel = `${label(ROLE_LABEL, role)} (bạn)`;
   const [reviewerName, setReviewerName] = useState(defaultReviewerLabel);
-  const [priorityFilter, setPriorityFilter] = useState<"all" | "priority">("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchText, setSearchText] = useState(query.q);
   const [selectedId, setSelectedId] = useState<string>("");
   const [submitting, setSubmitting] = useState<"approve" | "edit" | "reject" | null>(null);
   const [stampedId, setStampedId] = useState<string>("");
-  const [edits, setEdits] = useState<Record<string, { theme: string; sent: string; reason: string }>>({});
+  const [edits, setEdits] = useState<Record<string, LabelEdit>>({});
+  // Rejecting asks for a reason first, so the reason field only shows up when it is needed.
+  const [rejectingId, setRejectingId] = useState<string>("");
+  const [shownTheme, setShownTheme] = useState<string>("");
   const reducedMotion = Boolean(useReducedMotion());
   const listRef = React.useRef<HTMLElement | null>(null);
   const detailRef = React.useRef<HTMLElement | null>(null);
 
   const isReadOnly = role === "analyst";
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return (queue.items || []).filter((it) => {
-      if (priorityFilter === "priority" && !it.priority_flag) return false;
-      if (!q) return true;
-      return (
-        it.record_id.toLowerCase().includes(q) ||
-        it.case_id.toLowerCase().includes(q) ||
-        it.full_text.toLowerCase().includes(q)
-      );
-    });
-  }, [queue.items, priorityFilter, searchQuery]);
+  // Search, priority and paging run on the server, so they cover the whole queue.
+  const single = query.record;
+  const items = useMemo(
+    () => (queue.items || []).filter((it) => !single || it.record_id === single),
+    [queue.items, single]
+  );
+  const randomCheck = queue.random_check;
+  const filteredTotal = queue.filtered_total ?? queue.total_matching;
+  const page = queue.page ?? 1;
+  const pageCount = queue.page_count ?? 1;
 
   useEffect(() => {
-    if (!filteredItems.length) {
+    const next = searchText.trim();
+    if (next === query.q) return;
+    const t = window.setTimeout(() => onChangeQuery({ q: next }), 300);
+    return () => window.clearTimeout(t);
+  }, [searchText, query.q, onChangeQuery]);
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [page, query.q, query.priorityOnly]);
+
+  const goToPage = (next: number) => {
+    onChangeQuery({ page: next });
+    if (window.innerWidth < 1280) listRef.current?.scrollIntoView({ block: "start" });
+  };
+
+  useEffect(() => {
+    if (!items.length) {
       setSelectedId("");
       return;
     }
-    if (!filteredItems.some((it) => it.record_id === selectedId)) {
-      setSelectedId(filteredItems[0].record_id);
+    if (!items.some((it) => it.record_id === selectedId)) {
+      setSelectedId(items[0].record_id);
     }
-  }, [filteredItems, selectedId]);
+  }, [items, selectedId]);
 
-  const activeItem = filteredItems.find((it) => it.record_id === selectedId) || filteredItems[0] || null;
-  const priorityCount = (queue.items || []).filter((it) => it.priority_flag).length;
-  const totalPriority = queue.priority_total ?? priorityCount;
+  const activeItem = items.find((it) => it.record_id === selectedId) || items[0] || null;
+  const totalPriority = queue.priority_total ?? 0;
 
   const submitDecision = async (it: FeedbackItem, decision: "approve" | "edit" | "reject") => {
     if (isReadOnly) {
       onToast("Vai trò Phân tích viên không có quyền phê duyệt hoặc chỉnh sửa.");
       return;
     }
-    const ed = edits[it.record_id] || {
-      theme: it.aspects?.[0]?.theme_id || "response_time",
-      sent: it.aspects?.[0]?.sentiment || "neutral",
-      reason: "",
-    };
+    const original = labelsOf(it);
+    const ed = edits[it.record_id] || { labels: original, reason: "" };
+    const changed = !sameLabels(ed.labels, original);
+    if (decision !== "edit" && changed) {
+      onToast("Bạn đã đổi nhãn. Bấm Lưu chỉnh sửa để ghi nhận, hoặc Hoàn tác thay đổi.");
+      return;
+    }
+    if (decision === "edit" && !changed) {
+      onToast("Nhãn chưa thay đổi. Bấm Phê duyệt nếu nhãn AI đã đúng.");
+      return;
+    }
     if ((decision === "edit" || decision === "reject") && ed.reason.trim().length < 5) {
       onToast(VI_WORKSPACE.app.overrideReasonRequired);
       return;
@@ -109,14 +155,20 @@ export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onR
         reason: ed.reason,
       };
       if (decision === "edit") {
-        payload.themes = [ed.theme];
-        payload.sentiment_hint = ed.sent;
-        payload.aspect_sentiments = { [ed.theme]: ed.sent };
+        // The server replaces the whole label set, so always send every theme.
+        payload.themes = ed.labels.map((l) => l.theme);
+        payload.aspect_sentiments = Object.fromEntries(ed.labels.map((l) => [l.theme, l.sent]));
+        if (ed.labels.length > 0) payload.sentiment_hint = overallSentiment(ed.labels);
       }
       await apiRequest("/api/review/decision", role, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+      });
+      setEdits((m) => {
+        const next = { ...m };
+        delete next[it.record_id];
+        return next;
       });
       const actionLabel = decision === "approve" ? "phê duyệt" : decision === "edit" ? "chỉnh sửa" : "từ chối";
       if (decision === "approve" && !reducedMotion) {
@@ -125,7 +177,13 @@ export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onR
         setStampedId("");
       }
       onToast(`Đã ${actionLabel} bản ghi ${it.record_id}`);
-      onReload();
+      // Move on to the neighbour so the reviewer keeps their place in the list.
+      const at = items.findIndex((x) => x.record_id === it.record_id);
+      const neighbour = items[at + 1] || items[at - 1];
+      if (neighbour) setSelectedId(neighbour.record_id);
+      setRejectingId("");
+      if (single) onExitRecord();
+      else onReload();
     } catch (e: any) {
       onToast(`Lỗi: ${e.message}`);
     } finally {
@@ -133,23 +191,37 @@ export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onR
     }
   };
 
-  const ctrlCls =
-    "rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400 dark:focus:bg-zinc-900";
-
-  const activeAspect = activeItem?.aspects?.[0] || {
-    theme_id: "response_time",
-    theme_label: THEME_LABELS.response_time,
-    sentiment: "neutral",
-    evidence_span: "",
-    confidence: null as number | null,
-  };
-  const activeEdit = activeItem
-    ? edits[activeItem.record_id] || {
-        theme: activeAspect.theme_id,
-        sent: activeAspect.sentiment,
-        reason: "",
-      }
+  const aspects = activeItem?.aspects || [];
+  const shownAspect = aspects.find((a) => a.theme_id === shownTheme) || aspects[0];
+  const activeEdit: LabelEdit | null = activeItem
+    ? edits[activeItem.record_id] || { labels: labelsOf(activeItem), reason: "" }
     : null;
+  const labelsChanged = Boolean(
+    activeItem && activeEdit && !sameLabels(activeEdit.labels, labelsOf(activeItem))
+  );
+  const setLabels = (labels: LabelRow[]) => {
+    if (!activeItem || !activeEdit) return;
+    setEdits((m) => ({ ...m, [activeItem.record_id]: { ...activeEdit, labels } }));
+  };
+  const unusedThemes = Object.keys(THEME_LABELS).filter(
+    (k) => !activeEdit?.labels.some((l) => l.theme === k)
+  );
+
+  const rejecting = Boolean(activeItem && rejectingId === activeItem.record_id && !labelsChanged);
+  const needsReason = labelsChanged || rejecting;
+  const locked = isReadOnly || submitting !== null;
+  const panelCls = `ui-card flex flex-col overflow-hidden xl:h-[calc(100dvh-11.5rem)] xl:min-h-[480px]`;
+  const actionBtn = "min-h-10 rounded-lg px-4 font-sans text-sm font-semibold normal-case tracking-normal shadow-none";
+  const primaryBtn = `${actionBtn} border-emerald-700 bg-emerald-700 text-white hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white dark:hover:bg-emerald-600`;
+  const quietBtn = `${actionBtn} border-slate-300 bg-transparent text-soft hover:border-slate-400 hover:bg-slate-100 dark:border-zinc-700 dark:bg-transparent dark:hover:border-zinc-600 dark:hover:bg-zinc-800`;
+  const sectionTitle = "text-[13px] font-semibold text-ink";
+  const mutedText = "text-[13px] text-soft";
+
+  const metaOf = (it: FeedbackItem) =>
+    [
+      channelLabelVi(it.channel),
+      ...[it.site, it.product_id].map((v) => displayOrUnknown(v)).filter((v) => v !== "Chưa rõ"),
+    ].join(" · ");
 
   return (
     <motion.div
@@ -158,95 +230,67 @@ export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onR
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-4"
     >
-      {/* Header & Controls */}
-      <div className={`${cardShell} flex flex-col justify-between gap-4 p-4 sm:p-5 lg:flex-row lg:items-center`}>
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-zinc-50">
-              Hàng đợi kiểm duyệt kết quả AI
-            </h2>
-            <Badge variant="mixed" className={pillBadge}>
-              {formatNumberVi(queue.total_matching)} chờ duyệt
-            </Badge>
-            {totalPriority > 0 && (
-              <Badge variant="negative" className={pillBadge}>
-                {formatNumberVi(totalPriority)} ưu tiên
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-            Đối chiếu văn bản gốc với nhãn AI đề xuất, sau đó phê duyệt, điều chỉnh hoặc từ chối.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              aria-label="Lọc bản ghi trong hàng đợi"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm mã hoặc nội dung..."
-              className={`${ctrlCls} w-44 pl-8`}
-            />
-          </div>
-
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-zinc-700 dark:bg-zinc-900">
+      {/* Toolbar */}
+      {single ? (
+        <button
+          type="button"
+          onClick={onExitRecord}
+          className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-sm font-medium text-brand-ink hover:underline"
+        >
+          <ChevronLeft className="h-4 w-4" /> Quay lại danh sách phản hồi
+        </button>
+      ) : (
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-lg bg-slate-200/60 p-1 max-sm:w-full dark:bg-zinc-800/70">
+          {[
+            { label: "Tất cả", n: queue.total_matching, on: !query.priorityOnly, priorityOnly: false },
+            { label: "Ưu tiên", n: totalPriority, on: query.priorityOnly, priorityOnly: true },
+          ].map((t) => (
             <button
+              key={t.label}
               type="button"
-              onClick={() => setPriorityFilter("all")}
-              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                priorityFilter === "all"
-                  ? "bg-white text-slate-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-50"
-                  : "text-slate-500 hover:text-slate-800 dark:text-zinc-400"
+              aria-pressed={t.on}
+              onClick={() => onChangeQuery({ priorityOnly: t.priorityOnly })}
+              className={`min-h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors max-sm:min-h-10 max-sm:flex-1 ${
+                t.on
+                  ? "bg-white text-ink shadow-2xs dark:bg-zinc-950"
+                  : "text-soft hover:text-slate-900 dark:hover:text-zinc-100"
               }`}
             >
-              Tất cả
+              {t.label} <span className="ml-1 tabular-nums opacity-75">{formatNumberVi(t.n)}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setPriorityFilter("priority")}
-              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                priorityFilter === "priority"
-                  ? "bg-rose-50 text-rose-700 shadow-2xs dark:bg-rose-500/20 dark:text-rose-300"
-                  : "text-slate-500 hover:text-slate-800 dark:text-zinc-400"
-              }`}
-            >
-              Chỉ ưu tiên
-            </button>
-          </div>
-
-          {onToggleHideSpam && (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-200">
-              <input
-                type="checkbox"
-                checked={hideSpam}
-                onChange={(e) => onToggleHideSpam(e.target.checked)}
-                className="h-3.5 w-3.5 accent-emerald-600"
-              />
-              Ẩn tin rác
-            </label>
-          )}
-
-          <div className="flex items-center gap-1.5">
-            <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <label
-              htmlFor="review-reviewer-input"
-              className="whitespace-nowrap text-xs font-medium text-slate-600 dark:text-zinc-300"
-            >
-              Người kiểm duyệt
-            </label>
-            <input
-              id="review-reviewer-input"
-              aria-label="Tên người kiểm duyệt"
-              value={reviewerName}
-              onChange={(e) => setReviewerName(e.target.value)}
-              className={`${ctrlCls} w-48`}
-              placeholder="Nhập tên người kiểm duyệt..."
-            />
-          </div>
+          ))}
         </div>
+
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft" />
+          <input
+            aria-label="Tìm trong hàng đợi"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Tìm mã hoặc nội dung"
+            className="ui-field min-h-10 w-full pl-9"
+          />
+        </div>
+
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[13px] text-soft sm:ml-auto">
+          <input
+            type="checkbox"
+            checked={query.hideSpam}
+            onChange={(e) => onChangeQuery({ hideSpam: e.target.checked })}
+            className="h-4 w-4 accent-emerald-600"
+          />
+          Ẩn tin rác
+        </label>
       </div>
+      )}
+
+      {!single && randomCheck && randomCheck.checked > 0 && (
+        <p className={mutedText}>
+          Kiểm tra ngẫu nhiên những câu máy tự tin: {formatNumberVi(randomCheck.wrong)} câu sai trên{" "}
+          {formatNumberVi(randomCheck.checked)} câu đã xem.
+        </p>
+      )}
 
       {isReadOnly && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
@@ -255,316 +299,322 @@ export function ReviewView({ role, queue, hideSpam = true, onToggleHideSpam, onR
         </div>
       )}
 
-      {/* Empty State */}
-      {filteredItems.length === 0 ? (
-        <div className={cardShell}>
+      {items.length === 0 ? (
+        <div className="ui-card">
           <EmptyWaveState
             title={
-              queue.items.length === 0
+              single
+                ? "Đang mở phản hồi…"
+                : queue.total_matching === 0
                 ? VI_WORKSPACE.review.emptyReview
                 : "Không có bản ghi nào khớp với bộ lọc hiện tại."
             }
           />
         </div>
       ) : (
-        /* Master-Detail Layout */
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-          {/* Left: Queue List */}
-          <section
-            ref={listRef}
-            aria-label="Danh sách chờ kiểm duyệt"
-            className={`${cardShell} max-h-[680px] overflow-y-auto xl:col-span-5`}
-          >
-            <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">
-              <AnimatePresence initial={false}>
-              {filteredItems.slice(0, 20).map((it) => {
-                const asp = it.aspects?.[0];
-                const isSelected = activeItem?.record_id === it.record_id;
-                return (
-                  <motion.button
-                    layout={!reducedMotion}
-                    initial={reducedMotion ? undefined : { opacity: 0 }}
-                    animate={reducedMotion ? undefined : { opacity: 1 }}
-                    exit={reducedMotion ? undefined : { opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.22, ease: WS_EASE }}
-                    key={it.record_id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(it.record_id);
-                      if (window.innerWidth < 1280) {
-                        requestAnimationFrame(() => {
-                          detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        });
-                      }
-                    }}
-                    className={`relative block w-full cursor-pointer p-4 text-left transition ${
-                      isSelected
-                        ? "bg-emerald-50/75 dark:bg-emerald-500/12"
-                        : "hover:bg-slate-50/80 dark:hover:bg-zinc-900/50"
-                    }`}
-                  >
-                    {stampedId === it.record_id && (
-                      <motion.div
-                        initial={{ scale: 1.2, opacity: 0.7 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        transition={{ duration: 0.18, ease: WS_EASE }}
-                        className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-emerald-500/15 backdrop-blur-[1px]"
-                      >
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md">
-                          <CheckCircle2 className="h-6 w-6" />
-                        </span>
-                      </motion.div>
-                    )}
-                    <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-zinc-100">
-                      {feedbackTextOrPlaceholder(it.full_text || it.text_preview)}
-                    </p>
-
-                    {asp && (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="font-medium text-slate-700 dark:text-zinc-200">
-                          {asp.theme_label}
-                        </span>
-                        <Badge variant={sentVariant(asp.sentiment)} className={pillBadge}>
-                          {sentimentLabelVi(asp.sentiment)}
-                        </Badge>
-                        {asp.confidence != null && (
-                          <span className="tabular-nums text-slate-600 dark:text-zinc-300">
-                            {(asp.confidence * 100).toFixed(0)}% tin cậy
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs text-slate-500 dark:text-zinc-400">
-                        {[
-                          it.record_id,
-                          channelLabelVi(it.channel),
-                          displayOrUnknown(it.site) !== "Chưa rõ" ? displayOrUnknown(it.site) : "",
-                          displayOrUnknown(it.product_id) !== "Chưa rõ" ? displayOrUnknown(it.product_id) : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {it.priority_flag && (
-                          <Badge variant="negative" className={pillBadge}>
-                            Ưu tiên
-                          </Badge>
-                        )}
-                        <Badge variant="mixed" className={pillBadge}>
-                          Chờ duyệt
-                        </Badge>
-                      </div>
-                    </div>
-                  </motion.button>
-                );
-              })}
-              </AnimatePresence>
-            </div>
-          </section>
-
-          {/* Right: Detail & Decision Panel */}
-          {activeItem && activeEdit && (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          {/* Left: queue. Everything here is waiting for review, so rows do not repeat that. */}
+          <div className={`${panelCls} self-start xl:col-span-5 ${single ? "hidden" : ""}`}>
             <section
-              ref={detailRef}
-              aria-label="Chi tiết kiểm duyệt"
-              className={`${cardShell} space-y-4 p-5 xl:col-span-7`}
+              ref={listRef}
+              aria-label="Danh sách chờ kiểm duyệt"
+              className="scroll-thin max-h-[640px] min-h-0 flex-1 scroll-mt-20 overflow-y-auto xl:max-h-none"
             >
-              <button
-                type="button"
-                onClick={() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 xl:hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-              >
-                ← Quay lại danh sách
-              </button>
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-zinc-800/80">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-display text-base font-bold text-slate-900 dark:text-zinc-50">
-                      {activeItem.record_id}
-                    </h3>
-                    <Badge variant="mixed" className={`${pillBadge} gap-1`}>
-                      <Sparkles className="h-3 w-3" />
-                      Kết quả AI · Chờ xác nhận
-                    </Badge>
-                  </div>
-                  {(() => {
-                    const parts: string[] = [];
-                    const caseVal = displayOrUnknown(activeItem.case_id);
-                    const prodVal = displayOrUnknown(activeItem.product_id);
-                    if (caseVal !== "Chưa rõ") parts.push(`Vụ việc: ${caseVal}`);
-                    parts.push(`Kênh: ${channelLabelVi(activeItem.channel)}`);
-                    if (prodVal !== "Chưa rõ") parts.push(`Sản phẩm: ${prodVal}`);
+              <div className="divide-y divide-line">
+                <AnimatePresence initial={false}>
+                  {items.map((it) => {
+                    const asp = it.aspects?.[0];
+                    const more = (it.aspects?.length || 0) - 1;
+                    const isSelected = activeItem?.record_id === it.record_id;
                     return (
-                      <div className="mt-1 text-xs text-slate-600 dark:text-zinc-300">
-                        {parts.join(" · ")}
-                      </div>
-                    );
-                  })()}
-                </div>
-                {activeItem.uncertainty_reason && (
-                  <Badge variant="neutral" className={pillBadge}>
-                    Lý do: {needsReviewReasonLabelVi(activeItem.uncertainty_reason)}
-                  </Badge>
-                )}
-              </div>
-
-              {activeItem.priority_flag && (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <div>
-                    <strong>Cảnh báo ưu tiên:</strong> {formatKw(activeItem.priority_keywords)}
-                  </div>
-                </div>
-              )}
-
-              {/* Source Text with Highlight */}
-              <div>
-                <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  Văn bản gốc (tô sáng bằng chứng nguồn):
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm leading-relaxed text-slate-800 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-200">
-                  <HighlightSpan text={humanizeBackendText(activeItem.full_text)} span={activeAspect.evidence_span} />
-                </div>
-              </div>
-
-              {/* AI Predictions */}
-              <div>
-                <div className="mb-2 text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  Nhận diện từ AI ({activeItem.aspects?.length || 0} khía cạnh):
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {(activeItem.aspects || []).map((a, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/40"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-slate-900 dark:text-zinc-100">{a.theme_label}</strong>
-                        <Badge variant={sentVariant(a.sentiment)} className={pillBadge}>
-                          {sentimentLabelVi(a.sentiment)}
-                        </Badge>
-                      </div>
-                      {a.confidence != null && (
-                        <div className="mt-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
-                          Độ tin cậy: {(a.confidence * 100).toFixed(0)}%
+                      <motion.button
+                        layout={!reducedMotion}
+                        initial={reducedMotion ? undefined : { opacity: 0 }}
+                        animate={reducedMotion ? undefined : { opacity: 1 }}
+                        exit={reducedMotion ? undefined : { opacity: 0, scale: 0.98 }}
+                        transition={{ duration: 0.22, ease: WS_EASE }}
+                        key={it.record_id}
+                        type="button"
+                        aria-current={isSelected ? "true" : undefined}
+                        onClick={() => {
+                          setSelectedId(it.record_id);
+                          if (window.innerWidth < 1280) {
+                            requestAnimationFrame(() => {
+                              detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                            });
+                          }
+                        }}
+                        className={`relative block w-full cursor-pointer border-l-[3px] py-3.5 pr-4 pl-[13px] text-left transition-colors ${
+                          isSelected
+                            ? "border-l-emerald-600 bg-slate-100/80 dark:border-l-emerald-500 dark:bg-zinc-800/60"
+                            : "border-l-transparent hover:bg-inset"
+                        }`}
+                      >
+                        {stampedId === it.record_id && (
+                          <motion.div
+                            initial={{ scale: 1.2, opacity: 0.7 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ duration: 0.18, ease: WS_EASE }}
+                            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-emerald-500/15 backdrop-blur-[1px]"
+                          >
+                            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md">
+                              <CheckCircle2 className="h-6 w-6" />
+                            </span>
+                          </motion.div>
+                        )}
+                        <p className="line-clamp-2 text-sm leading-snug font-medium text-ink">
+                          {feedbackTextOrPlaceholder(it.full_text || it.text_preview)}
+                        </p>
+                        <div className="mt-2 flex items-center gap-2 text-[13px] text-soft">
+                          <span className="min-w-0 truncate">
+                            {asp ? asp.theme_label : "Chưa có chủ đề"}
+                            {more > 0 && ` +${more}`}
+                          </span>
+                          {asp && (
+                            <span className="inline-flex shrink-0 items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: SENTIMENT_PARTS.find((x) => x.key === asp.sentiment)?.color }}
+                              />
+                              {sentimentLabelVi(asp.sentiment)}
+                            </span>
+                          )}
+                          {it.priority_flag && (
+                            <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium text-danger-ink">
+                              <AlertTriangle className="h-3.5 w-3.5" /> Ưu tiên
+                            </span>
+                          )}
                         </div>
+                        <div className="mt-1 truncate text-xs text-soft">
+                          {it.record_id} · {metaOf(it)}
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+            </section>
+            <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
+              <span className={`${mutedText} tabular-nums`}>
+                Trang {page}/{pageCount}
+                {filteredTotal !== queue.total_matching && ` · ${formatNumberVi(filteredTotal)} mục`}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
+                  <ChevronLeft className="h-3.5 w-3.5" /> Trước
+                </Button>
+                <Button size="sm" disabled={page >= pageCount} onClick={() => goToPage(page + 1)}>
+                  Sau <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: read, check the labels, decide. The decision bar stays in view on desktop. */}
+          {activeItem && activeEdit && (
+            <section ref={detailRef} aria-label="Chi tiết kiểm duyệt" className={`${panelCls} scroll-mt-20 ${single ? "xl:col-span-12" : "xl:col-span-7"}`}>
+              <div className="scroll-thin min-h-0 flex-1 space-y-7 overflow-y-auto p-5 sm:p-6">
+                {!single && (
+                <button
+                  type="button"
+                  onClick={() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  className="inline-flex min-h-10 items-center gap-1 text-[13px] font-medium text-brand-ink xl:hidden"
+                >
+                  <ChevronLeft className="h-4 w-4" /> Danh sách
+                </button>
+                )}
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <h3 className="text-sm font-semibold text-ink">{activeItem.record_id}</h3>
+                    {activeItem.priority_flag && (
+                      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-danger-ink">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        Ưu tiên: {formatKw(activeItem.priority_keywords)}
+                      </span>
+                    )}
+                  </div>
+                  <p className={`mt-1 ${mutedText}`}>
+                    {metaOf(activeItem)}
+                    {displayOrUnknown(activeItem.case_id) !== "Chưa rõ" && ` · ${displayOrUnknown(activeItem.case_id)}`}
+                  </p>
+                  <p className="mt-5 text-[17px] leading-relaxed text-ink">
+                    <HighlightSpan text={humanizeBackendText(activeItem.full_text)} span={shownAspect?.evidence_span} />
+                  </p>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h4 className={sectionTitle}>
+                      {activeItem.label_stage === "reviewed" ? "Nhãn đã duyệt" : "Nhãn AI đề xuất"}
+                    </h4>
+                    {activeItem.uncertainty_reason && (
+                      <span className={mutedText}>{needsReviewReasonLabelVi(activeItem.uncertainty_reason)}</span>
+                    )}
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {activeEdit.labels.length === 0 && (
+                      <p className={mutedText}>
+                        Chưa gắn chủ đề nào. Phê duyệt nếu phản hồi không thuộc chủ đề nào, hoặc thêm chủ đề bên dưới.
+                      </p>
+                    )}
+                    {activeEdit.labels.map((row, idx) => {
+                      const original = aspects.find((a) => a.theme_id === row.theme);
+                      return (
+                        <div
+                          key={row.theme}
+                          onMouseEnter={() => setShownTheme(row.theme)}
+                          onFocus={() => setShownTheme(row.theme)}
+                        >
+                          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                            <select
+                              aria-label={`Chủ đề xác nhận ${idx + 1}`}
+                              value={row.theme}
+                              disabled={isReadOnly}
+                              onChange={(e) =>
+                                setLabels(activeEdit.labels.map((l, i) => (i === idx ? { ...l, theme: e.target.value } : l)))
+                              }
+                              className="ui-field min-h-10 w-full min-w-0 sm:flex-1"
+                            >
+                              {[row.theme, ...unusedThemes].map((k) => (
+                                <option key={k} value={k}>
+                                  {THEME_LABELS[k] || k}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="relative min-w-0 flex-1 sm:w-40 sm:flex-none">
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute z-1 top-1/2 left-3 h-2 w-2 -translate-y-1/2 rounded-full"
+                                style={{ backgroundColor: SENTIMENT_PARTS.find((x) => x.key === row.sent)?.color }}
+                              />
+                              <select
+                                aria-label={`Cảm xúc xác nhận ${idx + 1}`}
+                                value={row.sent}
+                                disabled={isReadOnly}
+                                onChange={(e) =>
+                                  setLabels(activeEdit.labels.map((l, i) => (i === idx ? { ...l, sent: e.target.value } : l)))
+                                }
+                                className="ui-field min-h-10 w-full pl-7"
+                              >
+                                {["positive", "neutral", "mixed", "negative"].map((k) => (
+                                  <option key={k} value={k}>
+                                    {sentimentLabelVi(k)}
+                                  </option>
+                                ))}
+                              </select>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isReadOnly}
+                              onClick={() => setLabels(activeEdit.labels.filter((_, i) => i !== idx))}
+                              aria-label={`Bỏ chủ đề ${THEME_LABELS[row.theme] || row.theme}`}
+                              title="Bỏ chủ đề"
+                              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-soft transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          {(!original || original.sentiment !== row.sent || original.confidence != null) && (
+                            <p className="mt-1 text-xs text-soft">
+                              {!original
+                                ? "Bạn thêm"
+                                : original.sentiment !== row.sent
+                                  ? `AI đề xuất: ${sentimentLabelVi(original.sentiment)}`
+                                  : `Độ tin cậy ${((original.confidence || 0) * 100).toFixed(0)}%`}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <div className="flex flex-wrap items-center gap-4">
+                      {activeEdit.labels.length < MAX_THEMES && unusedThemes.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() => setLabels([...activeEdit.labels, { theme: unusedThemes[0], sent: "neutral" }])}
+                          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 text-[13px] font-medium text-brand-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Plus className="h-4 w-4" /> Thêm chủ đề
+                        </button>
                       )}
                     </div>
-                  ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Decision Controls */}
-              <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
-                <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
-                  Quyết định của nhân viên kiểm duyệt
-                </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="space-y-3 border-t border-line px-5 py-4 sm:px-6">
+                {needsReason && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-zinc-400">
-                      Chủ đề xác nhận
+                    <label htmlFor="review-reason" className={`mb-1.5 block ${sectionTitle}`}>
+                      {rejecting ? "Lý do từ chối" : "Lý do chỉnh sửa"}
                     </label>
-                    <select
-                      aria-label="Chủ đề xác nhận"
-                      value={activeEdit.theme}
+                    <input
+                      id="review-reason"
+                      key={rejecting ? "reject" : "edit"}
+                      autoFocus={rejecting}
+                      value={activeEdit.reason}
                       onChange={(e) =>
                         setEdits((m) => ({
                           ...m,
-                          [activeItem.record_id]: { ...activeEdit, theme: e.target.value },
+                          [activeItem.record_id]: { ...activeEdit, reason: e.target.value },
                         }))
                       }
-                      className={`${ctrlCls} w-full`}
-                    >
-                      {Object.entries(THEME_LABELS).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Tối thiểu 5 ký tự"
+                      className="ui-field min-h-10 w-full"
+                    />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-zinc-400">
-                      Cảm xúc xác nhận
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {labelsChanged ? (
+                    <>
+                      <Button disabled={locked} onClick={() => submitDecision(activeItem, "edit")} className={primaryBtn}>
+                        {submitting === "edit" ? <VoiceWaveLoader size="sm" label="Đang lưu chỉnh sửa" /> : <Edit3 className="h-4 w-4" />}
+                        Lưu chỉnh sửa
+                      </Button>
+                      <Button disabled={locked} onClick={() => setLabels(labelsOf(activeItem))} className={quietBtn}>
+                        Hoàn tác
+                      </Button>
+                    </>
+                  ) : rejecting ? (
+                    <>
+                      <Button
+                        disabled={locked}
+                        onClick={() => submitDecision(activeItem, "reject")}
+                        className={`${actionBtn} border-rose-700 bg-rose-700 hover:border-rose-800 hover:bg-rose-800 dark:border-rose-700 dark:bg-rose-700 dark:text-white dark:hover:bg-rose-600`}
+                      >
+                        {submitting === "reject" ? <VoiceWaveLoader size="sm" label="Đang từ chối" /> : <XCircle className="h-4 w-4" />}
+                        Xác nhận từ chối
+                      </Button>
+                      <Button disabled={locked} onClick={() => setRejectingId("")} className={quietBtn}>
+                        Hủy
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button disabled={locked} onClick={() => submitDecision(activeItem, "approve")} className={primaryBtn}>
+                        {submitting === "approve" ? <VoiceWaveLoader size="sm" label="Đang phê duyệt" /> : <CheckCircle2 className="h-4 w-4" />}
+                        Phê duyệt
+                      </Button>
+                      <Button disabled={locked} onClick={() => setRejectingId(activeItem.record_id)} className={quietBtn}>
+                        Từ chối
+                      </Button>
+                    </>
+                  )}
+                  <div className="flex min-w-0 items-center gap-2 max-sm:w-full sm:ml-auto">
+                    <label htmlFor="review-reviewer-input" className={`shrink-0 ${mutedText}`}>
+                      Người duyệt
                     </label>
-                    <select
-                      aria-label="Cảm xúc xác nhận"
-                      value={activeEdit.sent}
-                      onChange={(e) =>
-                        setEdits((m) => ({
-                          ...m,
-                          [activeItem.record_id]: { ...activeEdit, sent: e.target.value },
-                        }))
-                      }
-                      className={`${ctrlCls} w-full`}
-                    >
-                      {["positive", "neutral", "mixed", "negative"].map((s) => (
-                        <option key={s} value={s}>
-                          {sentimentLabelVi(s)}
-                        </option>
-                      ))}
-                    </select>
+                    <input
+                      id="review-reviewer-input"
+                      value={reviewerName}
+                      disabled={isReadOnly}
+                      onChange={(e) => setReviewerName(e.target.value)}
+                      className="ui-field min-h-10 min-w-0 flex-1 sm:w-44 sm:flex-none"
+                      placeholder="Tên của bạn"
+                    />
                   </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-zinc-400">
-                    Lý do điều chỉnh / từ chối (bắt buộc tối thiểu 5 ký tự khi Sửa hoặc Từ chối)
-                  </label>
-                  <input
-                    value={activeEdit.reason}
-                    onChange={(e) =>
-                      setEdits((m) => ({
-                        ...m,
-                        [activeItem.record_id]: { ...activeEdit, reason: e.target.value },
-                      }))
-                    }
-                    placeholder="Nhập lý do chỉnh sửa hoặc từ chối..."
-                    className={`${ctrlCls} w-full`}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button
-                    size="sm"
-                    disabled={isReadOnly || submitting !== null}
-                    onClick={() => submitDecision(activeItem, "approve")}
-                    className={`${saasBtn} border-emerald-600 bg-emerald-700 text-white hover:bg-emerald-800 dark:border-emerald-500 dark:bg-emerald-700 dark:hover:bg-emerald-500`}
-                  >
-                    {submitting === "approve" ? (
-                      <VoiceWaveLoader size="sm" label="Đang phê duyệt" />
-                    ) : (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    )}
-                    Phê duyệt
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={isReadOnly || submitting !== null}
-                    onClick={() => submitDecision(activeItem, "edit")}
-                    className={`${saasBtn} border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800`}
-                  >
-                    {submitting === "edit" ? (
-                      <VoiceWaveLoader size="sm" label="Đang lưu chỉnh sửa" />
-                    ) : (
-                      <Edit3 className="h-3.5 w-3.5" />
-                    )}
-                    Lưu chỉnh sửa
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={isReadOnly || submitting !== null}
-                    onClick={() => submitDecision(activeItem, "reject")}
-                    className={`${saasBtn} border-rose-300 bg-white text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-zinc-900 dark:text-rose-400 dark:hover:bg-rose-950/40`}
-                  >
-                    {submitting === "reject" ? (
-                      <VoiceWaveLoader size="sm" label="Đang từ chối" />
-                    ) : (
-                      <XCircle className="h-3.5 w-3.5" />
-                    )}
-                    Từ chối
-                  </Button>
                 </div>
               </div>
             </section>

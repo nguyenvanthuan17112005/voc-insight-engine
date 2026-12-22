@@ -9,7 +9,8 @@ export type ViewType =
   | "intake"
   | "reports"
   | "governance"
-  | "copilot";
+  | "copilot"
+  | "live";
 
 export interface AspectPrediction {
   theme_id: string;
@@ -40,6 +41,23 @@ export interface FeedbackItem {
   text_preview?: string;
   full_text: string;
   passage_anchor?: string;
+  /** The action that handles this feedback, or null when nobody was assigned yet. */
+  handling?: ItemHandling | null;
+}
+
+export interface ItemHandling {
+  action_id: number;
+  state: "open" | "done";
+  status: string;
+  owner: string;
+  due_date: string;
+}
+
+export interface MonthStats {
+  period: string;
+  items: number;
+  negative: number;
+  negative_pct: number;
 }
 
 export interface ThemeMetric {
@@ -80,6 +98,7 @@ export interface OverviewData {
     needs_review_items: number;
     unreviewed_items?: number;
     priority_flagged_items: number;
+    priority_unassigned_items?: number;
     reviewed_items: number;
     reviewed_coverage_pct: number;
     unknown_event_time_items: number;
@@ -108,12 +127,14 @@ export interface OverviewData {
     negative: number;
   }>;
   trend_series: Array<{ date: string; items: number; positive: number; negative: number }>;
+  month_comparison?: { current: MonthStats; previous: MonthStats; change_points: number; low_sample: boolean } | null;
   evaluation: {
     at01_theme_macro_f1?: number;
     at01_per_theme_f1?: Record<string, number>;
     at03_safety_recall?: number;
   };
   filter_options: {
+    periods?: string[];
     channels: string[];
     sites: string[];
     products: string[];

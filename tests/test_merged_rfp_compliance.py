@@ -208,6 +208,13 @@ class MergedRfpComplianceTests(unittest.TestCase):
         self.assertIn("application/pdf", hdr_pdf.get("Content-Type", ""))
         self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
 
+        # H5: analyst cannot export draft report (403); once approved by reviewer, analyst can export CSV (200)
+        with self.assertRaises(HTTPError) as ctx:
+            self._req("GET", f"/api/reports/export?format=csv&report_id={rep_id}", role="analyst")
+        self.assertEqual(ctx.exception.code, 403)
+        self._req("POST", f"/api/reports/{rep_id}/transition", role="reviewer", payload={"status": "under_review"})
+        self._req("POST", f"/api/reports/{rep_id}/transition", role="reviewer", payload={"status": "approved"})
+
         st_csv, csv_bytes, hdr_csv = self._req("GET", f"/api/reports/export?format=csv&report_id={rep_id}", role="analyst")
         self.assertEqual(st_csv, 200)
         self.assertIn("text/csv", hdr_csv.get("Content-Type", ""))
@@ -221,7 +228,12 @@ class MergedRfpComplianceTests(unittest.TestCase):
         _, r1_raw, _ = self._req("POST", "/api/reports/generate", role="reviewer", payload={"title": "R1"})
         r1 = json.loads(r1_raw.decode("utf-8"))["report_id"]
         self._req("POST", f"/api/reports/{r1}/transition", role="reviewer", payload={"status": "under_review"})
-        _, r1_app_raw, _ = self._req("POST", f"/api/reports/{r1}/transition", role="reviewer", payload={"status": "approved"})
+        _, r1_app_raw, _ = self._req(
+            "POST",
+            f"/api/reports/{r1}/transition",
+            role="reviewer",
+            payload={"status": "approved", "notes": "Tự duyệt báo cáo kiểm thử INS 05"},
+        )
         self.assertEqual(json.loads(r1_app_raw.decode("utf-8"))["status"], "approved")
 
         _, r2_raw, _ = self._req("POST", "/api/reports/generate", role="reviewer", payload={"title": "R2"})
@@ -249,7 +261,12 @@ class MergedRfpComplianceTests(unittest.TestCase):
         )
         self.assertEqual(json.loads(a1)["status"], "accepted")
         self.assertEqual(json.loads(a1)["decision_reason"], "Phản ánh lặp lại ở 3 chi nhánh")
-        _, a2, _ = self._req("PATCH", f"/api/actions/{aid}", role="reviewer", payload={"decision": "implemented"})
+        _, a2, _ = self._req(
+            "PATCH",
+            f"/api/actions/{aid}",
+            role="reviewer",
+            payload={"decision": "implemented", "outcome_note": "Đã cập nhật quy trình thông báo giao hàng"},
+        )
         self.assertEqual(json.loads(a2)["status"], "implemented")
         _, a3, _ = self._req(
             "PATCH",

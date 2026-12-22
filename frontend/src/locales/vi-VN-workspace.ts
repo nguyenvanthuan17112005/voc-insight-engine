@@ -69,12 +69,12 @@ export const VI_WORKSPACE = {
     stackedAria: "Biểu đồ cảm xúc theo chi nhánh",
     sentiments: {
       positive: "Tích cực",
-      neutral: "Trung lập",
+      neutral: "Trung tính",
       mixed: "Hỗn hợp",
       negative: "Tiêu cực",
     },
     stackedTooltip: (site: string, pos: number, neu: number, mix: number, neg: number) =>
-      `${site}: Tích cực ${pos}, Trung lập ${neu}, Hỗn hợp ${mix}, Tiêu cực ${neg}`,
+      `${site}: Tích cực ${pos}, Trung tính ${neu}, Hỗn hợp ${mix}, Tiêu cực ${neg}`,
   },
   overview: {
     bannerEyebrow: "Trung tâm điều hành trải nghiệm khách hàng",
@@ -108,7 +108,7 @@ export const VI_WORKSPACE = {
     npsNote: "Điểm NPS được tính độc lập từ phản hồi khảo sát có chấm điểm; phân tích cảm xúc dùng để nhận diện chủ đề và cảnh báo vận hành.",
     legendItems: "Tổng phản hồi",
     legendPos: "Tích cực",
-    legendNeu: "Trung lập",
+    legendNeu: "Trung tính",
     legendMix: "Hỗn hợp",
     legendNeg: "Tiêu cực",
   },

@@ -25,14 +25,16 @@
     </style>
     <script>
       try {
-        var savedTheme = localStorage.getItem("voc-theme");
-        var isDark = savedTheme === "dark" || (savedTheme === null && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        if (isDark) {
-          document.documentElement.classList.add("dark");
-        } else {
-          document.documentElement.classList.remove("dark");
-        }
-        document.documentElement.style.backgroundColor = isDark ? "#0C1210" : "#F8F7F3";
+        // The saved choice wins; with none, follow the system setting (same rule as App.tsx).
+        var saved = localStorage.getItem("voc-theme");
+        var isDark = saved === "dark" || saved === "light"
+          ? saved === "dark"
+          : !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+        var isWorkspace = /^#\/?workspace/.test(location.hash);
+        document.documentElement.classList.toggle("dark", isDark);
+        document.documentElement.style.backgroundColor = isWorkspace
+          ? (isDark ? "#0C1210" : "#F8F7F3")
+          : (isDark ? "#111317" : "#FAF9F6");
       } catch (e) {}
     </script>
   </head>

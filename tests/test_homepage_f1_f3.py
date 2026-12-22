@@ -82,6 +82,24 @@ class HomepageF1AndF3Tests(unittest.TestCase):
         q3 = analyze_with_ai_fallback("Lịch hẹn kỹ thuật viên được sắp xếp nhanh, rất hài lòng.")
         self.assertEqual(q3["aspect_sentiments"].get("service_coordination"), "positive")
 
+    def test_reviewer_guide_example_is_sent_to_review(self):
+        # GuideSections.tsx, reviewer steps: KS-04 must really appear in the review queue with these labels.
+        got = analyze_with_ai_fallback("Báo giá đầy đủ, chỉ có điều tôi phải chờ quá lâu.")
+        self.assertEqual(got["aspect_sentiments"], {"quotation_clarity": "positive", "response_time": "negative"})
+        self.assertTrue(got["needs_review"])
+
+    def test_homepage_stream_records_match_real_engine(self):
+        # frontend/src/components/songnhat/FlowHero.tsx FLOW_RECORDS: one positive and one negative idea each.
+        cases = [
+            ("Báo giá rõ ràng, nhưng tôi phải chờ quá lâu.", "quotation_clarity", "response_time"),
+            ("Kỹ thuật viên đến nhanh, nhưng báo giá không rõ ràng.", "service_coordination", "quotation_clarity"),
+            ("Giao hàng đúng hẹn, nhưng tài liệu kỹ thuật thiếu thông tin.", "delivery_communication", "product_documentation"),
+        ]
+        for text, good, bad in cases:
+            with self.subTest(text=text):
+                got = analyze_with_ai_fallback(text)["aspect_sentiments"]
+                self.assertEqual(got, {good: "positive", bad: "negative"})
+
 
 if __name__ == "__main__":
     unittest.main()

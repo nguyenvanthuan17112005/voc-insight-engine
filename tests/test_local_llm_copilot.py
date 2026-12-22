@@ -557,6 +557,7 @@ class CopilotWithLocalModelTests(unittest.TestCase):
         res, _ = self.ask("ủa sao khách chê báo giá", available=False)
         self.assertNotEqual(res["intent"], "small_talk")
         self.assertTrue(res["citations"])
+        self.assertIn("Chưa có phản hồi nào chê", res["answer"])
 
     def test_no_content_tokens_skips_semantic(self):
         embed_mock = mock.Mock(return_value=[[1.0, 0.0]])

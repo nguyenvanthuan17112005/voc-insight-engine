@@ -101,6 +101,7 @@ def load_visfd_sentiment(path: Path = VISFD_FILE, limit: int = 1500, seed: int =
 
 
 SELF_LABELED_FILE = "self_labeled.csv"
+OUT_OF_SCOPE_NOTE = "không thuộc 6 chủ đề"
 _REVIEWED_MARKS = {"x", "ok", "1", "y", "yes", "co", "có", "da duyet", "đã duyệt", "✓"}
 _AI_CHECKED_MARK = "ai"  # checked by the AI assistant, not yet by a person — used, but reported separately
 
@@ -141,6 +142,12 @@ def load_self_labeled_csv(path: Path, include_unreviewed: bool = False) -> dict:
             if split not in ("train", "test"):
                 errors.append(f"{rid}: cột tap phải là train hoặc test")
             elif not themes:
+                note = (row.get("ghi_chu") or "").strip().lower()
+                if not sents and not (row.get("cam_xuc") or "").strip() and OUT_OF_SCOPE_NOTE in note:
+                    kind = "ai_checked" if mark == _AI_CHECKED_MARK else ("human_reviewed" if reviewed else "unreviewed_trial")
+                    if kind != "unreviewed_trial":
+                        out[kind] += 1
+                    continue
                 errors.append(f"{rid}: chưa có chủ đề")
             elif bad or missing:
                 errors.append(f"{rid}: nhãn không hợp lệ {bad} / thiếu cảm xúc cho {missing}")

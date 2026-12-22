@@ -243,13 +243,33 @@ class Phase1ARbacTests(unittest.TestCase):
         code, rep2 = self._raw_req("POST", "/api/reports/generate", {"title": "Admin Report", "notes": ""}, headers=self._auth_hdr(admin_tok))
         self.assertEqual(code, 201)
 
-        # Now Analyst, Reviewer, Admin can export existing report -> 200
-        for tok in (ana_tok, rev_tok, admin_tok):
+        # H5: Draft report can be exported by Reviewer/Admin (200), blocked for Analyst (403) until approved
+        code, _ = self._raw_req(
+            "GET", f"/api/reports/export?format=json&report_id={rep1['id']}", headers=self._auth_hdr(ana_tok)
+        )
+        self.assertEqual(code, 403)
+        for tok in (rev_tok, admin_tok):
             code, exported = self._raw_req(
                 "GET", f"/api/reports/export?format=json&report_id={rep1['id']}", headers=self._auth_hdr(tok)
             )
             self.assertEqual(code, 200)
             self.assertEqual(exported["title"], "Rev Report")
+
+        # Approve rep1 -> Analyst can now export -> 200
+        self._raw_req(
+            "POST", f"/api/reports/{rep1['id']}/transition", {"status": "under_review"}, headers=self._auth_hdr(rev_tok)
+        )
+        self._raw_req(
+            "POST",
+            f"/api/reports/{rep1['id']}/transition",
+            {"status": "approved", "notes": "Duyệt để phân tích viên xuất"},
+            headers=self._auth_hdr(admin_tok),
+        )
+        code, exported = self._raw_req(
+            "GET", f"/api/reports/export?format=json&report_id={rep1['id']}", headers=self._auth_hdr(ana_tok)
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(exported["title"], "Rev Report")
 
     # ── SEC-004: Demo password disclosure & production guard ──
     def test_sec004_demo_accounts_no_password_and_production_guard(self):

@@ -26,6 +26,7 @@ def handle_review_decision(handler, body, user):
             aspect_sentiments=body.get("aspect_sentiments"),
             adjudication_status=body.get("adjudication_status") or "resolved",
             actor_username=actor,
+            mark_reviewed=decision == "approved",
         )
     else:
         updated = handler.store.update_review(int(item_id), decision, review_note=reason, role=role)
