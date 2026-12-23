@@ -24,3 +24,44 @@ P22,safety,điện giật
 P23,safety,tia lửa điện
 P24,safety,bị thương
 P25,safety,bị bỏng
+P26,safety,xẹt lửa
+P27,safety,tóe lửa
+P28,safety,toé lửa
+P29,safety,tia lửa
+P30,safety,phát lửa
+P31,safety,phát ra lửa
+P32,safety,bắt lửa
+P33,safety,khói đen
+P34,safety,mùi khói
+P35,safety,xì khói
+P36,safety,khói bay
+P37,safety,ngạt khói
+P38,safety,ngạt vì khói
+P39,safety,khét lẹt
+P40,safety,điện giựt
+P41,safety,giựt điện
+P42,safety,tê tay
+P43,safety,kẹt tay
+P44,safety,văng trúng
+P45,safety,trúng người
+P46,safety,đè người
+P47,safety,tai nạn lao động
+P48,safety,đi cấp cứu
+P49,safety,đi bệnh viện
+P50,safety,nhập viện
+P51,safety,hỏa hoạn
+P52,safety,hoả hoạn
+P53,safety,rò khí gas
+P54,safety,rò gas
+P55,safety,rò rỉ gas
+P56,safety,rò rỉ khí gas
+P57,safety,hở điện
+P58,safety,dây điện hở
+P59,safety,dây điện bị hở
+P60,service_interruption,ngưng chạy
+P61,service_interruption,ngưng hoạt động
+P62,service_interruption,ngừng sản xuất
+P63,service_interruption,nghỉ sản xuất
+P64,service_interruption,ngừng dây chuyền
+P65,service_interruption,ngưng dây chuyền
+P66,service_interruption,ngưng máy

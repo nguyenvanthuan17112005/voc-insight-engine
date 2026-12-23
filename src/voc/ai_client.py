@@ -2,13 +2,18 @@
 import json
 import os
 from pathlib import Path
+import threading
 import urllib.error
 import urllib.request
 
 from .auth import EXTERNAL_CALLS_BLOCKED_REASON, external_calls_allowed
+from .fileio import warn_broken_config, write_text_atomic
 from .intake_controls import MAX_PASS_INPUT_TOKENS, estimate_tokens
 from .pii import detect_prompt_injection, frame_untrusted_text_for_ai, mask_pii
 from .rules import DEFAULT_CONFIG_DIR, THEME_KEYWORDS, analyze_text, load_taxonomy
+
+
+_CONFIG_LOCK = threading.Lock()
 
 
 def _config_path(config_dir=None):
@@ -23,10 +28,14 @@ def load_ai_config(config_dir=None):
         "colab_url": os.environ.get("VOC_COLAB_URL", "").strip().rstrip("/"),
         "api_token": os.environ.get("VOC_COLAB_TOKEN", "").strip(),
         "timeout_sec": 15,
-        "local_model_enabled": False,
+        "local_model_enabled": os.environ.get("VOC_LOCAL_MODEL_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"},
     }
     if path.exists():
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            warn_broken_config(path, exc)
+            return cfg
         if isinstance(data, dict):
             cfg["enabled"] = bool(data.get("enabled", cfg["enabled"]))
             if data.get("colab_url") is not None:
@@ -34,14 +43,22 @@ def load_ai_config(config_dir=None):
             if data.get("api_token"):
                 cfg["api_token"] = str(data.get("api_token") or "").strip()
             if data.get("timeout_sec"):
-                cfg["timeout_sec"] = max(2, min(30, int(data["timeout_sec"])))
-            cfg["local_model_enabled"] = bool(data.get("local_model_enabled", False))
+                try:
+                    cfg["timeout_sec"] = max(2, min(30, int(data["timeout_sec"])))
+                except (TypeError, ValueError) as exc:
+                    warn_broken_config(path, exc)
+            cfg["local_model_enabled"] = bool(data.get("local_model_enabled", cfg["local_model_enabled"]))
     return cfg
 
 
 def save_ai_config(payload, config_dir=None):
     if not isinstance(payload, dict):
         raise ValueError("Cấu hình AI phải là JSON object.")
+    with _CONFIG_LOCK:  # read, change, write: two saves at once must not lose one another
+        return _save_ai_config_locked(payload, config_dir)
+
+
+def _save_ai_config_locked(payload, config_dir):
     current = load_ai_config(config_dir)
     colab_url = str(payload.get("colab_url") if "colab_url" in payload else current["colab_url"]).strip().rstrip("/")
     if colab_url and not (colab_url.startswith("http://") or colab_url.startswith("https://")):
@@ -59,8 +76,7 @@ def save_ai_config(payload, config_dir=None):
         "local_model_enabled": local_model_enabled,
     }
     path = _config_path(config_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(saved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_text_atomic(path, json.dumps(saved, ensure_ascii=False, indent=2) + "\n")
     return saved
 
 
@@ -139,6 +155,19 @@ def _call_colab_analyze(masked_text, cfg):
     req = urllib.request.Request(f"{cfg['colab_url']}/analyze", data=body, headers=headers, method="POST")
     with _open_url(req, timeout=cfg["timeout_sec"]) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def local_model_problem(config_dir=None):
+    """Why the on-machine model is not used ("" when it works). Without it only the keyword rules run."""
+    try:
+        from .ai.local_model import load_cached, model_status
+    except ImportError:
+        return "numpy_missing"
+    if not model_status()["trained"]:
+        return "not_trained"
+    if load_cached() is None:
+        return "load_failed"
+    return "" if load_ai_config(config_dir).get("local_model_enabled") else "disabled"
 
 
 def _apply_local_model(base, text):

@@ -153,6 +153,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
             ? reviewerName.trim()
             : "VoC_Reviewer_SongNhat",
         reason: ed.reason,
+        label_version: it.label_version,
       };
       if (decision === "edit") {
         // The server replaces the whole label set, so always send every theme.
@@ -185,7 +186,13 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
       if (single) onExitRecord();
       else onReload();
     } catch (e: any) {
-      onToast(`Lỗi: ${e.message}`);
+      if (e?.status === 409) {
+        // Somebody else saved this item first: show their labels and keep the draft for comparison.
+        onToast(e.message);
+        onReload();
+      } else {
+        onToast(`Lỗi: ${e.message}`);
+      }
     } finally {
       setSubmitting(null);
     }
@@ -582,7 +589,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
                       <Button
                         disabled={locked}
                         onClick={() => submitDecision(activeItem, "reject")}
-                        className={`${actionBtn} border-rose-700 bg-rose-700 hover:border-rose-800 hover:bg-rose-800 dark:border-rose-700 dark:bg-rose-700 dark:text-white dark:hover:bg-rose-600`}
+                        className={`${actionBtn} border-rose-700 bg-rose-700 text-white hover:border-rose-800 hover:bg-rose-800 dark:border-rose-700 dark:bg-rose-700 dark:text-white dark:hover:bg-rose-600`}
                       >
                         {submitting === "reject" ? <VoiceWaveLoader size="sm" label="Đang từ chối" /> : <XCircle className="h-4 w-4" />}
                         Xác nhận từ chối

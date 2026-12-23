@@ -182,7 +182,7 @@ async function refreshClassify() {
                 Chưa chốt (Cần trọng tài)
               </label>
               <input class="review-note-input" type="text" data-reason-for="${item.id}" value="${escapeHtml(item.override_reason || "")}" placeholder="Nhập lý do sửa nhãn (nếu có)...">
-              <button class="btn btn-ok btn-sm" data-save-themes="${item.id}">Lưu chỉnh sửa nhãn</button>
+              <button class="btn btn-ok btn-sm" data-save-themes="${item.id}" data-ver="${item.label_version}">Lưu chỉnh sửa nhãn</button>
             </div>
           </div>
         </article>
@@ -217,6 +217,7 @@ async function refreshClassify() {
               aspect_sentiments: aspectSentiments,
               sentiment_hint: sent,
               reason,
+              label_version: btn.dataset.ver,
               adjudication_status: unresolved ? "unresolved" : "resolved",
             }),
           });

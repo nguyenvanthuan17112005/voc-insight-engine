@@ -20,12 +20,15 @@ import math
 import os
 import re
 import threading
+import uuid
 import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+
+from ..fileio import write_text_atomic
 
 MODEL_FORMAT = "voc-local-logreg-v1"
 DEFAULT_MODEL_DIR = Path(__file__).resolve().parents[3] / "models" / "local_voc_model"
@@ -308,17 +311,27 @@ class LocalVocModel:
     def save(self, model_dir: Path | str = DEFAULT_MODEL_DIR, extra_meta: dict | None = None) -> Path:
         model_dir = Path(model_dir)
         model_dir.mkdir(parents=True, exist_ok=True)
+        # New files get new names and meta.json, written last, points at them: a reader, or a crash
+        # half way, always finds three files that belong together.
+        build = uuid.uuid4().hex[:12]
+        files = {"weights": f"weights-{build}.npz", "vocab": f"vocab-{build}.json"}
         np.savez_compressed(
-            model_dir / "weights.npz",
+            model_dir / files["weights"],
             idf=self.vectorizer.idf, theme_W=self.theme_W, theme_b=self.theme_b,
             sent_W=self.sent_W, sent_b=self.sent_b,
         )
         vocab = [None] * len(self.vectorizer.vocab)
         for tok, i in self.vectorizer.vocab.items():
             vocab[i] = tok
-        meta = {**self.meta, **(extra_meta or {}), "themes": THEMES, "sentiments": SENTIMENTS, "thresholds": self.thresholds}
-        (model_dir / "vocab.json").write_text(json.dumps(vocab, ensure_ascii=False), encoding="utf-8")
-        (model_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        meta = {**self.meta, **(extra_meta or {}), "files": files, "themes": THEMES, "sentiments": SENTIMENTS, "thresholds": self.thresholds}
+        write_text_atomic(model_dir / files["vocab"], json.dumps(vocab, ensure_ascii=False))
+        write_text_atomic(model_dir / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
+        for old in [*model_dir.glob("weights*.npz"), *model_dir.glob("vocab*.json")]:
+            if old.name not in files.values():
+                try:
+                    old.unlink()
+                except OSError:  # still open in another process; the next save removes it
+                    pass
         return model_dir
 
     @classmethod
@@ -327,8 +340,10 @@ class LocalVocModel:
         meta = json.loads((model_dir / "meta.json").read_text(encoding="utf-8"))
         if meta.get("format") != MODEL_FORMAT:
             raise ValueError(f"Định dạng mô hình không hỗ trợ: {meta.get('format')}")
-        vocab = json.loads((model_dir / "vocab.json").read_text(encoding="utf-8"))
-        w = np.load(model_dir / "weights.npz")
+        files = meta.get("files") or {}
+        vocab = json.loads((model_dir / files.get("vocab", "vocab.json")).read_text(encoding="utf-8"))
+        with np.load(model_dir / files.get("weights", "weights.npz")) as npz:
+            w = {name: npz[name] for name in npz.files}
         m = cls()
         m.vectorizer.vocab = {tok: i for i, tok in enumerate(vocab)}
         m.vectorizer.idf = w["idf"]
@@ -372,7 +387,11 @@ def load_cached(model_dir: Path | str | None = None):
         if _CACHE["model"] is not None and _CACHE["dir"] == str(model_dir) and _CACHE["mtime"] == mtime:
             return _CACHE["model"]
         try:
-            model = LocalVocModel.load(model_dir)
+            try:
+                model = LocalVocModel.load(model_dir)
+            except FileNotFoundError:  # replaced by a retrain between reading meta.json and the other files
+                mtime = meta_path.stat().st_mtime
+                model = LocalVocModel.load(model_dir)
             _CACHE.update(dir=str(model_dir), mtime=mtime, model=model, error="")
             return model
         except Exception as exc:  # corrupt or partial files: fall back to rules

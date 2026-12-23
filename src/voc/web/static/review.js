@@ -28,9 +28,9 @@ async function refreshReviewPage() {
           </div>
           <div class="review-bar">
             <input class="review-note-input" type="text" data-rnote="${item.id}" value="${escapeHtml(item.review_note)}" placeholder="Ghi chú duyệt...">
-            <button class="btn btn-ok btn-sm" data-rbtn="approved" data-id="${item.id}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được duyệt"'}>Duyệt</button>
-            <button class="btn btn-danger btn-sm" data-rbtn="rejected" data-id="${item.id}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được từ chối"'}>Từ chối</button>
-            <button class="btn btn-secondary btn-sm" data-rbtn="pending" data-id="${item.id}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được cập nhật"'}>Pending</button>
+            <button class="btn btn-ok btn-sm" data-rbtn="approved" data-id="${item.id}" data-ver="${item.label_version}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được duyệt"'}>Duyệt</button>
+            <button class="btn btn-danger btn-sm" data-rbtn="rejected" data-id="${item.id}" data-ver="${item.label_version}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được từ chối"'}>Từ chối</button>
+            <button class="btn btn-secondary btn-sm" data-rbtn="pending" data-id="${item.id}" data-ver="${item.label_version}" ${canReview ? "" : 'disabled title="Chỉ Reviewer/Admin được cập nhật"'}>Pending</button>
           </div>
         </article>
       `).join("");
@@ -42,7 +42,7 @@ async function refreshReviewPage() {
           try {
             await api(`/api/items/${id}/review`, {
               method: "POST",
-              body: JSON.stringify({ review_status: btn.dataset.rbtn, review_note: note }),
+              body: JSON.stringify({ review_status: btn.dataset.rbtn, review_note: note, label_version: btn.dataset.ver }),
             });
             showToast(`Đã cập nhật bản ghi #${id} -> ${btn.dataset.rbtn}.`);
             await refreshReviewPage();

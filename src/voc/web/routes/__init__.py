@@ -255,7 +255,7 @@ def build_route_tables():
         (
             "POST",
             "/api/reset",
-            RouteSpec(admin.handle_reset, ADMIN_ONLY, "Chỉ vai trò Admin được xóa dữ liệu phiên.", read_body=False),
+            RouteSpec(admin.handle_reset, ADMIN_ONLY, "Chỉ vai trò Admin được xóa dữ liệu phiên."),
         ),
         (
             "POST",

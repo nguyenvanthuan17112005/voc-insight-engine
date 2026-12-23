@@ -14,8 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .. import pii, rules
 from ..auth import EXTERNAL_CALLS_DISABLED_STATUS, external_calls_allowed
-from ..counting import is_spam_item, matches_sentiment
-from .direct_answers import shorten
+from ..counting import is_spam_item, known_key, matches_sentiment
+from .direct_answers import MIN_CUSTOMERS, customer_of, question_scope, shorten
 
 MAX_AI_PASSES = 2
 MAX_INPUT_TOKENS = 4000
@@ -456,6 +456,30 @@ def answer_copilot_safe(
     history: Optional[List[Dict[str, Any]]] = None,
     today: Optional[datetime.date] = None,
 ) -> Dict[str, Any]:
+    """Answer a question, and say so when the numbers cover only one channel, site or product."""
+    scope: Dict[str, Any] = {}
+    reply = _answer_copilot(store, role=role, question=question, history=history, today=today, scope_out=scope)
+    if not scope or reply.get("intent") in ("clarify", "out_of_scope", "no_relevant_data"):
+        return reply
+    head = str(reply.get("answer") or "").split("\n", 1)[0]
+    if not (scope["words"].startswith("về ") and scope["words"][3:] in head):
+        reply["answer"] = f"Chỉ tính phản hồi {scope['words']}.\n{reply['answer']}"
+    reply["scope"] = scope["words"]
+    for link in reply.get("links") or []:
+        if link.get("view") == "explorer":
+            link["filters"] = {**scope["filters"], **(link.get("filters") or {})}
+    return reply
+
+
+def _answer_copilot(
+    store: Any,
+    *,
+    role: str,
+    question: str,
+    history: Optional[List[Dict[str, Any]]],
+    today: Optional[datetime.date],
+    scope_out: Dict[str, Any],
+) -> Dict[str, Any]:
     """Answer Copilot questions strictly from Core B permitted counts & citations.
 
     history: các lượt trước do giao diện gửi lên ([{"role": "user"|"assistant", "content": ...}]).
@@ -569,15 +593,48 @@ def answer_copilot_safe(
     from ..web.adapters import THEME_LABELS_VI, build_overview_payload, handling_by_record, _is_privileged
     from .direct_answers import answer_direct
 
-    ov = build_overview_payload(store, role)
+    items = [i for i in store.list_items(status="accepted", role=role) if not is_spam_item(i)]
+    allow_quotes = _is_privileged(role)
+    if not allow_quotes:
+        # Customer keys are hidden from this role. Count customers with a stand-in that says nothing about them.
+        refs: Dict[str, str] = {}
+        owner = {
+            r["id"]: refs.setdefault(key, f"c{len(refs)}")
+            for r in store.list_items_light(role=role, redact=False)
+            if (key := known_key(r.get("customer_key")))
+        }
+        items = [{**i, "_customer": owner.get(i["id"], "")} for i in items]
+
+    # "qua email", "về ABB-M3BP": every number below then covers only that feedback.
+    narrowed = None if _ACTION_Q_RE.search(search_q) else question_scope(search_q, items)
+    only_ids = None
+    if narrowed is not None:
+        items, scope_words, scope_filters = narrowed
+        scope_out.update(words=scope_words, filters=scope_filters)
+        only_ids = {i["id"] for i in items}
+        few = not allow_quotes and items and len({customer_of(i) for i in items} - {""}) < MIN_CUSTOMERS
+        if not items or few:
+            scope_out.clear()
+            return {
+                "answer": (
+                    f"Phản hồi {scope_words} có ít hơn {MIN_CUSTOMERS} khách hàng nên số liệu được ẩn."
+                    if few else f"Chưa có phản hồi nào {scope_words} trong hệ thống."
+                ),
+                "intent": "grounded_summary" if few else "no_relevant_data",
+                "blocked_by_rfp": False,
+                "chart_spec": None,
+                "citations": [],
+                "grounded_metrics": {},
+                "answer_source": "deterministic",
+            }
+
+    ov = build_overview_payload(store, role, only_ids=only_ids)
     units = ov.get("units") or {}
     cov = ov.get("coverage") or {}
     nps = ov.get("survey_nps") or {}
     csat = ov.get("csat") or {}
     themes = ov.get("themes") or []
-    items = [i for i in store.list_items(status="accepted", role=role) if not is_spam_item(i)]
     actions = store.list_actions() if hasattr(store, "list_actions") else []
-    allow_quotes = _is_privileged(role)
     suppressed_ids = {t.get("theme_id") for t in themes if t.get("suppressed")}
 
     month_res = _maybe_answer_month_comparison(
@@ -725,7 +782,7 @@ def answer_copilot_safe(
     ) or "chưa có chủ đề đủ ngưỡng hiển thị"
 
     nps_disp = nps.get("nps_score") if nps.get("available") else "Chưa có dữ liệu"
-    csat_disp = csat.get("score") if (isinstance(csat, dict) and csat.get("available")) else "Chưa có dữ liệu"
+    csat_disp = f"{csat['score_pct']}%" if isinstance(csat, dict) and csat.get("score_pct") is not None else "Chưa có dữ liệu"
     item_cnt = int(units.get("item_count", 0) or 0)
     case_cnt = int(units.get("known_case_count", 0) or 0)
     cust_cnt = int(units.get("known_customer_count", 0) or 0)
@@ -848,7 +905,7 @@ def answer_copilot_safe(
     try:
         llm_answer = local_llm.chat(
             local_llm.SYSTEM_PROMPT,
-            f"DỮ LIỆU (vai trò người hỏi: {role}):\n{context}\n\nCÂU HỎI: {q}",
+            f"DỮ LIỆU (vai trò người hỏi: {role}{'; chỉ gồm phản hồi ' + scope_out['words'] if scope_out else ''}):\n{context}\n\nCÂU HỎI: {q}",
             history=clean_history,
         )
     except Exception as exc:  # Ollama tắt giữa chừng, quá thời gian...
@@ -1319,6 +1376,20 @@ def _has_promised_action(answer: str) -> bool:
 _OVERVIEW_ONLY_RE = re.compile(r"(?:tóm\s+tắt|tom\s+tat|tổng\s+quan|tong\s+quan|tình\s+hình\s+chung|tinh\s+hinh\s+chung|tổng\s+thể|tong\s+the)", re.I)
 
 
+def _tone_about(item: Dict[str, Any], q_themes: List[str]) -> str:
+    """What the feedback says about the themes asked for, as on the themes screen; the overall tone when none is asked."""
+    aspects = item.get("aspect_sentiments") or {}
+    overall = item.get("sentiment_hint") or "neutral"
+    tones = {str(aspects.get(t) or overall).lower() for t in q_themes if t in (item.get("themes") or [])}
+    if not tones:
+        return str(overall).lower()
+    if len(tones) == 1:
+        return tones.pop()
+    if {"negative", "positive"} <= tones or "mixed" in tones:
+        return "mixed"
+    return "negative" if "negative" in tones else "positive"
+
+
 def _themes_in_question(q: str) -> List[str]:
     try:
         return list(rules.analyze_text(_question_for_rules(q or "")).get("themes") or [])
@@ -1381,9 +1452,8 @@ def _build_topic_fallback_answer(
         scope_phrase = "liên quan"
 
     sent_vi = {"positive": "tích cực", "negative": "tiêu cực", "neutral": "trung tính", "mixed": "vừa khen vừa chê"}
-    neg_cnt = sum(1 for it in filtered if (it.get("sentiment_hint") or "").lower() == "negative")
-    pos_cnt = sum(1 for it in filtered if (it.get("sentiment_hint") or "").lower() == "positive")
-    mix_cnt = sum(1 for it in filtered if (it.get("sentiment_hint") or "").lower() == "mixed")
+    tones = Counter(_tone_about(it, q_themes) for it in filtered)
+    neg_cnt, pos_cnt, mix_cnt = tones["negative"], tones["positive"], tones["mixed"]
     sent_parts = []
     if q_intent in ("negative", "positive") and not q_themes:
         # The share is of all feedback, not of the feedback already picked for this question.
@@ -1403,6 +1473,8 @@ def _build_topic_fallback_answer(
             sent_parts.append(f"{pos_cnt} tích cực")
         if mix_cnt > 0:
             sent_parts.append(f"{mix_cnt} vừa khen vừa chê")
+        if q_themes and tones["neutral"] > 0:
+            sent_parts.append(f"{tones['neutral']} trung tính")
     sent_suffix = f" ({', '.join(sent_parts)})" if sent_parts else ""
     lines = [f"Có {len(filtered)} phản hồi {scope_phrase}{sent_suffix}:"]
     if none_found:
@@ -1874,7 +1946,7 @@ def _maybe_answer_month_comparison(
     new_rows, old_rows = rows_of(newer), rows_of(older)
     if not allow_quotes and q_themes:
         for rows in (new_rows, old_rows):
-            if rows and len({(it.get("customer_key") or "").strip() for it, _ in rows} - {""}) < 5:
+            if rows and len({customer_of(it) for it, _ in rows} - {""}) < MIN_CUSTOMERS:
                 return reply(" ".join(lines + ["Phần này có ít hơn 5 khách hàng nên số liệu được ẩn, chưa so sánh được."]))
     scope = " về " + ", ".join(theme_labels.get(t, t) for t in q_themes[:2]) if q_themes else ""
     empty = [m for m, rows in ((newer, new_rows), (older, old_rows)) if not rows]
@@ -1967,7 +2039,7 @@ def _maybe_answer_time_query(
         "analyzed_count": int(units.get("item_count", 0) or 0),
         "reviewed_count": int(cov.get("reviewed_items", 0) or 0),
         "nps": nps.get("nps_score") if nps.get("available") else "Chưa có dữ liệu",
-        "csat": csat.get("score") if (isinstance(csat, dict) and csat.get("available")) else "Chưa có dữ liệu",
+        "csat": f"{csat['score_pct']}%" if isinstance(csat, dict) and csat.get("score_pct") is not None else "Chưa có dữ liệu",
     }
 
     def _build_citation(it: Dict[str, Any]) -> Dict[str, Any]:
@@ -2098,9 +2170,8 @@ def _maybe_answer_time_query(
     if lim:
         filtered = filtered[:lim]
 
-    neg_cnt = sum(1 for _, it in filtered if (it.get("sentiment_hint") or "").lower() == "negative")
-    pos_cnt = sum(1 for _, it in filtered if (it.get("sentiment_hint") or "").lower() == "positive")
-    mix_cnt = sum(1 for _, it in filtered if (it.get("sentiment_hint") or "").lower() == "mixed")
+    tones = Counter(_tone_about(it, q_themes) for _, it in filtered)
+    neg_cnt, pos_cnt, mix_cnt = tones["negative"], tones["positive"], tones["mixed"]
     sent_parts = []
     if q_intent != "negative" and neg_cnt > 0:
         sent_parts.append(f"{neg_cnt} tiêu cực")
@@ -2117,7 +2188,7 @@ def _maybe_answer_time_query(
         matching_themes = [th for th in shown_themes if th in q_themes]
         picked_theme = matching_themes[0] if matching_themes else (shown_themes[0] if shown_themes else None)
         tlabel = theme_labels.get(picked_theme, picked_theme) if picked_theme else "Chưa phân loại"
-        slabel = sent_vi.get((it.get("sentiment_hint") or "neutral").lower(), "trung tính")
+        slabel = sent_vi.get(_tone_about(it, [picked_theme] if matching_themes else []), "trung tính")
         line = f"- [{rid}] {_fmt_d(dt)} · {tlabel} · {slabel}"
         if allow_quotes:
             raw = (it.get("text") or it.get("full_text") or "").strip()

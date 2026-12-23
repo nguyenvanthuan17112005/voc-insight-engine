@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   CopilotSkeleton,
@@ -550,13 +551,30 @@ export default function App() {
     }
   };
 
+  // The open drawer has its own history entry, so the phone's Back button closes it instead of changing the page behind.
   const openItemDrawer = async (recordId: string) => {
     try {
       setDrawerItem(await apiRequest<FeedbackItem>(`/api/item/${encodeURIComponent(recordId)}`, role));
+      if (!window.history.state?.vocDrawer) window.history.pushState({ vocDrawer: true }, "");
     } catch (e: any) {
       showToast(`Lỗi: ${e.message}`);
     }
   };
+
+  const closeItemDrawer = () => {
+    setDrawerItem(null);
+    if (window.history.state?.vocDrawer) window.history.back();
+  };
+
+  useEffect(() => {
+    // The browser keeps the entry's state over a reload, when no drawer is open any more.
+    if (window.history.state?.vocDrawer) window.history.replaceState(null, "");
+    const onBack = () => {
+      if (!window.history.state?.vocDrawer) setDrawerItem(null);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
 
   useEffect(() => {
     const onExpired = () => {
@@ -656,7 +674,9 @@ export default function App() {
   const switchKeepingFilters = (next: ViewType) => {
     setView(next);
     // pushState fires no hashchange, whose handler clears the list filters.
-    window.history.pushState(null, "", `#workspace/${next}`);
+    const url = `#workspace/${next}`;
+    if (window.history.state?.vocDrawer) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
   };
   const canEditLabels = role !== "analyst" && isViewAllowedForRole(role, "review");
   const openLabelEditor = (recordId: string) => {
@@ -896,6 +916,7 @@ export default function App() {
               view === "copilot" ? "flex min-h-0 flex-1 flex-col " : ""
             }${delayedContentDim ? "opacity-60 transition-opacity duration-150" : "transition-opacity duration-150"}`}
           >
+          <ErrorBoundary key={view}>
           <Suspense fallback={<ViewSkeleton view={view} />}>
             {view === "overview" && overview && (
               <OverviewView
@@ -1012,6 +1033,7 @@ export default function App() {
             />
           )}
           </Suspense>
+          </ErrorBoundary>
           </div>
         </main>
       </div>
@@ -1026,7 +1048,7 @@ export default function App() {
             openActions();
           }}
           onEditLabels={canEditLabels ? openLabelEditor : undefined}
-          onClose={() => setDrawerItem(null)}
+          onClose={closeItemDrawer}
           onCopyId={(id) => {
             navigator.clipboard?.writeText(id);
             showToast(VI_WORKSPACE.app.copiedRecordId(id));
@@ -1034,12 +1056,13 @@ export default function App() {
         />
       </Suspense>
 
-      {/* Bottom corner, away from the top bar and the filter bar's Apply/Reset buttons. The live region
+      {/* Bottom corner, away from the top bar and the filter bar's Apply/Reset buttons. On a phone the
+          bottom holds the decision buttons, so it sits under the top bar; taps always pass through. The live region
           is the container, so it exists before a message arrives and screen readers announce it. */}
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+        className="pointer-events-none fixed inset-x-4 top-16 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:top-auto sm:right-6 sm:bottom-6 sm:items-end"
       >
         <AnimatePresence>
           {toasts.map((t) => (
@@ -1049,7 +1072,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2, ease: WS_EASE }}
-              className="pointer-events-auto rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-800 shadow-lg dark:border-emerald-500/35 dark:bg-[#1B1F27] dark:text-emerald-300"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-800 shadow-lg dark:border-emerald-500/35 dark:bg-[#1B1F27] dark:text-emerald-300"
             >
               {t.msg}
             </motion.div>

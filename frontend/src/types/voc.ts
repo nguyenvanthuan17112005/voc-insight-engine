@@ -33,6 +33,8 @@ export interface FeedbackItem {
   author_role: string;
   attribution_type: string;
   label_stage: string;
+  /** Sent back when saving labels, so the server can refuse to overwrite somebody else's change. */
+  label_version?: string;
   needs_review: boolean;
   uncertainty_reason: string;
   priority_flag: boolean;

@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .. import pii, rules
 from ..ai_client import _apply_local_model, load_ai_config
+from ..intake_controls import normalize_text
 
 MAX_LIVE_CHARS = 600
 
@@ -97,7 +98,7 @@ def _cues(piece: str, offset: int, library: Dict[str, Any]) -> List[Dict[str, An
 
 
 def live_breakdown(text: str, theme_labels: Dict[str, str], config_dir: Optional[Path] = None) -> Dict[str, Any]:
-    text = (text or "").strip()
+    text = normalize_text(text).strip()
     if not text:
         raise ValueError("Hãy gõ một câu phản hồi.")
     if len(text) > MAX_LIVE_CHARS:

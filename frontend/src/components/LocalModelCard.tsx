@@ -17,6 +17,7 @@ interface EvalRow {
 interface LocalModelStatus {
   trained: boolean;
   enabled: boolean;
+  problem?: string;
   trained_at?: string;
   train_records?: number;
   vocab_size?: number;
@@ -29,6 +30,13 @@ const EVAL_LABELS: Record<string, string> = {
   rules_only: "Chỉ luật từ khóa",
   model_only: "Chỉ mô hình",
   hybrid: "Luật + mô hình",
+};
+
+const PROBLEM_TEXT: Record<string, string> = {
+  numpy_missing: "Máy chủ chưa cài thư viện numpy.",
+  not_trained: "Mô hình chưa được huấn luyện.",
+  load_failed: "Tệp mô hình bị hỏng, cần huấn luyện lại.",
+  disabled: "Mô hình đang tắt.",
 };
 
 const pct = (x?: number) => (typeof x === "number" ? `${(x * 100).toFixed(1)}%` : "—");
@@ -116,7 +124,7 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
               <Button variant="primary"
                 size="sm"
                 onClick={retrain}
-                disabled={busy !== ""}
+                disabled={busy !== "" || status?.problem === "numpy_missing"}
 >
                 {busy === "retrain" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 Huấn luyện lại
@@ -127,6 +135,11 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
       </CardHeader>
       <CardContent>
         {error && <div className="text-xs text-danger-ink">{error}</div>}
+        {status?.problem && (
+          <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            {PROBLEM_TEXT[status.problem] || "Mô hình không chạy."} Hệ thống chỉ còn dùng luật từ khóa nên dễ bỏ sót chủ đề hơn.
+          </p>
+        )}
         {status && (
           <div className="space-y-3 text-xs text-soft">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

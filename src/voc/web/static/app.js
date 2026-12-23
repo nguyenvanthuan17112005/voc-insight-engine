@@ -75,9 +75,11 @@ document.getElementById("btn-load-sample").addEventListener("click", async () =>
 });
 
 document.getElementById("btn-reset").addEventListener("click", async () => {
+  const typed = window.prompt("Xóa TOÀN BỘ phản hồi, báo cáo và hành động? Hệ thống sẽ sao lưu trước. Gõ XOA để xác nhận:");
+  if (typed === null) return;
   try {
-    await api("/api/reset", { method: "POST" });
-    showToast("Đã xóa toàn bộ dữ liệu phiên.");
+    await api("/api/reset", { method: "POST", body: JSON.stringify({ confirm: typed.trim() }) });
+    showToast("Đã sao lưu và xóa toàn bộ dữ liệu.");
     await refreshIntakePage();
   } catch (err) {
     showToast(err.message, true);

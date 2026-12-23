@@ -149,15 +149,14 @@ export function sentVariant(s: string): "positive" | "negative" | "mixed" | "neu
   return "neutral";
 }
 
-const tokenCache: Partial<Record<RoleType, string>> = {};
-const tokenPending: Partial<Record<RoleType, Promise<string | null>>> = {};
+// The session itself lives in an HttpOnly cookie that scripts cannot read. Only the profile is kept here.
 const SESSION_KEY = "songnhat_voc_session";
+const SESSION_CHANGE_KEY = "songnhat_voc_session_changed";
 
 export interface VocSession {
   role: RoleType;
   username: string;
   display_name?: string;
-  token?: string;
 }
 
 export type SessionRestoreResult =
@@ -176,6 +175,25 @@ export function getSessionAuth(): VocSession | null {
   }
 }
 
+/** Tabs share one cookie, so a tab still showing another account must reload after a login or logout elsewhere. */
+function announceSession(username: string): void {
+  try {
+    localStorage.setItem(SESSION_CHANGE_KEY, JSON.stringify({ username, at: Date.now() }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+window.addEventListener("storage", (e) => {
+  if (e.key !== SESSION_CHANGE_KEY || !e.newValue) return;
+  const mine = getSessionAuth()?.username;
+  try {
+    if (mine && JSON.parse(e.newValue).username !== mine) window.location.reload();
+  } catch {
+    // ignore malformed values
+  }
+});
+
 export function setSessionAuth(session: VocSession): void {
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -185,9 +203,6 @@ export function setSessionAuth(session: VocSession): void {
 }
 
 export function clearSessionAuth(): void {
-  for (const key of Object.keys(tokenCache) as RoleType[]) {
-    delete tokenCache[key];
-  }
   try {
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
@@ -197,15 +212,10 @@ export function clearSessionAuth(): void {
 
 export async function restoreSession(): Promise<SessionRestoreResult> {
   const stored = getSessionAuth();
-  const headers: Record<string, string> = {};
-  if (stored?.token) {
-    headers["Authorization"] = `Bearer ${stored.token}`;
-  }
   try {
     const res = await fetch("/api/auth/me", {
       method: "GET",
       credentials: "include",
-      headers,
     });
     if (res.status === 401) {
       clearSessionAuth();
@@ -226,11 +236,7 @@ export async function restoreSession(): Promise<SessionRestoreResult> {
       role: data.role as RoleType,
       username: String(data.username),
       display_name: typeof data.display_name === "string" ? data.display_name : undefined,
-      token: stored?.token,
     };
-    if (session.token) {
-      tokenCache[session.role] = session.token;
-    }
     setSessionAuth(session);
     return { status: "authenticated", session };
   } catch {
@@ -242,21 +248,16 @@ export async function restoreSession(): Promise<SessionRestoreResult> {
 }
 
 export async function logoutSession(): Promise<void> {
-  const stored = getSessionAuth();
-  const headers: Record<string, string> = {};
-  if (stored?.token) {
-    headers["Authorization"] = `Bearer ${stored.token}`;
-  }
   try {
     await fetch("/api/auth/logout", {
       method: "POST",
       credentials: "include",
-      headers,
     });
   } catch {
     // clear local session even if server is unreachable
   } finally {
     clearSessionAuth();
+    announceSession("");
   }
 }
 
@@ -288,17 +289,16 @@ export async function loginWithCredentials(username: string, password: string): 
   if (!res.ok) {
     throw new Error((data as { error?: string }).error || "Tên đăng nhập hoặc mật khẩu không hợp lệ.");
   }
-  if (typeof data.token !== "string" || !data.token || typeof data.role !== "string") {
+  if (typeof data.role !== "string") {
     throw new Error("Phản hồi xác thực từ máy chủ không hợp lệ.");
   }
   const session: VocSession = {
     role: data.role as RoleType,
     username: String(data.username || username.trim()),
     display_name: typeof data.display_name === "string" ? data.display_name : undefined,
-    token: data.token,
   };
-  tokenCache[session.role] = session.token;
   setSessionAuth(session);
+  announceSession(session.username);
   return session;
 }
 
@@ -316,62 +316,42 @@ export async function loginWithDemoAccount(username: string): Promise<VocSession
   if (!res.ok) {
     throw new Error((data as { error?: string }).error || "Không thể đăng nhập bằng tài khoản demo.");
   }
-  if (typeof data.token !== "string" || !data.token || typeof data.role !== "string") {
+  if (typeof data.role !== "string") {
     throw new Error("Phản hồi xác thực từ máy chủ không hợp lệ.");
   }
   const session: VocSession = {
     role: data.role as RoleType,
     username: String(data.username || username.trim()),
     display_name: typeof data.display_name === "string" ? data.display_name : undefined,
-    token: data.token,
   };
-  tokenCache[session.role] = session.token;
   setSessionAuth(session);
+  announceSession(session.username);
   return session;
-}
-
-export async function ensureAuthToken(role: RoleType): Promise<string | null> {
-  const sess = getSessionAuth();
-  if (sess?.token && sess.role === role) return sess.token;
-  if (tokenCache[role]) return tokenCache[role]!;
-  return null;
 }
 
 export async function apiRequest<T = any>(
   url: string,
-  role: RoleType,
+  _role: RoleType,
   opts: RequestInit = {}
 ): Promise<T> {
-  const token = await ensureAuthToken(role);
-  const headers: Record<string, string> = {
-    ...(opts.headers as Record<string, string> | undefined),
-  };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  const res = await fetch(url, { credentials: "include", ...opts, headers });
+  const res = await fetch(url, { credentials: "include", ...opts });
   if (res.status === 401) {
     clearSessionAuth();
     window.dispatchEvent(new CustomEvent("voc:session-expired"));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+    throw Object.assign(new Error((data as { error?: string }).error || `HTTP ${res.status}`), { status: res.status });
   }
   return data as T;
 }
 
 export async function downloadAuthorizedFile(
   url: string,
-  role: RoleType,
+  _role: RoleType,
   fallbackFilename: string
 ): Promise<void> {
-  const token = await ensureAuthToken(role);
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  const res = await fetch(url, { credentials: "include", headers });
+  const res = await fetch(url, { credentials: "include" });
   if (!res.ok) {
     throw new Error(`Không thể tải xuống (HTTP ${res.status})`);
   }

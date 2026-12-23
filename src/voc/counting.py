@@ -55,17 +55,26 @@ def _round_half_up_1(value):
     return float(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+_UNKNOWN_KEYS = {"unknown", "n/a", "na", "none", "null", "-", "chưa rõ", "không rõ"}
+
+
+def known_key(value):
+    """Customer or case key, or "" when the file only says that it is unknown: that is not one customer."""
+    key = str(value or "").strip()
+    return "" if key.lower() in _UNKNOWN_KEYS else key
+
+
 def count_units(rows):
     """Tách riêng item, case, customer; khóa trống = unknown, không gộp."""
     items = len(rows)
-    cases = {r["case_key"].strip() for r in rows if (r.get("case_key") or "").strip()}
-    customers = {r["customer_key"].strip() for r in rows if (r.get("customer_key") or "").strip()}
+    cases = {known_key(r.get("case_key")) for r in rows} - {""}
+    customers = {known_key(r.get("customer_key")) for r in rows} - {""}
     return {
         "items": items,
         "cases": len(cases),
         "known_customers": len(customers),
-        "unknown_case_items": sum(1 for r in rows if not (r.get("case_key") or "").strip()),
-        "unknown_customer_items": sum(1 for r in rows if not (r.get("customer_key") or "").strip()),
+        "unknown_case_items": sum(1 for r in rows if not known_key(r.get("case_key"))),
+        "unknown_customer_items": sum(1 for r in rows if not known_key(r.get("customer_key"))),
     }
 
 

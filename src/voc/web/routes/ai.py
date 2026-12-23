@@ -1,13 +1,17 @@
 """Các route AI, mô hình cục bộ và Trợ lý Copilot."""
 from http import HTTPStatus
+import threading
 import time
 
 from ...ai_client import (
     check_colab_health,
     load_ai_config,
+    local_model_problem,
     public_ai_config,
     save_ai_config,
 )
+
+_RETRAIN_LOCK = threading.Lock()
 
 
 def handle_ai_providers(handler, query, user):
@@ -36,11 +40,17 @@ def handle_ai_evaluation(handler, query, user):
 
 
 def handle_ai_local_model_get(handler, query, user):
+    problem = local_model_problem(handler.store.config_dir)
+    enabled = bool(load_ai_config(handler.store.config_dir).get("local_model_enabled"))
+    if problem == "numpy_missing":
+        handler._send_json(HTTPStatus.OK, {"trained": False, "enabled": enabled, "problem": problem})
+        return
     from ...ai.local_model import model_status
     from ...ai.training_data import reviewed_records_from_store
 
     status = model_status()
-    status["enabled"] = bool(load_ai_config(handler.store.config_dir).get("local_model_enabled"))
+    status["enabled"] = enabled
+    status["problem"] = problem
     status["human_review_records_available"] = len(reviewed_records_from_store(handler.store))
     handler._send_json(HTTPStatus.OK, status)
 
@@ -60,6 +70,22 @@ def handle_ai_local_model_toggle(handler, body, user):
 
 
 def handle_ai_local_model_retrain(handler, body, user):
+    if local_model_problem(handler.store.config_dir) == "numpy_missing":
+        handler._send_json(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            {"error": "Máy chủ chưa cài thư viện numpy nên không huấn luyện được. Chạy: pip install -r requirements.txt"},
+        )
+        return
+    if not _RETRAIN_LOCK.acquire(blocking=False):
+        handler._send_json(HTTPStatus.CONFLICT, {"error": "Mô hình đang được huấn luyện. Vui lòng đợi xong rồi thử lại."})
+        return
+    try:
+        _retrain_local_model(handler, user)
+    finally:
+        _RETRAIN_LOCK.release()
+
+
+def _retrain_local_model(handler, user):
     from ...ai.local_model import active_model_dir, model_status
     from ...ai.training_data import reviewed_records_from_store, train_and_evaluate
 

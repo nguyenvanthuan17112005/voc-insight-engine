@@ -63,7 +63,7 @@ class MetricsConsistencyTests(unittest.TestCase):
         units = ov["units"]
         self.assertEqual(units["item_count"], 897)
         self.assertEqual(units["known_case_count"], 299)
-        self.assertEqual(units["known_customer_count"], 36)
+        self.assertEqual(units["known_customer_count"], 35)  # "unknown" is not a customer
         self.assertEqual(units["total_aspect_labels"], 1291)
         self.assertEqual(units["needs_review_items"], 289)
         self.assertEqual(units["unreviewed_items"], 897)

@@ -98,7 +98,7 @@ Tài khoản demo dùng khi chạy thử:
 | Kiểm duyệt viên | `reviewer` | `reviewer123` |
 | Phân tích viên | `analyst` | `analyst123` |
 
-Khi chạy với `VOC_ENV=production`, tài khoản demo tự tắt và máy chủ từ chối khởi động nếu còn dùng mật khẩu mặc định.
+Khi chạy với `VOC_ENV=production`, tài khoản demo tự tắt, ba tài khoản `admin`, `reviewer`, `analyst` được tạo từ các biến mật khẩu, và mật khẩu demo có sẵn trong dữ liệu mẫu bị thay. Tạo thêm tài khoản: `python -m voc.cli create-user --username <tên> --role analyst`.
 
 ## 5. Kiến trúc
 
@@ -189,7 +189,7 @@ Các số này chỉ phản ánh dữ liệu tổng hợp và **chưa đủ đ�
 
 ```powershell
 # 1. Cài phụ thuộc Python (chỉ cần numpy cho mô hình cục bộ)
-python -m pip install numpy
+python -m pip install -r requirements.txt
 
 # 2. Build giao diện
 cd frontend
@@ -225,6 +225,8 @@ npm run dev
 | `VOC_SECRET_KEY` | — | Bắt buộc, tối thiểu 16 ký tự khi chạy production |
 | `VOC_DEMO_ACCOUNTS_ENABLED` | `true` | Bật tài khoản demo; luôn tắt khi production |
 | `VOC_ADMIN_PASSWORD`, `VOC_REVIEWER_PASSWORD`, `VOC_ANALYST_PASSWORD` | — | Mật khẩu thật cho ba vai trò |
+| `VOC_ALLOW_PUBLIC_DEMO` | `false` | Cho phép mở ra mạng khi tài khoản demo còn bật; mặc định máy chủ từ chối khởi động |
+| `VOC_LOCAL_MODEL_ENABLED` | `false` | Bật mô hình cục bộ khi chưa có `configs/ai_config.json` |
 | `VOC_PUBLIC_INTAKE_ENABLED` | `false` | Cho phép gửi phản hồi không cần đăng nhập |
 | `VOC_CORE_STRICT` | `false` | Khóa các tính năng ngoài phạm vi lõi |
 
@@ -279,7 +281,7 @@ Một số nhóm test đáng chú ý:
 - Số đo độ chính xác mới dựa trên dữ liệu tổng hợp; cần một tập đánh giá do người gán nhãn độc lập.
 - Nhận diện tiếng Việt không dấu còn hạn chế.
 - Sổ hành động đã có người phụ trách, hạn xử lý và lý do quyết định, nhưng chưa có lịch sử từng lần đổi trạng thái.
-- Chưa có tệp `requirements.txt`; `numpy` cần được cài thủ công, kể cả trong Dockerfile.
+- Bản đóng gói Docker chưa được chạy thử trên máy chủ thật.
 
 ---
 

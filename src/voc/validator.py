@@ -6,6 +6,7 @@ mọi dòng đều được tính vào accepted hoặc quarantined.
 import csv
 from dataclasses import dataclass, field
 from datetime import datetime
+import io
 
 from .schemas import AUTHOR_ROLES, MAX_TEXT_CHARS, REQUIRED_VALUES, SCHEMAS, missing_columns_message
 
@@ -92,6 +93,20 @@ def validate_rows(rows, schema):
         m.accepted += 1
         m.accepted_rows.append(row)
     return m
+
+
+def read_csv_rows(csv_text, schema):
+    """Đọc nội dung CSV thành các dòng; tệp hỏng thì báo rõ dòng nào."""
+    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
+    try:
+        missing = [c for c in SCHEMAS[schema] if c not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(missing_columns_message(missing))
+        return list(reader)
+    except csv.Error:
+        raise ValueError(
+            f"Không đọc được tệp CSV ở khoảng dòng {reader.line_num}: có ô quá dài hoặc thiếu dấu ngoặc kép đóng."
+        ) from None
 
 
 def validate_file(path, schema):

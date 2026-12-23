@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import hashlib
 import json
 import re
+import unicodedata
 
 
 QUOTE_STRIP_RULE_VERSION = "quote-strip-v1.0.0"
@@ -50,14 +51,24 @@ def is_stale_extraction(extraction_time, import_time, max_business_days=STALE_BU
     return count_business_days(ext_dt, imp_dt) > max_business_days
 
 
+def normalize_text(text):
+    """One form for the same words: composed Vietnamese letters, single spaces, no invisible characters.
+
+    Text pasted from Word, PDF or a phone often differs only in these, and would then miss a danger keyword.
+    """
+    text = unicodedata.normalize("NFC", text or "")
+    text = re.sub("[\u200b-\u200d\u2060\ufeff\u00ad]", "", text)
+    return re.sub(r"[^\S\r\n]+", " ", text)
+
+
 def strip_quoted_history(text):
-    """DAT 03: Strip approved quoted email history via versioned rule while preserving original."""
+    """DAT 03: Strip approved quoted email history via versioned rule; the original stays in raw_records."""
     text = text or ""
     match = QUOTED_HISTORY_RE.search(text)
     if not match:
-        return text, "", ""
+        return normalize_text(text), "", ""
     idx = match.start()
-    return text[:idx].rstrip(), text[idx:], QUOTE_STRIP_RULE_VERSION
+    return normalize_text(text[:idx].rstrip()), text[idx:], QUOTE_STRIP_RULE_VERSION
 
 
 def estimate_tokens(text):

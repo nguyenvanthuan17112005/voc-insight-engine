@@ -12,6 +12,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional
 
 from .. import pii, rules
+from ..counting import known_key
 
 MIN_CUSTOMERS = 5
 LOW_SAMPLE = 30
@@ -55,6 +56,56 @@ _GROUPS = (
 def _known(value: Any) -> str:
     text = str(value or "").strip()
     return "" if text.lower() in _UNKNOWN else text
+
+
+def customer_of(item: Dict[str, Any]) -> str:
+    """Who the feedback is from, for counting only. Analysts' items carry an anonymous stand-in for the hidden key."""
+    return item["_customer"] if "_customer" in item else known_key(item.get("customer_key"))
+
+
+# Words in a question (no accents) for each channel code in _CHANNEL_VI.
+_CHANNEL_WORDS = {
+    "survey": "khao sat", "email": "email|e mail|mail|thu dien tu", "portal": "cong khach hang|portal",
+    "service_ticket": "phieu dich vu", "service_sheet": "phieu dich vu", "support_ticket": "phieu ho tro",
+    "ticket": "phieu ho tro|ticket", "field_note": "ghi chu hien truong", "phone": "dien thoai", "zalo": "zalo",
+    "web": "bieu mau web|website|web",
+}
+_CHANNEL_CUE = r"(?:^|\b(?:qua|tu|kenh|trong|tren|bang|den tu|phan hoi|gop y|y kien) )(?:kenh |phieu )?(?:%s)\b"
+
+
+def question_scope(question: str, items: List[Dict[str, Any]]) -> Optional[tuple]:
+    """(items, words, link filters) when the question names one channel, site or product; None when it names none.
+
+    Two names of one kind are a comparison, so nothing is narrowed for that kind.
+    """
+    from .local_llm import strip_accents
+
+    if _OVERDUE_RE.search(plain := " ".join(re.sub(r"[?!.,;:\-]", " ", strip_accents(question.lower())).split())):
+        return None
+    rows, words, filters = items, [], {}
+    channels = {code for code, names in _CHANNEL_WORDS.items() if re.search(_CHANNEL_CUE % names, plain)}
+    if len({_CHANNEL_VI[c] for c in channels}) == 1:
+        rows = [i for i in rows if str(i.get("channel") or "") in channels]
+        words.append(f"qua {_CHANNEL_VI[min(channels)]}")
+        present = {i["channel"] for i in rows}
+        if len(present) == 1:
+            filters["channel"] = present.pop()
+    upper = question.upper()
+
+    def named(field: str) -> List[str]:
+        hits = [v for v in {known_key(i.get(field)) for i in items} - {""} if re.search(rf"(?<!\w){re.escape(v.upper())}(?!\w)", upper)]
+        return [v for v in hits if not any(v != w and v.upper() in w.upper() for w in hits)]
+
+    sites, products = named("site"), named("product_id")
+    if len(sites) == 1:
+        rows = [i for i in rows if known_key(i.get("site")) == sites[0]]
+        words.append(f"tại {sites[0]}")
+        filters["site"] = sites[0]
+    if len(products) == 1:
+        name = products[0].upper()
+        rows = [i for i in rows if str(i.get("product_id") or "").upper() == name or name in str(i.get("text") or "").upper()]
+        words.append(f"về {products[0]}")
+    return (rows, " ".join(words), filters) if words else None
 
 
 def _overall(item: Dict[str, Any]) -> str:
@@ -117,7 +168,7 @@ def answer_direct(
         return str((item.get("aspect_sentiments") or {}).get(theme) or _overall(item)).lower()
 
     def enough_customers(rows: List[Dict[str, Any]]) -> bool:
-        return allow_quotes or len({_known(r.get("customer_key")) for r in rows} - {""}) >= MIN_CUSTOMERS
+        return allow_quotes or len({customer_of(r) for r in rows} - {""}) >= MIN_CUSTOMERS
 
     def quote(item: Dict[str, Any], limit: int = 120) -> str:
         return shorten(pii.mask_pii(str(item.get("text") or item.get("full_text") or "")), limit)

@@ -4,8 +4,10 @@ Run:
     PYTHONPATH=src python -m voc.web.app --host 127.0.0.1 --port 8000
 """
 import argparse
+import base64
 import csv
 import gzip
+import hashlib
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,19 +17,21 @@ import logging
 import math
 import os
 from pathlib import Path
+import re
 import socket
+import sqlite3
+import threading
 from urllib.parse import parse_qs, unquote, urlparse
 
-from ..ai_client import analyze_with_ai_fallback
-from ..auth import LoginRateLimiter, normalize_role, validate_production_security
+from ..ai_client import analyze_with_ai_fallback, local_model_problem
+from ..auth import LoginRateLimiter, demo_accounts_enabled, normalize_role, validate_production_security
+from ..compliance import DEFAULT_RFP_HTML_PATH, DEFAULT_RFP_MD_PATH
 from ..google_forms import convert_google_form_csv_text, fetch_google_sheet_csv, is_google_form_csv
-from ..store import VocStore
+from ..store import LabelConflictError, VocStore
 from .routes import ADMIN_ONLY, EXACT_ROUTES, PREFIX_ROUTES, PUBLIC_ROUTE, REVIEWER_OR_ADMIN
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 REACT_DIST_DIR = Path(__file__).resolve().parents[3] / "frontend" / "dist"
-DEFAULT_RFP_HTML_PATH = Path(__file__).resolve().parents[3] / "docs" / "rfp" / "songnhat_rfp.html"
-DEFAULT_RFP_MD_PATH = Path(__file__).resolve().parents[3] / "docs" / "rfp" / "songnhat_rfp.md"
 SESSION_COOKIE_NAME = "voc_session"
 PAGE_ROUTES = {
     "/": "portal.html",
@@ -83,14 +87,39 @@ CONTENT_TYPES = {
 _GZIP_TEXT_EXTS = {".js", ".css", ".html", ".svg", ".json", ".map", ".txt"}
 _GZIP_CACHE: dict[tuple[str, int, int], bytes] = {}
 
+MIN_GZIP_JSON_BYTES = 1024
+_INLINE_SCRIPT_RE = re.compile(rb"<script(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+_CSP_CACHE: dict[tuple[str, int, int], str] = {}
+
+
+def _content_security_policy(html=b""):
+    """Everything comes from this server. The page's own inline scripts are allowed by their hash."""
+    hashes = "".join(
+        f" 'sha256-{base64.b64encode(hashlib.sha256(code).digest()).decode()}'"
+        for code in _INLINE_SCRIPT_RE.findall(html.replace(b"\r\n", b"\n"))
+        if code
+    )
+    return (
+        f"default-src 'self'; script-src 'self'{hashes}; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
+
+
+DEFAULT_CSP = _content_security_policy()
 MAX_CSV_BUNDLE_FILES = 20
+# A client that stops sending its request for this long is disconnected. Slow handlers are not affected.
+CONNECTION_TIMEOUT_SECONDS = 15
+# Sending one whole answer may take longer, for example a large file over a slow line.
+SEND_TIMEOUT_SECONDS = 120
+MAX_CONNECTIONS = 500
 # Request fields that handlers read as text. Anything else in them is the caller's mistake, not a server error.
 TEXT_FIELDS = (
     "username", "password", "reason", "notes", "title", "decision", "status", "next_status", "review_status",
     "review_note", "theme_name", "owner", "due_date", "review_date", "evidence_ref", "text", "question", "csv_text",
     "schema", "schema_name", "filename", "source_name", "rating_scale", "record_id", "customer_key", "case_key",
     "event_time", "channel", "outcome_note", "implementation_evidence", "decision_reason", "group_type", "batch_id",
-    "sentiment_hint", "adjudication_status", "preset", "sheet_url",
+    "sentiment_hint", "adjudication_status", "preset", "sheet_url", "label_version",
 )
 INTAKE_MANAGER_ROLES = set(REVIEWER_OR_ADMIN)
 
@@ -224,6 +253,7 @@ def make_handler(store, login_limiter=None):
 
     class VocRequestHandler(BaseHTTPRequestHandler):
         login_limiter = limiter
+        timeout = CONNECTION_TIMEOUT_SECONDS
 
         def __init__(self, *args, **kwargs):
             self.store = store
@@ -231,6 +261,17 @@ def make_handler(store, login_limiter=None):
 
         def log_message(self, format, *args):
             return
+
+        def send_response(self, *args, **kwargs):
+            self.connection.settimeout(SEND_TIMEOUT_SECONDS)
+            super().send_response(*args, **kwargs)
+
+        def end_headers(self):
+            self.send_header("Content-Security-Policy", getattr(self, "_csp", DEFAULT_CSP))
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "same-origin")
+            super().end_headers()
 
         def _client_ip(self):
             addr = getattr(self, "client_address", None)
@@ -250,7 +291,13 @@ def make_handler(store, login_limiter=None):
 
         def _send_json(self, status, payload, extra_headers=None):
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            packed = len(raw) >= MIN_GZIP_JSON_BYTES and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+            if packed:
+                raw = gzip.compress(raw, 3)
             self.send_response(status)
+            if packed:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
@@ -261,16 +308,22 @@ def make_handler(store, login_limiter=None):
             if not getattr(self, "_head_only", False):
                 self.wfile.write(raw)
 
-        def _send_file(self, path):
+        def _send_file(self, path, ctype=""):
             if not path.exists() or not path.is_file():
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy tệp: {path.name}"})
                 return
             ext = path.suffix.lower()
-            ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
+            ctype = ctype or CONTENT_TYPES.get(ext, "application/octet-stream")
             stat = path.stat()
             req_path = urlparse(self.path).path
             is_hashed_asset = req_path.startswith("/assets/") or "/assets/" in path.as_posix()
             cache_control = "public, max-age=31536000, immutable" if is_hashed_asset else "no-cache"
+
+            if ext == ".html":
+                csp_key = (str(path), stat.st_mtime_ns, stat.st_size)
+                if csp_key not in _CSP_CACHE:
+                    _CSP_CACHE[csp_key] = _content_security_policy(path.read_bytes())
+                self._csp = _CSP_CACHE[csp_key]
 
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
@@ -392,6 +445,9 @@ def make_handler(store, login_limiter=None):
             self.end_headers()
 
         def _serve_static_get(self, path):
+            if "\0" in unquote(path):
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy tệp."})
+                return True
             if path in LEGACY_REDIRECTS:
                 self._send_redirect(LEGACY_REDIRECTS[path])
                 return True
@@ -415,10 +471,13 @@ def make_handler(store, login_limiter=None):
                 self._send_file(STATIC_DIR / PAGE_ROUTES[path])
                 return True
             if path == "/rfp":
+                # An internal document: only for people who are logged in.
+                if not self._require_session():
+                    return True
                 if DEFAULT_RFP_HTML_PATH.exists():
                     self._send_file(DEFAULT_RFP_HTML_PATH)
                 elif DEFAULT_RFP_MD_PATH.exists():
-                    self._send_file(DEFAULT_RFP_MD_PATH)
+                    self._send_file(DEFAULT_RFP_MD_PATH, "text/plain; charset=utf-8")
                 else:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy tệp RFP trên máy chủ."})
                 return True
@@ -470,6 +529,29 @@ def make_handler(store, login_limiter=None):
             else:
                 spec.handler(self, query, user, *matched_args)
 
+        def _send_unexpected(self, method, path, exc):
+            if isinstance(exc, (TimeoutError, ConnectionError)):
+                self.close_connection = True  # the client is gone or stuck: nobody is left to answer
+                return
+            if isinstance(exc, OverflowError):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Giá trị số quá lớn."})
+                return
+            if isinstance(exc, csv.Error):
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "Không đọc được tệp CSV: có ô quá dài hoặc thiếu dấu ngoặc kép đóng."},
+                )
+                return
+            if isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc):
+                self._send_json(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {"error": "Hệ thống đang bận ghi dữ liệu. Vui lòng thử lại sau vài giây."},
+                    extra_headers=[("Retry-After", "3")],
+                )
+                return
+            logging.error("%s %s failed", method, path, exc_info=exc)
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Lỗi máy chủ nội bộ."})
+
         def do_HEAD(self):
             self._head_only = True
             try:
@@ -481,15 +563,14 @@ def make_handler(store, login_limiter=None):
             parsed = urlparse(self.path)
             path = parsed.path
             query = parse_qs(parsed.query)
-            if self._serve_static_get(path):
-                return
             try:
+                if self._serve_static_get(path):
+                    return
                 self._dispatch("GET", path, query)
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            except Exception:
-                logging.exception("GET %s failed", path)
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Lỗi máy chủ nội bộ."})
+            except Exception as exc:
+                self._send_unexpected("GET", path, exc)
 
         def do_PATCH(self):
             self.do_POST()
@@ -501,6 +582,8 @@ def make_handler(store, login_limiter=None):
                 self._dispatch("POST", path, {})
             except PayloadTooLargeError as exc:
                 self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": str(exc)})
+            except LabelConflictError as exc:
+                self._send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
             except PermissionError as exc:
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
             except KeyError as exc:
@@ -510,9 +593,8 @@ def make_handler(store, login_limiter=None):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             except RecursionError:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Dữ liệu JSON không hợp lệ."})
-            except Exception:
-                logging.exception("POST %s failed", path)
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Lỗi máy chủ nội bộ."})
+            except Exception as exc:
+                self._send_unexpected("POST", path, exc)
 
     return VocRequestHandler
 
@@ -522,15 +604,60 @@ class _ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
     allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
 
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            try:
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
 
 
+def _is_exposed(host):
+    """True when other machines can reach the server and nobody accepted that risk for a demo."""
+    if host in {"localhost", "::1"} or str(host).startswith("127."):
+        return False
+    return os.environ.get("VOC_ALLOW_PUBLIC_DEMO", "").strip().lower() not in {"1", "true", "yes", "on"}
+
+
 def create_server(host="127.0.0.1", port=8000, store=None):
     validate_production_security()
+    exposed = _is_exposed(host)
+    if exposed and demo_accounts_enabled():
+        raise RuntimeError(
+            f"Từ chối khởi động: máy chủ mở ra ngoài máy này ({host}) trong khi tài khoản demo còn bật, ai vào được cũng "
+            "có quyền quản trị. Đặt VOC_ENV=production kèm mật khẩu thật, hoặc chạy với --host 127.0.0.1. Nếu chỉ demo "
+            "trong mạng nội bộ và chấp nhận rủi ro, đặt VOC_ALLOW_PUBLIC_DEMO=true."
+        )
     active_store = store or VocStore()
+    if exposed:
+        weak = active_store.accounts_with_default_password()
+        if weak:
+            raise RuntimeError(
+                f"Từ chối khởi động: tài khoản {', '.join(weak)} còn dùng mật khẩu demo mặc định trong khi máy chủ mở ra "
+                "ngoài máy này. Đổi bằng: python -m voc.cli create-user --username <tên> --reset-password"
+            )
     handler = make_handler(active_store)
     return _ExclusiveThreadingHTTPServer((host, port), handler)
 
@@ -546,6 +673,9 @@ def main(argv=None):
     server = create_server(host=args.host, port=args.port)
     base_url = f"http://{args.host}:{args.port}"
     print(f"VoC Insight Workspace running at {base_url}")
+    problem = local_model_problem()
+    if problem:
+        print(f"CẢNH BÁO: mô hình AI cục bộ không chạy ({problem}); hệ thống chỉ dùng luật từ khóa.")
     print(f"  Portal:   {base_url}/")
     print(f"  Employee: {base_url}/employee")
     print(f"  Customer: {base_url}/customer")

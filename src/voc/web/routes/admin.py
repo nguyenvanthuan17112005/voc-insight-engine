@@ -1,5 +1,6 @@
 """Các route quản trị người dùng, kiểm toán, từ điển và vận hành."""
 from http import HTTPStatus
+import os
 
 from ...auth import demo_accounts_enabled
 from ...compliance import get_compliance_report
@@ -12,6 +13,7 @@ from ...rules import (
     save_priority_rules,
 )
 from .. import adapters
+from .params import read_limit
 
 
 def handle_auth_users(handler, query, user):
@@ -41,12 +43,12 @@ def handle_auth_reactivate(handler, body, user):
 
 
 def handle_audit_logs(handler, query, user):
-    limit = int((query.get("limit") or ["100"])[0])
+    limit = read_limit(query)
     handler._send_json(HTTPStatus.OK, {"logs": handler.store.list_audit_logs(limit=limit)})
 
 
 def handle_invalidations(handler, query, user):
-    limit = int((query.get("limit") or ["100"])[0])
+    limit = read_limit(query)
     handler._send_json(HTTPStatus.OK, {"events": handler.store.list_invalidations(limit=limit)})
 
 
@@ -113,8 +115,15 @@ def handle_sample_load(handler, body, user):
 
 
 def handle_reset(handler, body, user):
+    if os.environ.get("VOC_ENV", "development").strip().lower() == "production":
+        handler._send_json(HTTPStatus.FORBIDDEN, {"error": "Không được xóa toàn bộ dữ liệu trên bản vận hành thật."})
+        return
+    if body.get("confirm") != "XOA":
+        raise ValueError('Thao tác này xóa toàn bộ dữ liệu. Bắt buộc gửi kèm confirm: "XOA".')
+    # If the backup fails, the error stops the request here and nothing is deleted.
+    backup = create_backup(handler.store, backup_dir=handler.store.db_path.parent / "backups", actor=user["username"])
     handler.store.reset(actor_username=user["username"], actor_role=user["role"])
-    handler._send_json(HTTPStatus.OK, {"status": "reset"})
+    handler._send_json(HTTPStatus.OK, {"status": "reset", "backup_db_path": backup["backup_db_path"]})
 
 
 def handle_ops_retention(handler, body, user):

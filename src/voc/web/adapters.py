@@ -7,7 +7,7 @@ import os
 from ..ai_client import load_ai_config, public_ai_config
 from ..auth import external_calls_allowed, normalize_role
 from ..compliance import get_compliance_report
-from ..counting import SPAM_THEME, is_spam_item, matches_sentiment, parse_event_period
+from ..counting import SPAM_THEME, is_spam_item, known_key, matches_sentiment, parse_event_period
 from ..pii import mask_pii
 from ..reporting import report_claims
 from ..rules import load_priority_rules, load_taxonomy
@@ -122,6 +122,11 @@ def _is_privileged(role):
     return canonical_role(role) in {"reviewer", "admin"}
 
 
+def _searches_text(params, role):
+    """Only privileged roles search in the text itself; see _filter_items."""
+    return _is_privileged(role) and bool((params.get("q") or [""])[0].strip())
+
+
 def _filter_items(items, params, role="admin"):
     period = (params.get("period") or ["all"])[0].strip()
     site = (params.get("site") or ["all"])[0].strip()
@@ -219,6 +224,7 @@ def _serialize_frontend_item(item, role, handling=None):
         "attribution_type": item.get("attribution_type") or "customer_attributed",
         "label_stage": "reviewed" if item.get("review_status") in {"approved", "rejected"} else "draft",
         "review_status": item.get("review_status") or "pending",
+        "label_version": item.get("label_version") or "",
         "needs_review": bool(item.get("needs_review") or item.get("priority_flags")),
         "uncertainty_reason": item.get("needs_review_reason") or item.get("uncertainty_reason") or "",
         "priority_flag": bool(item.get("priority_flags")),
@@ -246,20 +252,37 @@ def _has_active_filters(params):
     return False
 
 
-def build_overview_payload(store, role, params=None):
+def build_overview_payload(store, role, params=None, only_ids=None):
+    """`only_ids` narrows the counts to those items; the assistant uses it for one channel, site or product."""
     params = params or {}
-    has_filters = _has_active_filters(params)
-    all_accepted = store.list_items(status="accepted", role=role)
-    all_quarantined = store.list_items(status="quarantined", role=role)
+    has_filters = _has_active_filters(params) or only_ids is not None
+
+    def narrow(items):
+        kept = _filter_items(items, params, role=role)
+        return kept if only_ids is None else [i for i in kept if i["id"] in only_ids]
+
+    # One read serves the whole screen. Text is only needed to search in it.
+    counted = store.list_items_light(role=role, redact=False, with_text=_searches_text(params, role))
+    visible = counted if _is_privileged(role) else [
+        {
+            **i,
+            "customer_key": "[REDACTED]" if known_key(i["customer_key"]) else "",
+            "case_key": "[REDACTED]" if known_key(i["case_key"]) else "",
+        }
+        for i in counted
+    ]
+    all_accepted = [i for i in visible if i["status"] == "accepted"]
+    all_quarantined = [i for i in visible if i["status"] == "quarantined"]
     summary = store.get_summary(
         role=role,
         view_mode="shared",
-        filter_fn=(lambda items: _filter_items(items, params, role=role)) if has_filters else None,
+        items=counted,
+        filter_fn=narrow if has_filters else None,
     )
-    accepted_raw = _filter_items(all_accepted, params, role=role) if has_filters else all_accepted
+    accepted_raw = narrow(all_accepted) if has_filters else all_accepted
     spam_items_count = sum(1 for i in accepted_raw if is_spam_item(i))
     accepted = [i for i in accepted_raw if not is_spam_item(i)]
-    quarantined = _filter_items(all_quarantined, params, role=role) if has_filters else all_quarantined
+    quarantined = narrow(all_quarantined) if has_filters else all_quarantined
     raw_units = summary.get("units") or {}
     if "spam_items" in raw_units:
         spam_items_count = int(raw_units.get("spam_items") or 0)
@@ -312,8 +335,8 @@ def build_overview_payload(store, role, params=None):
         sb["total"] += 1
         if s in sb:
             sb[s] += 1
-        if (it.get("customer_key") or "").strip():
-            sb["custs"].add(it["customer_key"].strip())
+        if known_key(it.get("customer_key")):
+            sb["custs"].add(known_key(it["customer_key"]))
         per = parse_event_period(it.get("event_time"))
         if per is not None:
             ps = period_sent.setdefault(per, {"positive": 0, "negative": 0})
@@ -346,6 +369,7 @@ def build_overview_payload(store, role, params=None):
         wide_summary = store.get_summary(
             role=role,
             view_mode="shared",
+            items=counted,
             filter_fn=(lambda items: _filter_items(items, wide_params, role=role)) if _has_active_filters(wide_params) else None,
         )
         comparison_series = _build_trend_series(wide_summary, {})
@@ -460,7 +484,9 @@ def build_overview_payload(store, role, params=None):
 
 
 def build_explorer_payload(store, role, params):
-    accepted = store.list_items(status="accepted", role=role)
+    accepted = [
+        i for i in store.list_items_light(role=role, with_text=_searches_text(params, role)) if i["status"] == "accepted"
+    ]
     hide_spam = (params.get("hide_spam") or ["true"])[0].strip().lower() not in {"0", "false", "no", "off"}
     explicit_spam_theme = (params.get("theme_id") or [""])[0].strip().lower() == SPAM_THEME
     if hide_spam and not explicit_spam_theme:
@@ -481,15 +507,14 @@ def build_explorer_payload(store, role, params):
         "page": page,
         "page_size": page_size,
         "synthetic_notice": True,
-        "items": [_serialize_frontend_item(i, role, handled) for i in slice_items],
+        "items": [_serialize_frontend_item(i, role, handled) for i in store.get_items([i["id"] for i in slice_items], role)],
     }
 
 
 def build_item_payload(store, role, record_id):
-    accepted = store.list_items(status="accepted", role=role)
-    for it in accepted:
-        if str(it.get("record_id")) == str(record_id) or str(it.get("id")) == str(record_id):
-            return _serialize_frontend_item(it, role, handling_by_record(store))
+    item = store.find_accepted_item(record_id, role=role)
+    if item:
+        return _serialize_frontend_item(item, role, handling_by_record(store))
     raise KeyError(f"Không tìm thấy hồ sơ '{record_id}' trong phạm vi quyền hiện tại.")
 
 
@@ -498,12 +523,13 @@ _REVIEW_ORDER = {"many_themes": 0, "model_disagrees": 1, "weak_sentiment": 2, "r
 
 
 def build_review_queue_payload(store, role, params):
-    accepted = store.list_items(status="accepted", role=role)
+    current = store.list_items_light(role=role, with_text=_searches_text(params, role))
+    accepted = [i for i in current if i["status"] == "accepted"]
     every_item = accepted
     hide_spam = (params.get("hide_spam") or ["true"])[0].strip().lower() not in {"0", "false", "no", "off"}
     if hide_spam:
         accepted = [i for i in accepted if not is_spam_item(i)]
-    quarantined = store.list_items(status="quarantined", role=role)
+    quarantined = [i for i in current if i["status"] == "quarantined"]
     mode = (params.get("mode") or ["needs_review"])[0]
     limit = max(1, min(100, int((params.get("limit") or ["25"])[0])))
     if mode == "unanalyzed":
@@ -547,14 +573,19 @@ def build_review_queue_payload(store, role, params):
             "wrong": sum(1 for i in random_checked if i.get("override_at") or i.get("review_status") == "rejected"),
         },
         "synthetic_notice": True,
-        "items": [_serialize_frontend_item(i, role) for i in filtered[start : start + limit]],
+        "items": [
+            _serialize_frontend_item(i, role)
+            for i in store.get_items([i["id"] for i in filtered[start : start + limit]], role)
+        ],
     }
 
 
 def build_intake_payload(store, role):
-    summary = store.get_summary(role=role, view_mode="shared")
-    accepted = store.list_items(status="accepted", role=role)
-    quarantined = store.list_items(status="quarantined", role=role)
+    counted = store.list_items_light(role=role, redact=False)
+    summary = store.get_summary(role=role, view_mode="shared", items=counted)
+    accepted = [i for i in counted if i["status"] == "accepted"]
+    quarantined = [i for i in counted if i["status"] == "quarantined"]
+    shown_errors = store.get_items([i["id"] for i in quarantined[:50]], role)
     present_schemas = {i.get("schema_name") for i in accepted}
     expected_schemas = ["service_case_feedback", "curated_correspondence", "survey_response"]
     missing = [s for s in expected_schemas if s not in present_schemas]
@@ -580,7 +611,7 @@ def build_intake_payload(store, role):
             "reason": q.get("quarantine_reason") or "Không hợp lệ",
             "text": q.get("text") or "",
         }
-        for q in quarantined[:50]
+        for q in shown_errors
     ]
     usable = [i for i in accepted if not is_spam_item(i)]
     pipeline = {
@@ -610,7 +641,7 @@ def build_intake_payload(store, role):
         "pipeline": pipeline,
         "quarantine_rows": quarantine_rows,
         "quarantine_count": len(quarantined),
-        "unanalyzed_items": [_serialize_frontend_item(i, role) for i in quarantined[:30]],
+        "unanalyzed_items": [_serialize_frontend_item(i, role) for i in shown_errors[:30]],
         "quarantined_count": len(quarantined),
         "csv_guides": csv_guides(),
         "google_sheet_sync_enabled": bool(

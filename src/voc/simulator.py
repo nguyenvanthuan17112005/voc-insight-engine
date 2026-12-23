@@ -18,6 +18,7 @@ from pathlib import Path
 import random
 import re
 
+from .fileio import write_text_atomic
 from .schemas import SCHEMAS
 
 SIM_SOURCE_TAG = "sim_env_00"
@@ -476,7 +477,7 @@ def save_sim_text_bank(raw_bank, config_dir=None):
     }
     if samples:
         path = cdir / SIM_TEXT_BANK_FILENAME
-        path.write_text(json.dumps(bank, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_text_atomic(path, json.dumps(bank, ensure_ascii=False, indent=2))
     else:
         bank = existing
     summary = summarize_sim_text_bank(bank)

@@ -442,8 +442,8 @@ export function ReportsView({
             {filteredReports.length === 0 ? (
               <EmptyWaveState title={VI_WORKSPACE.reports.emptyReports} />
             ) : (
-              <div className="scroll-thin max-h-[21rem] overflow-auto" tabIndex={0} role="region" aria-label="Bảng báo cáo, cuộn để xem thêm">
-                <table className="ui-table">
+              <div className="scroll-thin max-h-[28rem] overflow-auto sm:max-h-[21rem]" tabIndex={0} role="region" aria-label="Bảng báo cáo, cuộn để xem thêm">
+                <table className="ui-table ui-table-stack">
                   <thead className="sticky top-0 z-10">
                     <tr>
                       <th>Mã</th>
@@ -479,7 +479,7 @@ export function ReportsView({
                               {label(STATUS_LABEL, r.status)}
                             </Badge>
                           </td>
-                          <td className="whitespace-nowrap tabular-nums text-soft">{formatDateTimeVn(r.updated_at || r.created_at)}</td>
+                          <td data-label="Cập nhật" className="whitespace-nowrap tabular-nums text-soft">{formatDateTimeVn(r.updated_at || r.created_at)}</td>
                           <td className="space-x-1.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                             {r.status === "draft" && role !== "analyst" && (
                               <Button size="sm" disabled={locked} onClick={() => handleTransitionReport(rowId, "under_review")}>
@@ -681,7 +681,7 @@ export function ReportsView({
               <EmptyWaveState title={VI_WORKSPACE.reports.emptyActions} />
             ) : (
               <div className="scroll-thin overflow-x-auto" tabIndex={0} role="region" aria-label="Bảng hành động, cuộn ngang để xem thêm">
-                <table className="ui-table">
+                <table className="ui-table ui-table-stack">
                   <thead>
                     <tr>
                       <th>Việc cần làm</th>
@@ -729,8 +729,8 @@ export function ReportsView({
                               )}
                             </div>
                           </td>
-                          <td>{a.owner}</td>
-                          <td className="whitespace-nowrap tabular-nums">
+                          <td data-label="Phụ trách">{a.owner}</td>
+                          <td data-label="Hạn xử lý" className="whitespace-nowrap tabular-nums">
                             {formatReviewDate(a.review_date)}
                             {overdue && <div className="text-xs font-medium text-danger-ink">Quá hạn {formatNumberVi(-daysLeft!)} ngày</div>}
                             {dueSoon && (

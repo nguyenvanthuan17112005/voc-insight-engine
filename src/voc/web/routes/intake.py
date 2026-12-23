@@ -6,8 +6,9 @@ import io
 import os
 import uuid
 
-from ...auth import EXTERNAL_CALLS_BLOCKED_REASON, external_calls_allowed
+from ...auth import EXTERNAL_CALLS_BLOCKED_REASON, external_calls_allowed, normalize_role
 from .. import adapters
+from .params import read_rows
 
 
 def _ingest_csv_item(handler, user, item):
@@ -73,6 +74,15 @@ def handle_intake_single(handler, body, user):
     sess = handler._current_session()
     if sess:
         parsed_body = handler._read_json()
+        record_id = str((parsed_body or {}).get("record_id") or "").strip()
+        if normalize_role(sess["role"]) == "analyst" and record_id and handler.store.record_exists(record_id):
+            # A higher record_version would replace the stored feedback, which analysts may not change.
+            handler.store.audit(sess["username"], sess["role"], "intake.single", "item", record_id, 403)
+            handler._send_json(
+                HTTPStatus.FORBIDDEN,
+                {"error": "Mã phản hồi này đã có. Vai trò của bạn chỉ thêm được phản hồi mới, không thay được phản hồi cũ."},
+            )
+            return
         result = handler.store.ingest_single_feedback(parsed_body, source_name="web_form", actor=sess["username"])
         handler.store.audit(sess["username"], sess["role"], "intake.single", "batch", result["batch_id"], 201)
         handler._send_json(HTTPStatus.CREATED, result)
@@ -173,8 +183,8 @@ def handle_tombstones(handler, body, user):
 
 
 def handle_intake_validate(handler, body, user):
-    from ...schemas import SCHEMAS, missing_columns_message
-    from ...validator import validate_rows
+    from ...schemas import SCHEMAS
+    from ...validator import read_csv_rows, validate_rows
 
     schema_name = (body.get("schema_name") or body.get("schema") or "service_case_feedback").strip()
     csv_text = body.get("csv_text") or ""
@@ -185,13 +195,9 @@ def handle_intake_validate(handler, body, user):
     if schema_name not in SCHEMAS:
         raise ValueError(f"Schema không hợp lệ: {schema_name}")
     if csv_text:
-        reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
-        missing = [c for c in SCHEMAS[schema_name] if c not in (reader.fieldnames or [])]
-        if missing:
-            raise ValueError(missing_columns_message(missing))
-        rows = list(reader)
+        rows = read_csv_rows(csv_text, schema_name)
     else:
-        rows = body.get("rows") or []
+        rows = read_rows(body.get("rows") or [])
     manifest = validate_rows(rows, schema_name)
     handler._send_json(
         HTTPStatus.OK,

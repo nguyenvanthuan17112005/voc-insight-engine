@@ -142,6 +142,33 @@
   }
 }
 
+/* On a phone each row becomes a block, so its buttons are in view without scrolling sideways. */
+@media (max-width: 639.98px) {
+  .ui-table-stack,
+  .ui-table-stack tbody,
+  .ui-table-stack tr {
+    display: block;
+  }
+  .ui-table-stack thead,
+  .ui-table-stack td:empty {
+    display: none;
+  }
+  .ui-table-stack tr {
+    padding-block: 0.625rem;
+  }
+  .ui-table-stack td {
+    display: block;
+    min-width: 0;
+    padding: 0.1875rem 1rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .ui-table-stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ws-soft);
+  }
+}
+
 /* Bars draw from the left as the numbers beside them count up. Clipped, not scaled, so corners keep their shape. */
 @media (prefers-reduced-motion: no-preference) {
   .ui-grow {

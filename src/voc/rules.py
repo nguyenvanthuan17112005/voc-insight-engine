@@ -6,10 +6,14 @@ Follows core principles:
 - Sentiment is a heuristic hint only and never replaces NPS/CSAT.
 """
 import csv
+from functools import lru_cache
+import io
 import json
 from pathlib import Path
 import re
 import unicodedata
+
+from .fileio import warn_broken_config, write_text_atomic
 
 
 DEFAULT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
@@ -140,6 +144,8 @@ NO_COMPLAINT_PATTERNS = [
 CONTRAST_CUES = ["nhưng", "tuy nhiên", "mà", "song", "but", "nhung", "tuy nhien"]
 
 
+# Every keyword is tried on the same text in turn, so the last few texts are worth remembering.
+@lru_cache(maxsize=32)
 def _has_vietnamese_diacritics(text):
     for ch in text:
         if ch in "đĐ":
@@ -159,6 +165,7 @@ def _has_word_boundaries(text, start, end):
     return before_ok and after_ok
 
 
+@lru_cache(maxsize=32)
 def _normalize_with_map(text):
     """Lowercase and strip Vietnamese diacritics while mapping each index back to text."""
     norm_chars = []
@@ -182,6 +189,16 @@ def _normalize_plain(text):
     return norm
 
 
+@lru_cache(maxsize=4096)
+def _prepare_keyword(kw):
+    def pattern(phrase):
+        # Any run of spaces or a line break may stand between two words.
+        return re.compile(r"\s+".join(re.escape(word) for word in phrase.split()), re.IGNORECASE)
+
+    norm_kw = _normalize_plain(kw)
+    return pattern(kw), pattern(norm_kw) if norm_kw.strip() else None
+
+
 def _find_all_spans(text, keyword):
     """Find whole-word occurrences of keyword with original (start, end) offsets.
 
@@ -197,7 +214,7 @@ def _find_all_spans(text, keyword):
         return []
 
     spans = []
-    pattern = re.compile(re.escape(kw), re.IGNORECASE)
+    pattern, norm_kw = _prepare_keyword(kw)
     for match in pattern.finditer(text):
         start, end = match.start(), match.end()
         if _has_word_boundaries(text, start, end):
@@ -212,19 +229,13 @@ def _find_all_spans(text, keyword):
         return []
 
     norm_text, idx_map = _normalize_with_map(text)
-    norm_kw = _normalize_plain(kw)
-    if not norm_kw:
+    if norm_kw is None:
         return []
-    pos = 0
-    while True:
-        found = norm_text.find(norm_kw, pos)
-        if found == -1:
-            break
-        orig_start = idx_map[found]
-        orig_end = idx_map[found + len(norm_kw) - 1] + 1
+    for match in norm_kw.finditer(norm_text):
+        orig_start = idx_map[match.start()]
+        orig_end = idx_map[match.end() - 1] + 1
         if _has_word_boundaries(text, orig_start, orig_end):
             spans.append((orig_start, orig_end, text[orig_start:orig_end]))
-        pos = found + len(norm_kw)
     return spans
 
 
@@ -266,10 +277,11 @@ def save_priority_rules(rules, config_dir=None):
         seen_ids.add(rid)
         grp = (r.get("group") or "safety").strip() or "safety"
         cleaned.append({"rule_id": rid, "group": grp, "keyword": kw})
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["rule_id", "group", "keyword"])
-        writer.writeheader()
-        writer.writerows(cleaned)
+    out = io.StringIO(newline="")
+    writer = csv.DictWriter(out, fieldnames=["rule_id", "group", "keyword"])
+    writer.writeheader()
+    writer.writerows(cleaned)
+    write_text_atomic(path, out.getvalue())
     return cleaned
 
 
@@ -310,7 +322,13 @@ def load_keyword_library(config_dir=None):
     }
     if not path.exists():
         return defaults
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("không phải JSON object")
+    except (OSError, ValueError) as exc:
+        warn_broken_config(path, exc)
+        return defaults
     theme_kw = {}
     raw_themes = data.get("theme_keywords") if isinstance(data.get("theme_keywords"), dict) else {}
     for k in allowed:
@@ -349,7 +367,7 @@ def save_keyword_library(library, config_dir=None):
         "positive_hints": pos,
     }
     path = base / "keyword_library.json"
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     return payload
 
 

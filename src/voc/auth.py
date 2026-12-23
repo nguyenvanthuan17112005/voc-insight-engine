@@ -175,6 +175,61 @@ def seed_default_users(conn):
         )
 
 
+def _set_password(conn, username, password, reason):
+    pw_hash, salt = hash_password(password)
+    conn.execute("UPDATE users SET password_hash = ?, salt = ? WHERE username = ?", (pw_hash, salt, username))
+    conn.execute(
+        "UPDATE sessions SET revoked_at = ?, revoked_reason = ? WHERE username = ? AND revoked_at = ''",
+        (utc_now(), reason, username),
+    )
+
+
+DEFAULT_PASSWORDS = {
+    "administrator": "admin123", "admin": "admin123", "reviewer": "reviewer123", "analyst": "analyst123",
+}
+
+
+def accounts_with_default_password(conn):
+    """Active demo accounts that still open with the password printed in the source code."""
+    return [
+        row["username"]
+        for row in conn.execute("SELECT * FROM users WHERE is_active = 1 AND revoked_at = ''").fetchall()
+        if row["username"] in DEFAULT_PASSWORDS
+        and verify_password(DEFAULT_PASSWORDS[row["username"]], row["password_hash"], row["salt"])
+    ]
+
+
+def ensure_production_users(conn):
+    """In production, create the three accounts from the environment and replace known demo passwords.
+
+    A password that somebody already changed is left alone.
+    """
+    if os.environ.get("VOC_ENV", "development").strip().lower() != "production":
+        return
+    weak = set(accounts_with_default_password(conn))
+    for acct in default_demo_credentials():
+        role = normalize_role(acct["role"])
+        password = os.environ.get(f"VOC_{role.upper()}_PASSWORD", "").strip()
+        if not password:
+            continue
+        name = acct["username"]
+        if name in weak:
+            _set_password(conn, name, password, "default_password_replaced")
+        elif name != "administrator" and not conn.execute(
+            "SELECT 1 FROM users WHERE username = ?", (name,)
+        ).fetchone():
+            create_user(conn, name, password, role, acct["display_name"])
+
+
+def reset_password(conn, username, password):
+    uname = (username or "").strip().lower()
+    if not conn.execute("SELECT 1 FROM users WHERE username = ?", (uname,)).fetchone():
+        raise ValueError(f"Không có tài khoản: {uname}")
+    if len(password or "") < 4:
+        raise ValueError("Mật khẩu phải có ít nhất 4 ký tự.")
+    _set_password(conn, uname, password, "password_reset")
+
+
 def create_user(conn, username, password, role, display_name=""):
     uname = (username or "").strip().lower()
     r = (role or "").strip().lower()

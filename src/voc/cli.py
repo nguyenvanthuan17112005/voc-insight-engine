@@ -12,17 +12,60 @@ Dùng:
     python -m voc.cli backup --out <backup_dir>
     python -m voc.cli restore --backup <db_path> --target <db_path> [--ledger <json_path>]
     python -m voc.cli export-exit --out <output_dir>
+    python -m voc.cli create-user --username <tên> --role analyst|reviewer|admin [--display-name "..."] [--db <db_path>] [--reset-password]
+        (mật khẩu được hỏi khi chạy, hoặc lấy từ biến môi trường VOC_NEW_PASSWORD; không nhập trên dòng lệnh)
 """
 import argparse
+import getpass
 import json
+import os
+import sqlite3
 import sys
 
 from .ai.label_tools import check_label_sheet, evaluate_human_labels, generate_label_sheet
+from .auth import create_user, reset_password
 from .counting import count_units
 from .evaluation import evaluate_holdout_records, load_jsonl, run_default_at03_suite
 from .operations import apply_retention, create_backup, export_portable_exit, restore_backup
 from .store import VocStore
 from .validator import validate_file
+
+
+MIN_CLI_PASSWORD = 10
+
+
+def _create_user_command(argv):
+    parser = argparse.ArgumentParser(prog="voc.cli create-user")
+    parser.add_argument("--username", required=True)
+    parser.add_argument("--role", choices=["analyst", "reviewer", "admin"], default="analyst")
+    parser.add_argument("--display-name", default="")
+    parser.add_argument("--db", default=None)
+    parser.add_argument("--reset-password", action="store_true", help="đặt lại mật khẩu cho tài khoản đã có")
+    args = parser.parse_args(argv)
+    password = os.environ.get("VOC_NEW_PASSWORD") or ""
+    if not password:
+        password = getpass.getpass("Mật khẩu mới: ")
+        if getpass.getpass("Nhập lại: ") != password:
+            print("Hai lần nhập không khớp.")
+            return 1
+    if len(password) < MIN_CLI_PASSWORD:
+        print(f"Mật khẩu phải có ít nhất {MIN_CLI_PASSWORD} ký tự.")
+        return 1
+    store = VocStore(db_path=args.db) if args.db else VocStore()
+    try:
+        with store._connect() as conn:
+            if args.reset_password:
+                reset_password(conn, args.username, password)
+            else:
+                create_user(conn, args.username, password, args.role, args.display_name)
+    except sqlite3.IntegrityError:
+        print("Tài khoản đã có. Thêm --reset-password để đặt lại mật khẩu.")
+        return 1
+    except ValueError as exc:
+        print(exc)
+        return 1
+    print("Đã đặt lại mật khẩu." if args.reset_password else f"Đã tạo tài khoản {args.username} ({args.role}).")
+    return 0
 
 
 def main(argv=None):
@@ -32,6 +75,9 @@ def main(argv=None):
         return 2
 
     cmd = argv[0]
+    if cmd == "create-user":
+        return _create_user_command(argv[1:])
+
     if cmd == "validate":
         if len(argv) != 3:
             print("Dùng: python -m voc.cli validate <csv_path> <schema_name>")
