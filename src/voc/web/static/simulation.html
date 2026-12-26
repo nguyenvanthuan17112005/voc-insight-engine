@@ -21,6 +21,7 @@
       <div class="topbar-actions">
         <button id="btn-preview" class="btn btn-secondary">Xem trước (Preview)</button>
         <button id="btn-inject" class="btn btn-ok">Bơm dữ liệu vào 01_INTAKE</button>
+        <button id="btn-sim-reset" class="btn btn-danger">Xóa sạch DB</button>
       </div>
     </div>
 
@@ -167,24 +168,21 @@
       </aside>
 
       <div style="display: flex; flex-direction: column; gap: 16px;">
-        <section class="panel" id="sim-ai-panel">
-          <h2>AI sinh câu phản hồi (generate)</h2>
+        <section class="panel" id="sim-import-panel">
+          <h2>Chọn file JSON câu mẫu (tùy chọn)</h2>
           <p class="subtitle" style="margin: 0 0 10px 0;">
-            AI viết thêm câu mẫu cho 00_SIM_ENV. Xem trước ở bảng bên dưới, rồi bấm "Bơm dữ liệu vào 01_INTAKE".
+            Không lưu trữ hay gộp ngầm. Khi bấm <strong>Xem trước</strong> hoặc <strong>Bơm dữ liệu vào 01_INTAKE</strong>, hệ thống chỉ dùng đúng file đang chọn (nếu không chọn sẽ dùng mẫu mặc định).
           </p>
           <div class="form-stack">
             <label>
-              Số câu mỗi nhóm (18 nhóm)
-              <input id="sim-ai-count" type="number" min="1" max="8" value="3">
+              File JSON câu mẫu (.json — chọn được nhiều file)
+              <input id="sim-bank-file" type="file" accept=".json,application/json" multiple>
             </label>
-            <label>
-              Yêu cầu thêm cho AI (không bắt buộc)
-              <input id="sim-ai-notes" type="text" maxlength="500" placeholder="Ví dụ: giọng khách nhà máy thực phẩm, câu ngắn">
-            </label>
-          </div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
-            <button id="btn-ai-generate" type="button" class="btn btn-ok">AI sinh câu (generate)</button>
-            <span id="sim-ai-result" class="subtitle" style="margin: 0;" aria-live="polite"></span>
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+              <button id="btn-inject-json-direct" type="button" class="btn btn-ok" disabled>Bơm 100% câu JSON vào 01_INTAKE</button>
+              <button id="btn-clear-file" type="button" class="btn btn-secondary btn-sm hidden">Bỏ chọn file</button>
+              <span id="sim-import-result" class="subtitle" style="margin: 0;" aria-live="polite">Đang dùng mẫu mặc định.</span>
+            </div>
           </div>
         </section>
 
@@ -200,7 +198,7 @@
           <div class="panel-header">
             <h2 style="margin: 0;">Bản xem trước mẫu (tối đa 4 dòng / schema)</h2>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <span id="sim-bank-status" class="badge mono">Colab Bank: 0 câu</span>
+              <span id="sim-bank-status" class="badge mono">Nguồn: mặc định</span>
               <span id="sim-preview-tag" class="mono" style="font-size: 11px; color: var(--cyan);">PRESET: standard_pilot</span>
             </div>
           </div>

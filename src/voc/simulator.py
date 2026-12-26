@@ -10,18 +10,14 @@ All generated records are explicitly stamped with `record_id` prefix `SIM_` and
 for real customer data.
 """
 import csv
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import io
-import json
-from pathlib import Path
 import random
 
 from .schemas import SCHEMAS
 
 SIM_SOURCE_TAG = "sim_env_00"
 SIM_RECORD_PREFIX = "SIM_"
-SIM_TEXT_BANK_FILENAME = "sim_text_bank.json"
-DEFAULT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 PRODUCTS = [
     "MTR-100",
@@ -322,7 +318,7 @@ def _maybe_attach_pii(rng, text):
     if kind == "phone":
         return f"{text} Liên hệ SĐT {rng.choice(_FAKE_PHONES)}."
     if kind == "email":
-        return f"{text} Phản hồi về email {rng.choice(_FAKE_EMAILS)}."
+        return f"{text} Email liên hệ: {rng.choice(_FAKE_EMAILS)}."
     return f"{text} MST xuất hóa đơn: {rng.choice(_FAKE_TAX_IDS)}."
 
 
@@ -346,89 +342,7 @@ def _clean_str_list(val):
     return out
 
 
-def load_sim_text_bank(config_dir=None):
-    cdir = Path(config_dir) if config_dir else DEFAULT_CONFIG_DIR
-    path = cdir / SIM_TEXT_BANK_FILENAME
-    if not path.exists():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except Exception:
-        return None
-
-
-def summarize_sim_text_bank(bank):
-    if not bank or not isinstance(bank, dict):
-        return {"exists": False, "total_templates": 0, "source_model": "", "generated_at": ""}
-    svc = bank.get("service_templates") or {}
-    svc_count = sum(len(_clean_str_list(v)) for v in svc.values()) if isinstance(svc, dict) else 0
-    list_keys = (
-        "mixed_templates",
-        "safety_templates",
-        "spam_templates",
-        "survey_positive",
-        "survey_neutral",
-        "survey_negative",
-    )
-    extra_count = sum(len(_clean_str_list(bank.get(k))) for k in list_keys)
-    return {
-        "exists": True,
-        "total_templates": svc_count + extra_count,
-        "service_templates_count": svc_count,
-        "other_templates_count": extra_count,
-        "source_model": str(bank.get("generated_by_model") or ""),
-        "generated_at": str(bank.get("generated_at") or ""),
-    }
-
-
-def save_sim_text_bank(raw_bank, config_dir=None):
-    cdir = Path(config_dir) if config_dir else DEFAULT_CONFIG_DIR
-    cdir.mkdir(parents=True, exist_ok=True)
-    existing = load_sim_text_bank(cdir) or {}
-
-    svc_merged = {}
-    if isinstance(existing.get("service_templates"), dict):
-        for k, v in existing["service_templates"].items():
-            cleaned = _clean_str_list(v)
-            if cleaned:
-                svc_merged[str(k)] = cleaned
-    if isinstance(raw_bank.get("service_templates"), dict):
-        for k, v in raw_bank["service_templates"].items():
-            key = str(k).strip()
-            if "|" not in key:
-                continue
-            merged = list(svc_merged.get(key, []))
-            for item in _clean_str_list(v):
-                if item not in merged:
-                    merged.append(item)
-            if merged:
-                svc_merged[key] = merged
-
-    def _merge_list(key):
-        merged = _clean_str_list(existing.get(key))
-        for item in _clean_str_list(raw_bank.get(key)):
-            if item not in merged:
-                merged.append(item)
-        return merged
-
-    bank = {
-        "service_templates": svc_merged,
-        "mixed_templates": _merge_list("mixed_templates"),
-        "safety_templates": _merge_list("safety_templates"),
-        "spam_templates": _merge_list("spam_templates"),
-        "survey_positive": _merge_list("survey_positive"),
-        "survey_neutral": _merge_list("survey_neutral"),
-        "survey_negative": _merge_list("survey_negative"),
-        "generated_by_model": str(raw_bank.get("generated_by_model") or existing.get("generated_by_model") or "colab_pro"),
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
-    path = cdir / SIM_TEXT_BANK_FILENAME
-    path.write_text(json.dumps(bank, ensure_ascii=False, indent=2), encoding="utf-8")
-    return bank, summarize_sim_text_bank(bank)
-
-
-def _resolve_template_pools(config_dir=None):
+def _resolve_template_pools(inline_bank=None):
     service_pools = {k: list(v) for k, v in _SERVICE_TEMPLATES.items()}
     mixed_pool = list(_MIXED_TEMPLATES)
     safety_pool = list(_SAFETY_TEMPLATES)
@@ -437,10 +351,9 @@ def _resolve_template_pools(config_dir=None):
     surv_neu = list(_SURVEY_NEUTRAL)
     surv_neg = list(_SURVEY_NEGATIVE)
 
-    bank = load_sim_text_bank(config_dir)
-    used_bank = False
-    if bank:
-        raw_svc = bank.get("service_templates") or {}
+    used_inline = False
+    if isinstance(inline_bank, dict):
+        raw_svc = inline_bank.get("service_templates") or {}
         if isinstance(raw_svc, dict):
             for k, v in raw_svc.items():
                 if "|" not in str(k):
@@ -448,20 +361,31 @@ def _resolve_template_pools(config_dir=None):
                 theme, sent = str(k).split("|", 1)
                 cleaned = _clean_str_list(v)
                 if cleaned and (theme.strip(), sent.strip()) in service_pools:
-                    service_pools[(theme.strip(), sent.strip())].extend(cleaned)
-                    used_bank = True
-        for src_key, target in (
-            ("mixed_templates", mixed_pool),
-            ("safety_templates", safety_pool),
-            ("spam_templates", spam_pool),
-            ("survey_positive", surv_pos),
-            ("survey_neutral", surv_neu),
-            ("survey_negative", surv_neg),
+                    service_pools[(theme.strip(), sent.strip())] = cleaned
+                    used_inline = True
+        for src_key, target_name in (
+            ("mixed_templates", "mixed"),
+            ("safety_templates", "safety"),
+            ("spam_templates", "spam"),
+            ("survey_positive", "survey_positive"),
+            ("survey_neutral", "survey_neutral"),
+            ("survey_negative", "survey_negative"),
         ):
-            cleaned = _clean_str_list(bank.get(src_key))
+            cleaned = _clean_str_list(inline_bank.get(src_key))
             if cleaned:
-                target.extend(cleaned)
-                used_bank = True
+                if target_name == "mixed":
+                    mixed_pool = cleaned
+                elif target_name == "safety":
+                    safety_pool = cleaned
+                elif target_name == "spam":
+                    spam_pool = cleaned
+                elif target_name == "survey_positive":
+                    surv_pos = cleaned
+                elif target_name == "survey_neutral":
+                    surv_neu = cleaned
+                elif target_name == "survey_negative":
+                    surv_neg = cleaned
+                used_inline = True
 
     return {
         "service": service_pools,
@@ -471,16 +395,165 @@ def _resolve_template_pools(config_dir=None):
         "survey_positive": surv_pos,
         "survey_neutral": surv_neu,
         "survey_negative": surv_neg,
-        "used_colab_bank": used_bank,
-        "bank_summary": summarize_sim_text_bank(bank),
+        "used_inline_bank": used_inline,
     }
 
 
-def generate_simulation_bundle(raw_config=None, config_dir=None):
+def generate_full_bank_bundle(inline_bank, raw_config=None, run_tag=""):
+    """Emit 100% of unique sentences from inline_bank across the 3 RFP schemas (no preset cap)."""
+    if not isinstance(inline_bank, dict):
+        raise ValueError("inline_bank phải là JSON object hợp lệ.")
+    cfg = normalize_config(raw_config)
+    rng = random.Random(cfg["seed"])
+    clean_tag = str(run_tag or "").strip().upper()
+    rec_prefix = f"{SIM_RECORD_PREFIX}{clean_tag}_" if clean_tag else SIM_RECORD_PREFIX
+    case_prefix = f"SIM_{clean_tag}_" if clean_tag else "SIM_"
+
+    start_dt = datetime.strptime(cfg["date_start"], "%Y-%m-%d")
+    extraction_dt = start_dt + timedelta(days=cfg["days_span"] + 1)
+    extraction_iso = extraction_dt.strftime("%Y-%m-%dT00:00:00")
+    import_iso = (extraction_dt + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S")
+    customers = [f"SIM_C{i:03d}" for i in range(1, max(5, cfg["num_customers"]) + 1)]
+
+    service_rows = []
+    svc_dict = inline_bank.get("service_templates") or {}
+    if isinstance(svc_dict, dict):
+        for _, sentences in svc_dict.items():
+            for raw_tmpl in _clean_str_list(sentences):
+                i = len(service_rows) + 1
+                product = rng.choice(PRODUCTS)
+                site = rng.choice(SITES)
+                days = rng.randint(2, 9)
+                service_rows.append({
+                    "record_id": f"{rec_prefix}SVC_{i:04d}",
+                    "record_version": "1",
+                    "source_system": f"{SIM_SOURCE_TAG}_json_full",
+                    "event_time": _rand_iso(rng, start_dt, cfg["days_span"]),
+                    "extraction_time": extraction_iso,
+                    "import_time": import_iso,
+                    "channel": rng.choice(CHANNELS_SERVICE),
+                    "author_role": "customer",
+                    "customer_key": rng.choice(customers),
+                    "case_key": f"{case_prefix}CASE_{i:04d}",
+                    "text": _safe_fmt(raw_tmpl, product, days, site),
+                    "access_label": "internal",
+                    "product_id": product,
+                    "site": site,
+                    "case_status": rng.choice(CASE_STATUSES),
+                })
+
+    corr_rows = []
+    for key, access_label in (
+        ("mixed_templates", "internal"),
+        ("safety_templates", "restricted"),
+        ("spam_templates", "internal"),
+    ):
+        for raw_tmpl in _clean_str_list(inline_bank.get(key)):
+            i = len(corr_rows) + 1
+            product = rng.choice(PRODUCTS)
+            site = rng.choice(SITES)
+            days = rng.randint(2, 9)
+            corr_rows.append({
+                "record_id": f"{rec_prefix}COR_{i:04d}",
+                "record_version": "1",
+                "source_system": f"{SIM_SOURCE_TAG}_json_full",
+                "event_time": _rand_iso(rng, start_dt, cfg["days_span"]),
+                "extraction_time": extraction_iso,
+                "import_time": import_iso,
+                "channel": rng.choice(CHANNELS_CORR),
+                "author_role": "customer",
+                "customer_key": rng.choice(customers),
+                "case_key": f"{case_prefix}THREAD_{i:04d}",
+                "text": _safe_fmt(raw_tmpl, product, days, site),
+                "access_label": access_label,
+                "thread_id": f"THR_{i:04d}",
+                "audience": "external",
+                "is_forwarded": "false",
+                "quoted_history_flag": "false",
+            })
+
+    survey_rows = []
+    for key, rating_range_nps, rating_range_csat in (
+        ("survey_positive", (9, 10), (4, 5)),
+        ("survey_neutral", (7, 8), (3, 3)),
+        ("survey_negative", (1, 6), (1, 2)),
+    ):
+        for raw_tmpl in _clean_str_list(inline_bank.get(key)):
+            i = len(survey_rows) + 1
+            product = rng.choice(PRODUCTS)
+            site = rng.choice(SITES)
+            days = rng.randint(2, 9)
+            scale = "0-10" if i % 2 == 1 else "1-5"
+            lo, hi = rating_range_nps if scale == "0-10" else rating_range_csat
+            survey_rows.append({
+                "record_id": f"{rec_prefix}SRV_{i:04d}",
+                "record_version": "1",
+                "source_system": f"{SIM_SOURCE_TAG}_json_full",
+                "event_time": _rand_iso(rng, start_dt, cfg["days_span"]),
+                "extraction_time": extraction_iso,
+                "import_time": import_iso,
+                "channel": "survey_sim",
+                "author_role": "customer",
+                "customer_key": rng.choice(customers),
+                "case_key": f"{case_prefix}SURV_{i:04d}",
+                "text": _safe_fmt(raw_tmpl, product, days, site),
+                "access_label": "internal",
+                "question_id": "Q_NPS_01" if scale == "0-10" else "Q_CSAT_01",
+                "rating": str(rng.randint(lo, hi)),
+                "rating_scale": scale,
+            })
+
+    csvs = {
+        "service_case_feedback": _rows_to_csv("service_case_feedback", service_rows),
+        "curated_correspondence": _rows_to_csv("curated_correspondence", corr_rows),
+        "survey_response": _rows_to_csv("survey_response", survey_rows),
+    }
+    stats = {
+        "total_rows": len(service_rows) + len(corr_rows) + len(survey_rows),
+        "by_schema": {
+            "service_case_feedback": len(service_rows),
+            "curated_correspondence": len(corr_rows),
+            "survey_response": len(survey_rows),
+        },
+        "distinct_customers_configured": len(customers),
+        "safety_injected": len(_clean_str_list(inline_bank.get("safety_templates"))),
+        "pii_injected": 0,
+        "prompt_injection_injected": 0,
+        "spam_injected": len(_clean_str_list(inline_bank.get("spam_templates"))),
+        "quarantine_candidates": 0,
+        "duplicate_retries_injected": 0,
+        "quoted_history_injected": 0,
+        "mixed_sentiment_injected": len(_clean_str_list(inline_bank.get("mixed_templates"))),
+        "restricted_injected": len(_clean_str_list(inline_bank.get("safety_templates"))),
+        "unknown_date_injected": 0,
+        "staff_notes_injected": 0,
+        "used_inline_bank": True,
+        "full_bank_mode": True,
+    }
+    return {
+        "config": cfg,
+        "stats": stats,
+        "csvs": csvs,
+        "preview": {
+            "service_case_feedback": service_rows[:4],
+            "curated_correspondence": corr_rows[:4],
+            "survey_response": survey_rows[:4],
+        },
+        "disclaimer": (
+            "FULL JSON BANK MODE (00_SIM_ENV) — Bơm 100% câu từ file JSON đã chọn, "
+            "không giới hạn bởi 3 ô số lượng preset."
+        ),
+    }
+
+
+def generate_simulation_bundle(raw_config=None, config_dir=None, inline_bank=None, run_tag=""):
     """Generate a reproducible 3-schema VoC simulation bundle."""
     cfg = normalize_config(raw_config)
     rng = random.Random(cfg["seed"])
-    pools = _resolve_template_pools(config_dir=config_dir)
+    pools = _resolve_template_pools(inline_bank=inline_bank)
+    clean_tag = str(run_tag or "").strip().upper()
+    rec_prefix = f"{SIM_RECORD_PREFIX}{clean_tag}_" if clean_tag else SIM_RECORD_PREFIX
+    case_prefix = f"SIM_{clean_tag}_" if clean_tag else "SIM_"
 
     start_dt = datetime.strptime(cfg["date_start"], "%Y-%m-%d")
     extraction_dt = start_dt + timedelta(days=cfg["days_span"] + 1)
@@ -513,9 +586,9 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
 
     service_rows = []
     for i in range(1, cfg["num_service_cases"] + 1):
-        rec_id = f"{SIM_RECORD_PREFIX}SVC_{i:04d}"
+        rec_id = f"{rec_prefix}SVC_{i:04d}"
         cust = rng.choice(customers)
-        case_key = f"SIM_CASE_{i:04d}"
+        case_key = f"{case_prefix}CASE_{i:04d}"
         product = rng.choice(PRODUCTS)
         site = rng.choice(SITES)
         days = rng.randint(2, 9)
@@ -576,7 +649,7 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
 
         if cfg["include_quarantine"] and i == cfg["num_service_cases"]:
             empty_row = dict(row)
-            empty_row["record_id"] = f"{SIM_RECORD_PREFIX}SVC_BAD_EMPTY"
+            empty_row["record_id"] = f"{rec_prefix}SVC_BAD_EMPTY"
             empty_row["text"] = ""
             service_rows.append(empty_row)
             stats["quarantine_candidates"] += 1
@@ -587,9 +660,9 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
 
     corr_rows = []
     for i in range(1, cfg["num_correspondence"] + 1):
-        rec_id = f"{SIM_RECORD_PREFIX}COR_{i:04d}"
+        rec_id = f"{rec_prefix}COR_{i:04d}"
         cust = rng.choice(customers)
-        case_key = f"SIM_THREAD_{i:04d}"
+        case_key = f"{case_prefix}THREAD_{i:04d}"
         thread_id = f"THR_{i:04d}"
         product = rng.choice(PRODUCTS)
         days = rng.randint(2, 7)
@@ -622,7 +695,7 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
             text = _maybe_attach_pii(rng, text)
             stats["pii_injected"] += 1
 
-        if cfg["include_quoted_history"] and i % 3 == 0:
+        if cfg["include_quoted_history"] and author_role == "customer" and i % 3 == 0:
             quoted_flag = "true"
             is_forwarded = "true" if i % 6 == 0 else "false"
             text = (
@@ -654,9 +727,9 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
     survey_rows = []
     half_span = max(1, cfg["days_span"] // 2)
     for i in range(1, cfg["num_surveys"] + 1):
-        rec_id = f"{SIM_RECORD_PREFIX}SRV_{i:04d}"
+        rec_id = f"{rec_prefix}SRV_{i:04d}"
         cust = rng.choice(customers)
-        case_key = f"SIM_SURV_{i:04d}"
+        case_key = f"{case_prefix}SURV_{i:04d}"
         is_second_half = i > (cfg["num_surveys"] // 2)
 
         if cfg["survey_scale_mode"] == "0-10":
@@ -677,6 +750,10 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
         else:
             event_time = _rand_iso(rng, start_dt, cfg["days_span"])
 
+        product = rng.choice(PRODUCTS)
+        days = rng.randint(2, 9)
+        site = rng.choice(SITES)
+
         if scale == "0-10":
             rating = rng.randint(2, 10)
             question_id = "Q_NPS_01"
@@ -695,6 +772,8 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
                 text = rng.choice(pools["survey_neutral"])
             else:
                 text = rng.choice(pools["survey_negative"])
+
+        text = _safe_fmt(text, product, days, site)
 
         if cfg["include_pii"] and i % 7 == 0:
             text = _maybe_attach_pii(rng, text)
@@ -720,7 +799,7 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
 
     if cfg["include_quarantine"] and survey_rows:
         bad_rating = dict(survey_rows[0])
-        bad_rating["record_id"] = f"{SIM_RECORD_PREFIX}SRV_BAD_RATING"
+        bad_rating["record_id"] = f"{rec_prefix}SRV_BAD_RATING"
         bad_rating["rating"] = "99"
         bad_rating["rating_scale"] = "1-5"
         survey_rows.append(bad_rating)
@@ -736,8 +815,7 @@ def generate_simulation_bundle(raw_config=None, config_dir=None):
     stats["by_schema"]["curated_correspondence"] = len(corr_rows)
     stats["by_schema"]["survey_response"] = len(survey_rows)
     stats["total_rows"] = sum(stats["by_schema"].values())
-    stats["used_colab_bank"] = pools["used_colab_bank"]
-    stats["text_bank"] = pools["bank_summary"]
+    stats["used_inline_bank"] = pools["used_inline_bank"]
 
     preview = {
         "service_case_feedback": service_rows[:4],

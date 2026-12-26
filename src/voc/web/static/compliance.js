@@ -385,5 +385,116 @@ document.getElementById("c-search").addEventListener("input", (e) => {
   renderCompliance();
 });
 
-mountTopbar("compliance", loadCompliance);
+let evalHoldoutResult = null;
+let lastEvalData = null;
+
+function renderHoldoutBox() {
+  const res = evalHoldoutResult;
+  if (!res) {
+    return `
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <button id="btn-run-holdout" type="button" class="btn btn-secondary btn-sm">
+          Chạy Holdout 600 mẫu (AT 01 / AT 02)
+        </button>
+      </div>
+    `;
+  }
+  const at01 = res.at01 || {};
+  const at02 = res.at02 || {};
+  const ci = at01.ci_95 || {};
+  return `
+    <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+        <strong class="mono" style="font-size:11px; color:var(--cyan);">HOLDOUT BENCHMARK (${res.records_evaluated} mẫu)</strong>
+        <button id="btn-run-holdout" type="button" class="btn btn-secondary btn-sm">Chạy lại</button>
+      </div>
+      <div class="eval-row">
+        <span>AT 01 Macro F1 (&ge;0.85)</span>
+        <span class="mono"><strong>${Number(at01.macro_f1 || 0).toFixed(4)}</strong> <span class="badge ${at01.passed ? "badge-status-approved" : "badge-status-rejected"}">${at01.passed ? "PASS" : "FAIL"}</span></span>
+      </div>
+      <div class="eval-row">
+        <span>AT 01 Min Theme F1 (&ge;0.75)</span>
+        <span class="mono">${Number(at01.min_theme_f1 || 0).toFixed(4)} | CI [${Number(ci.low || 0).toFixed(3)}, ${Number(ci.high || 0).toFixed(3)}]</span>
+      </div>
+      <div class="eval-row" style="margin-top:4px;">
+        <span>AT 02 E2E Aspect F1 (&ge;0.80)</span>
+        <span class="mono"><strong>${Number(at02.end_to_end_macro_f1 || 0).toFixed(4)}</strong> <span class="badge ${at02.passed ? "badge-status-approved" : "badge-status-rejected"}">${at02.passed ? "PASS" : "FAIL"}</span></span>
+      </div>
+      <div class="eval-row">
+        <span>AT 02 Matched / Extract F1</span>
+        <span class="mono">${Number(at02.matched_aspect_sentiment_macro_f1 || 0).toFixed(4)} / ${Number((at02.aspect_extraction || {}).f1 || 0).toFixed(4)}</span>
+      </div>
+      <p class="subtitle" style="margin-top:6px; font-size:11px;">${escapeHtml(res.real_data_disclaimer || "")}</p>
+    </div>
+  `;
+}
+
+function renderEvalPanel(evalData) {
+  const box = document.getElementById("eval-summary-box");
+  if (!box || !evalData) return;
+  lastEvalData = evalData;
+
+  const macroPct = Math.round((evalData.macro_f1 || 0) * 100);
+  const rowsHtml = (evalData.themes || [])
+    .map(
+      (t) => `
+      <div class="eval-row">
+        <span>${escapeHtml(getThemeLabel(t.theme_name))}</span>
+        <span class="mono">F1: ${t.f1.toFixed(2)} | +${t.positive_count}/-${t.negative_count}</span>
+      </div>
+    `
+    )
+    .join("");
+
+  box.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+      <div class="eval-metrics">
+        <div><span>Live Reviewed Macro F1:</span> <strong>${evalData.evaluated_items > 0 ? `${evalData.macro_f1.toFixed(3)} (${macroPct}%)` : "N/A"}</strong></div>
+        <div><span>Chưa gán (abstention):</span> <strong>${evalData.abstention_count}</strong></div>
+        <div><span>Chưa chốt (unresolved):</span> <strong>${evalData.unresolved_count}</strong></div>
+        <div><span>Đã duyệt / tổng accepted:</span> <strong>${evalData.evaluated_items}/${evalData.total_accepted_items ?? evalData.evaluated_items}</strong></div>
+      </div>
+      <div class="eval-theme-list" style="margin-top:0;">${rowsHtml}</div>
+    </div>
+    ${renderHoldoutBox()}
+  `;
+
+  const runBtn = document.getElementById("btn-run-holdout");
+  if (runBtn) {
+    runBtn.addEventListener("click", async () => {
+      runBtn.disabled = true;
+      runBtn.textContent = "Đang chấm 600 mẫu...";
+      try {
+        evalHoldoutResult = await api("/api/evaluation/at01-at02");
+        renderEvalPanel(lastEvalData);
+        const ok = evalHoldoutResult.at01?.passed && evalHoldoutResult.at02?.passed;
+        showToast(
+          ok
+            ? `Holdout 600 mẫu ĐẠT: AT 01 F1=${evalHoldoutResult.at01.macro_f1} | AT 02 E2E F1=${evalHoldoutResult.at02.end_to_end_macro_f1}`
+            : "Holdout 600 mẫu chưa đạt ngưỡng AT 01 / AT 02.",
+          !ok
+        );
+      } catch (err) {
+        showToast(err.message, true);
+        renderEvalPanel(lastEvalData);
+      }
+    });
+  }
+}
+
+async function loadEvaluationPanel() {
+  try {
+    const evalData = await api("/api/evaluation");
+    renderEvalPanel(evalData);
+  } catch (err) {
+    const box = document.getElementById("eval-summary-box");
+    if (box) box.innerHTML = `<div class="subtitle">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+mountTopbar("compliance", () => {
+  loadCompliance();
+  loadEvaluationPanel();
+});
 loadCompliance();
+loadEvaluationPanel();

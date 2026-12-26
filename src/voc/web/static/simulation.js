@@ -1,5 +1,7 @@
 let activePresetId = "standard_pilot";
 let presetsCache = [];
+let chosenInlineBank = null;
+let chosenInlineBankNames = [];
 
 function getSimConfigFromForm() {
   return {
@@ -21,6 +23,7 @@ function getSimConfigFromForm() {
     include_mixed_sentiment: document.getElementById("sim-mixed").checked,
     use_ai: document.getElementById("sim-use-ai").checked,
     reset_before: document.getElementById("sim-reset-before").checked,
+    inline_bank: chosenInlineBank,
   };
 }
 
@@ -150,15 +153,103 @@ function renderPreviewTables(preview) {
     .join("");
 }
 
-function renderBankBadge(bank) {
+function parseJsonObjects(rawText) {
+  const text = String(rawText || "").replace(/^\uFEFF/, "").trim();
+  if (!text) return [];
+  try {
+    const single = JSON.parse(text);
+    if (Array.isArray(single)) return single;
+    return [single];
+  } catch {
+    // Support concatenated JSON objects: {...}{...}
+    const objects = [];
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let start = -1;
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+        continue;
+      }
+      if (ch === "{") {
+        if (depth === 0) start = i;
+        depth += 1;
+      } else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0 && start !== -1) {
+          objects.push(JSON.parse(text.slice(start, i + 1)));
+          start = -1;
+        }
+      }
+    }
+    if (!objects.length) {
+      throw new Error("Không tìm thấy JSON object hợp lệ.");
+    }
+    return objects;
+  }
+}
+
+function mergeInlineBanks(banks) {
+  const listKeys = [
+    "mixed_templates",
+    "safety_templates",
+    "spam_templates",
+    "survey_positive",
+    "survey_neutral",
+    "survey_negative",
+  ];
+  const merged = { service_templates: {} };
+  for (const k of listKeys) merged[k] = [];
+
+  const appendUnique = (arr, items) => {
+    if (!Array.isArray(items)) return;
+    for (const raw of items) {
+      const s = String(raw || "").trim();
+      if (s && !arr.includes(s)) arr.push(s);
+    }
+  };
+
+  for (const bank of banks) {
+    if (!bank || typeof bank !== "object" || Array.isArray(bank)) continue;
+    if (bank.service_templates && typeof bank.service_templates === "object") {
+      for (const [k, v] of Object.entries(bank.service_templates)) {
+        if (!merged.service_templates[k]) merged.service_templates[k] = [];
+        appendUnique(merged.service_templates[k], v);
+      }
+    }
+    for (const k of listKeys) {
+      appendUnique(merged[k], bank[k]);
+    }
+  }
+  return merged;
+}
+
+function renderBankBadge() {
   const el = document.getElementById("sim-bank-status");
   if (!el) return;
-  if (bank && bank.exists) {
+  if (chosenInlineBank && chosenInlineBankNames.length) {
     el.className = "badge badge-status-approved mono";
-    el.textContent = `Colab Bank: ${bank.total_templates || 0} câu (${bank.source_model || "Colab"})`;
+    el.textContent =
+      chosenInlineBankNames.length === 1
+        ? `File: ${chosenInlineBankNames[0]}`
+        : `${chosenInlineBankNames.length} file JSON`;
+    el.title = chosenInlineBankNames.join(", ");
   } else {
     el.className = "badge mono";
-    el.textContent = "Colab Bank: 0 câu (dùng mẫu mặc định)";
+    el.textContent = "Nguồn: mặc định";
+    el.title = "";
   }
 }
 
@@ -167,7 +258,7 @@ async function refreshSimStatus() {
     const data = await api("/api/sim/presets");
     presetsCache = data.presets || [];
     document.getElementById("sim-kpi-db").textContent = String(data.current_simulated_raw_count || 0);
-    renderBankBadge(data.text_bank);
+    renderBankBadge();
     renderPresetButtons();
     updateDownloadLinks();
   } catch (err) {
@@ -184,42 +275,102 @@ async function runPreview() {
       body: JSON.stringify(cfg),
     });
     renderStats(res.stats);
-    renderBankBadge(res.stats && res.stats.text_bank);
+    renderBankBadge();
     renderPreviewTables(res.preview);
     document.getElementById("sim-preview-tag").textContent = `PRESET: ${res.config.preset} | SEED: ${res.config.seed}`;
+    if (chosenInlineBank && (!res.stats || res.stats.used_inline_bank !== true)) {
+      const msg = "Server đang chạy bản cũ chưa nhận multi-file inline_bank. Hãy khởi động lại python -m voc.web.app rồi thử lại.";
+      const out = document.getElementById("sim-import-result");
+      if (out) out.textContent = msg;
+      showToast(msg, true);
+    }
   } catch (err) {
     showToast(err.message, true);
   }
 }
 
-async function runAiGenerate() {
-  const btn = document.getElementById("btn-ai-generate");
-  const out = document.getElementById("sim-ai-result");
-  btn.disabled = true;
-  btn.textContent = "AI đang viết...";
-  out.textContent = "Có thể mất đến 2 phút.";
+async function handleBankFileSelected(e) {
+  const fileInput = e.target;
+  const out = document.getElementById("sim-import-result");
+  const clearBtn = document.getElementById("btn-clear-file");
+  const injectJsonBtn = document.getElementById("btn-inject-json-direct");
+  const files = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
+  if (!files.length) {
+    chosenInlineBank = null;
+    chosenInlineBankNames = [];
+    if (clearBtn) clearBtn.classList.add("hidden");
+    if (injectJsonBtn) injectJsonBtn.disabled = true;
+    if (out) out.textContent = "Đang dùng mẫu mặc định.";
+    renderBankBadge();
+    await runPreview();
+    return;
+  }
   try {
-    const res = await api("/api/sim/generate-bank", {
-      method: "POST",
-      body: JSON.stringify({
-        count_per_bucket: Number(document.getElementById("sim-ai-count").value || 3),
-        style_notes: document.getElementById("sim-ai-notes").value.trim(),
-      }),
-    });
-    const bank = res.text_bank || {};
-    out.textContent = `Xong. Kho câu AI hiện có ${bank.total_templates || 0} câu (${bank.source_model || "Colab"}).`;
+    const parsedBanks = [];
+    const names = [];
+    for (const file of files) {
+      const text = await file.text();
+      let parsedList;
+      try {
+        parsedList = parseJsonObjects(text);
+      } catch {
+        throw new Error(`File "${file.name}" không phải JSON hợp lệ.`);
+      }
+      for (const parsed of parsedList) {
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error(`File "${file.name}" chứa phần tử không phải JSON object hợp lệ.`);
+        }
+        parsedBanks.push(parsed);
+      }
+      names.push(file.name);
+    }
+    chosenInlineBank = mergeInlineBanks(parsedBanks);
+    chosenInlineBankNames = names;
+    if (clearBtn) clearBtn.classList.remove("hidden");
+    if (injectJsonBtn) injectJsonBtn.disabled = false;
+    const svcCount = Object.values(chosenInlineBank.service_templates).reduce((a, b) => a + b.length, 0);
+    const otherCount = [
+      "mixed_templates",
+      "safety_templates",
+      "spam_templates",
+      "survey_positive",
+      "survey_neutral",
+      "survey_negative",
+    ].reduce((a, k) => a + (chosenInlineBank[k] || []).length, 0);
+    if (out) {
+      out.textContent = `Đã chọn ${names.length} file (${svcCount + otherCount} câu, đã khử trùng): ${names.join(", ")}`;
+    }
+    showToast(`Đã chọn ${names.length} file JSON (${svcCount + otherCount} câu).`);
+    renderBankBadge();
     await runPreview();
   } catch (err) {
-    out.textContent = err.message;
+    chosenInlineBank = null;
+    chosenInlineBankNames = [];
+    fileInput.value = "";
+    if (clearBtn) clearBtn.classList.add("hidden");
+    if (injectJsonBtn) injectJsonBtn.disabled = true;
+    if (out) out.textContent = err.message;
     showToast(err.message, true);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "AI sinh câu (generate)";
+    renderBankBadge();
   }
 }
 
-async function runInject() {
-  const cfg = getSimConfigFromForm();
+async function clearChosenFile() {
+  const fileInput = document.getElementById("sim-bank-file");
+  if (fileInput) fileInput.value = "";
+  chosenInlineBank = null;
+  chosenInlineBankNames = [];
+  document.getElementById("btn-clear-file")?.classList.add("hidden");
+  const injectJsonBtn = document.getElementById("btn-inject-json-direct");
+  if (injectJsonBtn) injectJsonBtn.disabled = true;
+  const out = document.getElementById("sim-import-result");
+  if (out) out.textContent = "Đang dùng mẫu mặc định.";
+  renderBankBadge();
+  await runPreview();
+}
+
+async function runInject(extraOptions = {}) {
+  const cfg = { ...getSimConfigFromForm(), ...extraOptions };
   const btn = document.getElementById("btn-inject");
   btn.disabled = true;
   btn.textContent = "Đang bơm dữ liệu...";
@@ -278,8 +429,41 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btn-preview").addEventListener("click", runPreview);
-  document.getElementById("btn-inject").addEventListener("click", runInject);
-  document.getElementById("btn-ai-generate").addEventListener("click", runAiGenerate);
+  document.getElementById("btn-inject").addEventListener("click", () => runInject());
+  document.getElementById("btn-sim-reset").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-sim-reset");
+    btn.disabled = true;
+    btn.textContent = "Đang xóa...";
+    try {
+      await api("/api/sim/reset", { method: "POST", body: "{}" });
+      document.getElementById("sim-result-panel").style.display = "none";
+      showToast("Đã xóa sạch toàn bộ dữ liệu mô phỏng trong DB.");
+      await refreshSimStatus();
+      await runPreview();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Xóa sạch DB";
+    }
+  });
+  document.getElementById("btn-inject-json-direct").addEventListener("click", async () => {
+    if (!chosenInlineBank) {
+      showToast("Vui lòng chọn ít nhất 1 file JSON trước.", true);
+      return;
+    }
+    const directBtn = document.getElementById("btn-inject-json-direct");
+    directBtn.disabled = true;
+    directBtn.textContent = "Đang bơm...";
+    try {
+      await runInject({ full_bank_mode: true });
+    } finally {
+      directBtn.disabled = !chosenInlineBank;
+      directBtn.textContent = "Bơm 100% câu JSON vào 01_INTAKE";
+    }
+  });
+  document.getElementById("sim-bank-file").addEventListener("change", handleBankFileSelected);
+  document.getElementById("btn-clear-file").addEventListener("click", clearChosenFile);
   document.getElementById("sim-seed").addEventListener("change", updateDownloadLinks);
 
   setTimeout(async () => {

@@ -24,15 +24,25 @@ THEME_KEYWORDS = {
     ],
     "delivery_communication": [
         "giao hàng", "lịch giao", "trễ", "báo trước", "có hàng", "2 tuần",
+        "delay", "tiến độ giao", "mã vận đơn",
     ],
     "product_documentation": [
-        "tài liệu", "hướng dẫn", "catalogue", "chứng nhận",
+        "tài liệu", "hướng dẫn", "hdsd", "hd lap dat",
+        "catalogue", "catalog", "datasheet", "manual",
+        "chứng nhận", "chứng chỉ", "co/cq", "co cq",
+        "bản vẽ", "bản vẽ đấu nối", "thông số kỹ thuật",
+        # CO (Certificate of Origin — Giấy chứng nhận xuất xứ): Chứng minh hàng hóa được sản xuất tại quốc gia/vùng lãnh thổ nào. Giấy này giúp xác định nguồn gốc hợp pháp và hưởng ưu đãi thuế quan (nếu có).
+
+        # CQ (Certificate of Quality — Giấy chứng nhận chất lượng): Xác nhận hàng hóa đạt tiêu chuẩn chất lượng của nhà sản xuất hoặc tiêu chuẩn quốc tế (như ISO, CE, RoHS...).
+
     ],
     "service_coordination": [
         "kỹ thuật viên", "hẹn lịch", "bảo trì", "lắp đặt",
     ],
     "reported_product_concern": [
-        "nóng bất thường", "mùi khét", "bốc khói", "cháy", "nổ",
+        "nóng bất thường", "nhiệt độ cao", "nhiệt độ tăng", "nóng hơn", "nóng lên",
+        "rò rỉ", "rò dầu", "rung mạnh", "rung lắc",
+        "mùi khét", "bốc khói", "cháy", "nổ",
         "chập điện", "giật điện", "quá nhiệt", "dừng sản xuất",
         "ngừng máy", "máy dừng", "sự cố", "hỏng", "lỗi",
         "không lên", "không hoạt động", "không bật", "không chạy",
@@ -41,11 +51,30 @@ THEME_KEYWORDS = {
 
 NEGATIVE_HINTS = [
     "chậm", "trễ", "thiếu", "không ai", "chưa ai", "nóng bất thường",
+    "nhiệt độ cao", "nhiệt độ tăng", "nóng hơn", "nóng lên",
+    "rò rỉ", "rò dầu", "rung mạnh", "rung lắc", "delay",
+    "ko ổn", "ko ok", "ko dc", "ko đc", "không ổn",
     "mùi khét", "bốc khói", "cháy", "nổ", "chập điện", "giật điện",
     "quá nhiệt", "dừng sản xuất", "ngừng máy", "máy dừng", "lỗi", "hỏng",
     "không lên", "không hoạt động", "không bật", "không chạy",
     "kém", "tệ",
 ]
+
+ABBREV_MAP = {
+    "ko": "không",
+    "k": "không",
+    "khg": "không",
+    "dc": "được",
+    "đc": "được",
+    "ktra": "kiểm tra",
+    "sp": "sản phẩm",
+    "bh": "bảo hành",
+    "hdn": "hướng dẫn",
+    "hdld": "hướng dẫn",
+    "delay": "trễ",
+    "catalog": "catalogue",
+    "catalogu": "catalogue",
+}
 
 POSITIVE_HINTS = [
     "rõ ràng", "tốt", "nhanh", "hài lòng", "chu đáo", "nhiệt tình",
@@ -95,6 +124,25 @@ def _normalize_plain(text):
     return norm
 
 
+def _expand_abbreviations_with_map(text):
+    """Expand common Vietnamese B2B shorthand while mapping each expanded char back to original text."""
+    out_chars = []
+    idx_map = []
+    for m in re.finditer(r"[A-Za-zÀ-ỹĐđ0-9_/]+|[^A-Za-zÀ-ỹĐđ0-9_/]+", text):
+        tok = m.group(0)
+        start, end = m.start(), m.end()
+        rep = ABBREV_MAP.get(tok.lower())
+        if rep:
+            for ch in rep:
+                out_chars.append(ch)
+                idx_map.append(start)
+        else:
+            for offset, ch in enumerate(tok):
+                out_chars.append(ch)
+                idx_map.append(start + offset)
+    return "".join(out_chars), idx_map
+
+
 def _find_all_spans(text, keyword):
     """Find whole-word occurrences of keyword with original (start, end) offsets.
 
@@ -102,6 +150,7 @@ def _find_all_spans(text, keyword):
     diacritics. Falls back to accent-insensitive matching ONLY for unaccented
     input text and multi-word keywords to avoid homograph false positives
     (e.g. 'nó' vs 'nổ', 'chạy' vs 'cháy', 'không' vs 'hỏng').
+    Also supports common B2B shorthand expansion while keeping exact original offsets.
     """
     if not text or not keyword:
         return []
@@ -117,6 +166,23 @@ def _find_all_spans(text, keyword):
             spans.append((start, end, text[start:end]))
     if spans:
         return spans
+
+    # Check common B2B shorthand expansion while preserving exact offsets in original text
+    exp_text, exp_map = _expand_abbreviations_with_map(text)
+    if exp_text != text:
+        for match in pattern.finditer(exp_text):
+            es, ee = match.start(), match.end()
+            if _has_word_boundaries(exp_text, es, ee):
+                orig_start = exp_map[es]
+                # Advance orig_end to cover the full original token
+                orig_end = exp_map[ee - 1]
+                while orig_end < len(text) and _is_word_char(text[orig_end]):
+                    orig_end += 1
+                span = (orig_start, orig_end, text[orig_start:orig_end])
+                if span not in spans:
+                    spans.append(span)
+        if spans:
+            return spans
 
     if _has_vietnamese_diacritics(text):
         return []

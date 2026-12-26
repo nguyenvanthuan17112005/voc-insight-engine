@@ -25,36 +25,51 @@
     <div id="toast" class="toast hidden"></div>
     <section id="sec04-grid" class="sec04-grid"></section>
 
-    <section class="kpi-grid">
-      <div class="kpi-card kpi-static">
-        <span class="kpi-label" data-i18n="measure.kpi_items"></span>
-        <strong id="m-items" class="kpi-value">0</strong>
-        <span class="kpi-sub" data-i18n="measure.kpi_items_sub"></span>
+    <section style="margin-bottom: 16px;">
+      <div class="mono" style="font-size: 12px; color: var(--cyan); margin-bottom: 8px; padding-left: 8px; border-left: 3px solid var(--cyan);">
+        [DAT 06] 3 ĐƠN VỊ ĐẾM TÁCH BẠCH (KHÔNG TRỘN LẪN)
       </div>
-      <div class="kpi-card kpi-static">
-        <span class="kpi-label" data-i18n="measure.kpi_cases"></span>
-        <strong id="m-cases" class="kpi-value">0</strong>
-        <span id="m-unk-cases" class="kpi-sub">Unknown case: 0</span>
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+        <div class="kpi-card kpi-static">
+          <span class="kpi-label" data-i18n="measure.kpi_items"></span>
+          <strong id="m-items" class="kpi-value">0</strong>
+          <span class="kpi-sub">Từng tin nhắn, email hoặc dòng khảo sát riêng lẻ.</span>
+        </div>
+        <div class="kpi-card kpi-static">
+          <span class="kpi-label" data-i18n="measure.kpi_cases"></span>
+          <strong id="m-cases" class="kpi-value">0</strong>
+          <span class="kpi-sub">Một sự cố/vấn đề (có thể gồm nhiều tin nhắn qua lại).</span>
+          <span id="m-unk-cases" class="kpi-sub mono">Unknown case: 0</span>
+        </div>
+        <div class="kpi-card kpi-static">
+          <span class="kpi-label" data-i18n="measure.kpi_customers"></span>
+          <strong id="m-customers" class="kpi-value">0</strong>
+          <span class="kpi-sub">Công ty/người gửi đã xác định mã khách hàng.</span>
+          <span id="m-unk-cust" class="kpi-sub mono">Unknown customer: 0</span>
+        </div>
       </div>
-      <div class="kpi-card kpi-static">
-        <span class="kpi-label" data-i18n="measure.kpi_customers"></span>
-        <strong id="m-customers" class="kpi-value">0</strong>
-        <span id="m-unk-cust" class="kpi-sub">Unknown customer: 0</span>
+    </section>
+
+    <section style="margin-bottom: 16px;">
+      <div class="mono" style="font-size: 12px; color: var(--yellow); margin-bottom: 8px; padding-left: 8px; border-left: 3px solid var(--yellow);">
+        [ANL 07 / ANL 05] CHỈ SỐ KHẢO SÁT &amp; CỜ ƯU TIÊN
       </div>
-      <div class="kpi-card kpi-static">
-        <span class="kpi-label" data-i18n="measure.kpi_nps"></span>
-        <strong id="m-nps" class="kpi-value">N/A</strong>
-        <span id="m-nps-sub" class="kpi-sub">P: 0 | N: 0 | D: 0</span>
-      </div>
-      <div class="kpi-card kpi-static">
-        <span class="kpi-label" data-i18n="measure.kpi_csat"></span>
-        <strong id="m-csat" class="kpi-value">N/A</strong>
-        <span id="m-csat-sub" class="kpi-sub" data-i18n="measure.kpi_csat_empty"></span>
-      </div>
-      <div class="kpi-card kpi-warn kpi-static">
-        <span class="kpi-label" data-i18n="measure.kpi_priority"></span>
-        <strong id="m-priority" class="kpi-value">0</strong>
-        <span class="kpi-sub" data-i18n="measure.kpi_priority_sub"></span>
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+        <div class="kpi-card kpi-static">
+          <span class="kpi-label" data-i18n="measure.kpi_nps"></span>
+          <strong id="m-nps" class="kpi-value">N/A</strong>
+          <span id="m-nps-sub" class="kpi-sub">P: 0 | N: 0 | D: 0</span>
+        </div>
+        <div class="kpi-card kpi-static">
+          <span class="kpi-label" data-i18n="measure.kpi_csat"></span>
+          <strong id="m-csat" class="kpi-value">N/A</strong>
+          <span id="m-csat-sub" class="kpi-sub" data-i18n="measure.kpi_csat_empty"></span>
+        </div>
+        <div class="kpi-card kpi-warn kpi-static">
+          <span class="kpi-label" data-i18n="measure.kpi_priority"></span>
+          <strong id="m-priority" class="kpi-value">0</strong>
+          <span class="kpi-sub" data-i18n="measure.kpi_priority_sub"></span>
+        </div>
       </div>
     </section>
 

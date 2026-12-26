@@ -366,6 +366,9 @@ function mountTopbar(activeKey, onRoleChange) {
   const header = document.getElementById("app-topbar");
   if (!header) return;
 
+  document.body.classList.add("has-admin-sidebar");
+  header.classList.add("admin-sidebar");
+
   const linksHtml = navItems
     .map((n) => {
       const cls = [
@@ -382,18 +385,30 @@ function mountTopbar(activeKey, onRoleChange) {
 
   header.innerHTML = `
     <a class="brand brand-link" href="/">
-      <div class="brand-title">VOC_ENGINE // EMPLOYEE</div>
-      <div class="brand-sub">DETERMINISTIC + GROUNDED + SEC_01/SEC_04</div>
+      <div class="brand-title">VOC_ENGINE // ADMIN</div>
+      <div class="brand-sub">DETERMINISTIC + SEC_01/SEC_04</div>
     </a>
     <nav class="nav-links">${linksHtml}</nav>
-    <div class="topbar-right">
+  `;
+
+  let topUtility = document.getElementById("admin-utility-header");
+  if (!topUtility) {
+    topUtility = document.createElement("div");
+    topUtility.id = "admin-utility-header";
+    topUtility.className = "admin-utility-header";
+    document.body.insertBefore(topUtility, header.nextSibling);
+  }
+  const activeNav = navItems.find((n) => n.key === activeKey);
+  topUtility.innerHTML = `
+    <div class="admin-utility-left mono">${escapeHtml(activeNav ? activeNav.label : "WORKSPACE")}</div>
+    <div class="admin-utility-right">
       ${switcherHtml}
       <div id="auth-status-box" class="role-box"></div>
     </div>
   `;
 
   if (showSwitcher && typeof window.bindLangSwitchers === "function") {
-    window.bindLangSwitchers(header);
+    window.bindLangSwitchers(topUtility);
     window.onLangChange(() => {
       updateAuthBadge();
       renderLoginModalText();

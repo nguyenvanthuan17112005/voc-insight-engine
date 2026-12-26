@@ -14,12 +14,12 @@ import json
 import os
 from pathlib import Path
 import socket
+import uuid
 from urllib.parse import parse_qs, urlparse
 
 from ..ai_client import (
     analyze_with_ai_fallback,
     check_colab_health,
-    generate_sim_text_bank,
     load_ai_config,
     public_ai_config,
     save_ai_config,
@@ -54,11 +54,9 @@ from ..schemas import SCHEMAS
 from ..simulator import (
     SIM_RECORD_PREFIX,
     SIM_SOURCE_TAG,
+    generate_full_bank_bundle,
     generate_simulation_bundle,
     list_presets,
-    load_sim_text_bank,
-    save_sim_text_bank,
-    summarize_sim_text_bank,
 )
 from ..store import VocStore
 
@@ -447,7 +445,6 @@ def make_handler(store):
                             "presets": list_presets(),
                             "current_simulated_raw_count": sim_count,
                             "source_tag": SIM_SOURCE_TAG,
-                            "text_bank": summarize_sim_text_bank(load_sim_text_bank(store.config_dir)),
                         },
                     )
                     return
@@ -683,44 +680,13 @@ def make_handler(store):
                     self._send_json(HTTPStatus.CREATED, {"loaded": len(results), "batches": results})
                     return
 
-                if path == "/api/sim/generate-bank":
-                    if role not in {"reviewer", "admin"}:
-                        self._send_json(
-                            HTTPStatus.FORBIDDEN,
-                            {"error": "Chỉ Reviewer hoặc Admin được gọi Colab Pro sinh kho câu mô phỏng."},
-                        )
-                        return
-                    body = self._read_json()
-                    count_per_bucket = int(body.get("count_per_bucket") or 6)
-                    style_notes = body.get("style_notes") or ""
-                    try:
-                        raw_bank = generate_sim_text_bank(
-                            config_dir=store.config_dir,
-                            count_per_bucket=count_per_bucket,
-                            style_notes=style_notes,
-                        )
-                    except Exception as exc:
-                        self._send_json(
-                            HTTPStatus.BAD_GATEWAY,
-                            {"error": f"Không sinh được kho câu từ Colab Pro (/generate): {exc}"},
-                        )
-                        return
-                    _, summary = save_sim_text_bank(raw_bank, config_dir=store.config_dir)
-                    store.audit(
-                        actor,
-                        role,
-                        "sim.generate_bank",
-                        "sim_text_bank",
-                        "sim_text_bank.json",
-                        201,
-                        summary,
-                    )
-                    self._send_json(HTTPStatus.CREATED, {"ok": True, "text_bank": summary})
-                    return
-
                 if path == "/api/sim/preview":
                     body = self._read_json()
-                    bundle = generate_simulation_bundle(body, config_dir=store.config_dir)
+                    inline_bank = body.get("inline_bank")
+                    if inline_bank is not None and not isinstance(inline_bank, dict):
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": "File JSON câu mẫu không hợp lệ."})
+                        return
+                    bundle = generate_simulation_bundle(body, inline_bank=inline_bank)
                     self._send_json(
                         HTTPStatus.OK,
                         {
@@ -744,7 +710,24 @@ def make_handler(store):
                             )
                             return
                         store.reset(actor_username=actor, actor_role=role)
-                    bundle = generate_simulation_bundle(body, config_dir=store.config_dir)
+                    inline_bank = body.get("inline_bank")
+                    if inline_bank is not None and not isinstance(inline_bank, dict):
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": "File JSON câu mẫu không hợp lệ."})
+                        return
+                    run_tag = ""
+                    if not reset_before:
+                        with store._connect() as conn:
+                            existing_sim = conn.execute(
+                                "SELECT COUNT(*) AS c FROM raw_records WHERE record_id LIKE ?",
+                                (f"{SIM_RECORD_PREFIX}%",),
+                            ).fetchone()["c"]
+                        if existing_sim > 0:
+                            run_tag = uuid.uuid4().hex[:4].upper()
+                    full_bank_mode = bool(body.get("full_bank_mode"))
+                    if full_bank_mode and inline_bank is not None:
+                        bundle = generate_full_bank_bundle(inline_bank, raw_config=body, run_tag=run_tag)
+                    else:
+                        bundle = generate_simulation_bundle(body, inline_bank=inline_bank, run_tag=run_tag)
                     batches = []
                     for schema_name, csv_text in bundle["csvs"].items():
                         res = store.ingest_csv_text(
@@ -778,6 +761,18 @@ def make_handler(store):
                             "batches": batches,
                         },
                     )
+                    return
+
+                if path == "/api/sim/reset":
+                    if not demo_accounts_enabled() and role != "admin":
+                        self._send_json(
+                            HTTPStatus.FORBIDDEN,
+                            {"error": "Chỉ vai trò Admin được xóa dữ liệu khi tắt chế độ mô phỏng/demo."},
+                        )
+                        return
+                    store.reset(actor_username=actor, actor_role=role)
+                    store.audit(actor, role, "sim.reset", "workspace", "all", 200, {"demo_bypass": demo_accounts_enabled()})
+                    self._send_json(HTTPStatus.OK, {"status": "reset"})
                     return
 
                 if path == "/api/reset":

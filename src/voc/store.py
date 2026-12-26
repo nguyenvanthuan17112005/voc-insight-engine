@@ -1248,14 +1248,21 @@ class VocStore:
         if theme:
             if not _can_view_restricted(role):
                 summary = self.get_summary(role=role, view_mode="shared")
-                suppressed_themes = {
-                    seg.get("theme_name")
-                    for seg in (summary.get("themes") or [])
-                    if seg.get("suppressed")
-                }
-                if theme in suppressed_themes:
-                    return []
-            rows = [r for r in rows if theme in r["themes"]]
+                if theme == "__unassigned__":
+                    if (summary.get("unassigned_theme") or {}).get("suppressed"):
+                        return []
+                else:
+                    suppressed_themes = {
+                        seg.get("theme_name")
+                        for seg in (summary.get("themes") or [])
+                        if seg.get("suppressed")
+                    }
+                    if theme in suppressed_themes:
+                        return []
+            if theme == "__unassigned__":
+                rows = [r for r in rows if not r["themes"]]
+            else:
+                rows = [r for r in rows if theme in r["themes"]]
         if search:
             q = search.strip().lower()
             rows = [
@@ -1648,6 +1655,26 @@ class VocStore:
             "denominator_total_active_with_quarantine": len(accepted) + len(quarantined),
         }
 
+        unassigned_items = [i for i in accepted if not i["themes"]]
+        unassigned_cust = {
+            i["customer_key"].strip()
+            for i in unassigned_items
+            if (i.get("customer_key") or "").strip()
+        }
+        unassigned_suppressed = len(unassigned_items) > 0 and len(unassigned_cust) < 5
+        unassigned_theme = {
+            "theme_name": "__unassigned__",
+            "count": None if (enforce_shared and unassigned_suppressed) else len(unassigned_items),
+            "share_pct": (
+                None
+                if (enforce_shared and unassigned_suppressed)
+                else (round((len(unassigned_items) / len(accepted)) * 100, 1) if accepted else 0.0)
+            ),
+            "distinct_customers": None if (enforce_shared and unassigned_suppressed) else len(unassigned_cust),
+            "suppressed": unassigned_suppressed,
+            "suppression_reason": "below_k5" if unassigned_suppressed else "",
+        }
+
         summary = {
             "role": role,
             "view_mode": "shared" if enforce_shared else "internal",
@@ -1665,6 +1692,7 @@ class VocStore:
             "priority_count": len(priority_items),
             "review_counts": review_counts,
             "themes": theme_stats,
+            "unassigned_theme": unassigned_theme,
             "channel_mix": channel_mix,
             "quarantine_reasons": quarantine_reasons,
             "recent_batches": batches[:10],

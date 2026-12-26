@@ -11,7 +11,6 @@ from voc.simulator import (
     SIM_SOURCE_TAG,
     generate_simulation_bundle,
     list_presets,
-    save_sim_text_bank,
 )
 from voc.store import VocStore
 from voc.web.app import create_server
@@ -48,25 +47,17 @@ class SimulatorTests(unittest.TestCase):
                 self.assertTrue(row["record_id"].startswith(SIM_RECORD_PREFIX))
                 self.assertTrue(row["source_system"].startswith(SIM_SOURCE_TAG))
 
-    def test_colab_text_bank_merges_into_simulator(self):
-        _, summary = save_sim_text_bank(
-            {
-                "generated_by_model": "test-colab-model",
-                "service_templates": {
-                    "response_time|negative": ["COLAB_BANK_SENTENCE cho thiết bị {product} sau {days} ngày"],
-                },
-                "survey_positive": ["COLAB_SURVEY_POSITIVE rất hài lòng"],
-            },
-            config_dir=self.config_dir,
-        )
-        self.assertTrue(summary["exists"])
-        self.assertEqual(summary["total_templates"], 2)
+    def test_inline_bank_overrides_templates(self):
         bundle = generate_simulation_bundle(
-            {"preset": "standard_pilot", "seed": 7},
-            config_dir=self.config_dir,
+            {"preset": "standard_pilot", "seed": 7, "num_service_cases": 10, "num_surveys": 6},
+            inline_bank={
+                "service_templates": {
+                    "response_time|negative": ["INLINE_SVC_TEXT {product} sau {days} ngày"],
+                },
+                "survey_positive": ["INLINE_SURVEY_POSITIVE rất hài lòng"],
+            },
         )
-        self.assertTrue(bundle["stats"]["used_colab_bank"])
-        self.assertEqual(bundle["stats"]["text_bank"]["source_model"], "test-colab-model")
+        self.assertTrue(bundle["stats"]["used_inline_bank"])
 
     def test_inject_reconciles_manifest(self):
         bundle = generate_simulation_bundle({"preset": "stress_edge_cases"})
@@ -160,6 +151,16 @@ class SimulatorTests(unittest.TestCase):
                 )
             self.assertEqual(ctx.exception.code, 403)
 
+            # Invalid inline_bank returns 400
+            with self.assertRaises(HTTPError) as ctx:
+                req_json(
+                    "POST",
+                    "/api/sim/preview",
+                    payload={"preset": "standard_pilot", "inline_bank": ["not-an-object"]},
+                    token=analyst_tok,
+                )
+            self.assertEqual(ctx.exception.code, 400)
+
             # Admin can inject with reset_before=True
             status, injected = req_json(
                 "POST",
@@ -173,7 +174,20 @@ class SimulatorTests(unittest.TestCase):
             # DB count reflects injected simulated rows
             status, presets_after = req_json("GET", "/api/sim/presets", token=admin_tok)
             self.assertEqual(status, 200)
-            self.assertGreater(presets_after["current_simulated_raw_count"], 0)
+            first_count = presets_after["current_simulated_raw_count"]
+            self.assertGreater(first_count, 0)
+
+            # Second inject with reset_before=False accumulates cleanly (no duplicate-key collision)
+            status, injected2 = req_json(
+                "POST",
+                "/api/sim/inject",
+                payload={"preset": "standard_pilot", "seed": 99, "reset_before": False},
+                token=admin_tok,
+            )
+            self.assertEqual(status, 201)
+            status, presets_after2 = req_json("GET", "/api/sim/presets", token=admin_tok)
+            self.assertEqual(status, 200)
+            self.assertGreater(presets_after2["current_simulated_raw_count"], first_count)
         finally:
             server.shutdown()
             server.server_close()

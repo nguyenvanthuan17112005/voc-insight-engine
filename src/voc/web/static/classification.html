@@ -1,59 +1,100 @@
 <!DOCTYPE html>
-<!-- Nâng cấp bởi: Minh_Trung -->
-<html lang="en" data-i18n-page-title="classify.page_title">
+<html lang="vi" data-i18n-page-title="classify.page_title">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>02_CLASSIFY // VoC Insight Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body class="classify-flat-page">
   <header id="app-topbar" class="topbar"></header>
 
-  <main class="container">
-    <div class="page-header">
-      <div>
-        <div class="page-tag">[02 // CLASSIFICATION_AND_EVIDENCE]</div>
-        <h1 data-i18n="classify.h1"></h1>
-        <p class="subtitle" data-i18n="classify.subtitle"></p>
+  <main class="classify-shell">
+    <div id="toast" class="toast hidden"></div>
+
+    <div class="classify-header-2row">
+      <div class="classify-h-row1">
+        <h1 class="classify-title-main">Phân loại khía cạnh &amp; Bằng chứng</h1>
+        <div id="classify-eval-bar" class="classify-eval-inline">
+          <span class="f1-badge mono tone-neu">Macro F1: --</span>
+          <a href="/employee/compliance" class="eval-link mono">07_RFP_MAP &rarr;</a>
+        </div>
+      </div>
+
+      <div class="classify-h-row2">
+        <div class="flat-popover-anchor" id="search-anchor">
+          <button type="button" id="btn-search-toggle" class="toolbar-dd-btn" aria-expanded="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <span id="search-btn-label">Tìm kiếm</span>
+            <span class="mono muted-text" style="font-size:10px;">/ &middot; Ctrl+K</span>
+          </button>
+          <div id="search-suggest-popover" class="flat-popover search-dropdown-popover hidden">
+            <div class="search-pop-input-row">
+              <svg class="search-pop-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+              </svg>
+              <input id="search-input" class="search-pop-input" type="search" placeholder="Tìm nội dung, mã bản ghi, khách hàng... (id: / kh:)" autocomplete="off">
+              <button type="button" id="btn-clear-search" class="search-clear-btn hidden" aria-label="Xóa tìm kiếm">&times;</button>
+            </div>
+            <div id="search-suggest-list"></div>
+          </div>
+        </div>
+
+        <div class="toolbar-right-controls">
+          <div class="flat-popover-anchor" id="theme-dd-anchor">
+            <button type="button" id="btn-theme-dd" class="toolbar-dd-btn" aria-expanded="false">
+              <span id="theme-dd-label">Chủ đề</span>
+              <span class="mono muted-text">&#9662;</span>
+            </button>
+            <div id="theme-dd-popover" class="flat-popover dd-right hidden"></div>
+          </div>
+
+          <div class="flat-popover-anchor" id="status-dd-anchor">
+            <button type="button" id="btn-status-dd" class="toolbar-dd-btn" aria-expanded="false">
+              <span id="status-dd-label">Trạng thái</span>
+              <span class="mono muted-text">&#9662;</span>
+            </button>
+            <div id="status-dd-popover" class="flat-popover dd-right hidden"></div>
+          </div>
+
+          <div class="flat-tabs view-toggle" role="group" aria-label="Chế độ hiển thị nội dung">
+            <button type="button" class="flat-tab active" data-view="chat">Hội thoại</button>
+            <button type="button" class="flat-tab" data-view="raw">Văn bản</button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div id="toast" class="toast hidden"></div>
-
-    <section class="workspace-grid">
-      <aside class="sidebar">
-        <div class="panel">
-          <div class="panel-header">
-            <h2 data-i18n="classify.filter_theme_h2"></h2>
-            <button id="btn-clear-theme" class="btn-link hidden" data-i18n="classify.clear_filter" data-i18n-inline></button>
-          </div>
-          <div id="theme-filter-list" class="theme-list"></div>
+    <section class="classify-split">
+      <aside class="split-queue" aria-label="Danh sách bản ghi">
+        <div class="split-col-head">
+          <span class="mono">DANH SÁCH</span>
+          <span id="queue-count" class="mono muted-text">0</span>
         </div>
-
-        <div class="panel">
-          <h2 data-i18n="classify.eval_h2"></h2>
-          <div id="eval-summary-box" class="eval-box"></div>
-        </div>
-
-        <div class="panel">
-          <h2 data-i18n="classify.role_note_h2"></h2>
-          <p id="role-access-note" class="subtitle"></p>
+        <div id="classify-queue" class="queue-list"></div>
+        <div id="queue-scroll-hint" class="queue-scroll-hint hidden" aria-hidden="true">
+          <span class="queue-scroll-arrow">&darr;</span>
         </div>
       </aside>
 
-      <section class="panel">
-        <div class="toolbar">
-          <div class="tabs">
-            <button class="tab active" data-filter="all" data-i18n="classify.tab_all" data-i18n-inline></button>
-            <button class="tab" data-filter="priority" data-i18n="classify.tab_priority" data-i18n-inline></button>
-            <button class="tab" data-filter="abstention" data-i18n="classify.tab_abstention" data-i18n-inline></button>
-            <button class="tab" data-filter="unresolved" data-i18n="classify.tab_unresolved" data-i18n-inline></button>
-          </div>
-          <input id="search-input" class="search-input" type="search" data-i18n-placeholder="classify.search_placeholder">
-        </div>
-        <div id="classify-list" class="items-list"></div>
+      <section class="split-canvas" aria-label="Nội dung phản hồi">
+        <div id="classify-canvas" class="canvas-inner"></div>
       </section>
+
+      <aside class="split-inspector" aria-label="Chỉnh sửa nhãn">
+        <div class="split-col-head">
+          <span class="mono">INSPECTOR</span>
+          <span id="inspector-id" class="mono muted-text">--</span>
+        </div>
+        <div id="classify-inspector" class="inspector-inner"></div>
+      </aside>
     </section>
   </main>
 

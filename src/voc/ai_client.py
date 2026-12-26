@@ -100,31 +100,6 @@ def check_colab_health(config_dir=None):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def generate_sim_text_bank(config_dir=None, count_per_bucket=3, style_notes=""):
-    """Call Colab Pro /generate endpoint to create a synthetic Vietnamese B2B text bank."""
-    cfg = load_ai_config(config_dir)
-    if not cfg["colab_url"]:
-        raise ValueError("Chưa cấu hình URL Google Colab Pro ở trang 06_LEXICON.")
-    payload = {
-        "count_per_bucket": max(1, min(8, int(count_per_bucket or 3))),
-        "style_notes": str(style_notes or "").strip()[:500],
-    }
-    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    headers = {
-        "Content-Type": "application/json",
-        "ngrok-skip-browser-warning": "true",
-    }
-    if cfg["api_token"]:
-        headers["Authorization"] = f"Bearer {cfg['api_token']}"
-    timeout = max(int(cfg.get("timeout_sec") or 15), 120)
-    req = urllib.request.Request(f"{cfg['colab_url']}/generate", data=body, headers=headers, method="POST")
-    with _open_url(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("Colab Pro /generate trả về dữ liệu không hợp lệ.")
-    return data
-
-
 def _call_colab_analyze(masked_text, cfg):
     body = json.dumps({"text": masked_text}, ensure_ascii=False).encode("utf-8")
     headers = {
