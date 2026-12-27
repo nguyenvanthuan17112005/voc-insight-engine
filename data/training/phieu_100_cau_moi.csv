@@ -1,0 +1,101 @@
+﻿id,tap,cau_phan_hoi,chu_de,cam_xuc,da_duyet,ghi_chu
+CM-001,test,"Giao hàng chậm bốn ngày, bù lại bên mình chủ động gọi điện giải thích.",delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-002,test,hang ve dung hen ma thieu 1 thung oc vit,delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-003,test,"GH ok, hdsd thì chưa thấy đâu.",delivery_communication;product_documentation,delivery_communication=positive;product_documentation=negative,x,nháp AI
+CM-004,train,Trạm bơm không còn rò dầu nữa.,reported_product_concern,reported_product_concern=neutral,x,nháp AI
+CM-005,test,Đâu phải lần nào gọi cũng có người bắt máy.,response_time,response_time=negative,x,nháp AI
+CM-006,train,Nhờ xác nhận giúp đã nhận được email hỏi giá hôm qua chưa.,response_time,response_time=neutral,x,nháp AI
+CM-007,test,"Tổ lắp đặt làm gọn, có điều để lại rác khắp sàn xưởng.",service_coordination,service_coordination=mixed,x,nháp AI
+CM-008,train,"CO gửi đúng, CQ thì sai số lô.",product_documentation,product_documentation=mixed,x,nháp AI
+CM-009,test,"Hàng không trễ, nhưng cũng chẳng sớm như đã hứa.",delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-010,test,Hộp số chạy êm nhưng rỉ chút dầu ở mặt bích.,reported_product_concern,reported_product_concern=mixed,x,nháp AI
+CM-011,test,Đội hiện trường lịch sự nhưng quên mang đồng hồ đo.,service_coordination,service_coordination=mixed,x,nháp AI
+CM-012,test,Khi nào kỹ thuật viên qua kiểm tra tủ điện được vậy?,service_coordination,service_coordination=neutral,x,nháp AI
+CM-013,test,"tho sua nhanh, gia sua thi ko bao truoc",quotation_clarity;service_coordination,quotation_clarity=negative;service_coordination=positive,x,nháp AI
+CM-014,test,"Gọi thợ thì có ngay, xin báo giá sửa chữa lại phải chờ gần nửa tháng.",response_time;service_coordination,response_time=negative;service_coordination=positive,x,nháp AI
+CM-015,train,"Đủ số kiện, đúng ngày, mỗi tội một thùng bị ướt.",delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-016,train,Anh kỹ thuật giải thích dễ hiểu nhưng tới muộn hơn một tiếng.,service_coordination,service_coordination=mixed,x,nháp AI
+CM-017,test,Tài xế gọi trước khi đến và đợi chúng tôi kiểm đủ hàng mới đi.,delivery_communication,delivery_communication=positive,x,nháp AI
+CM-018,test,"Bốc dỡ cẩn thận, chỉ có điều tài xế không gọi trước.",delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-019,test,"Sổ tay hướng dẫn có hình đẹp nhưng chữ nhỏ quá, in ra không đọc nổi.",product_documentation,product_documentation=mixed,x,nháp AI
+CM-020,test,"Hẹn bảo trì sáng thứ hai, tới chiều thứ tư mới có người.",service_coordination,service_coordination=negative,x,nháp AI
+CM-021,train,Chưa bao giờ thấy bên mình giao sai hàng.,delivery_communication,delivery_communication=positive,x,nháp AI
+CM-022,train,"Support nhanh, manual thì outdated quá.",response_time;product_documentation,response_time=positive;product_documentation=negative,x,nháp AI
+CM-023,test,Không thể chê đội kỹ thuật ở điểm nào.,service_coordination,service_coordination=positive,x,nháp AI
+CM-024,test,Nhờ có sơ đồ in màu mà anh em đấu dây một lần là xong.,product_documentation,product_documentation=positive,x,nháp AI
+CM-025,test,"Báo giá gửi trong một tiếng, đọc vào hiểu ngay, vậy mà hàng thì ba tuần chưa tới.",response_time;quotation_clarity;delivery_communication,response_time=positive;quotation_clarity=positive;delivery_communication=negative,x,nháp AI
+CM-026,train,"Nhắn Zalo thì trả lời liền, còn gửi email thì cả tuần im lặng.",response_time,response_time=mixed,x,nháp AI
+CM-027,train,"Lịch bảo trì được sắp đúng ngày, song nhân sự đến lại thiếu một người.",service_coordination,service_coordination=mixed,x,nháp AI
+CM-028,train,Phản hồi chậm nhưng khi thợ tới thì làm rất chuyên nghiệp.,response_time;service_coordination,response_time=negative;service_coordination=positive,x,nháp AI
+CM-029,test,"Gửi giúp báo giá cho hai motor 15 kW, giao tại Thủ Đức.",quotation_clarity,quotation_clarity=neutral,x,nháp AI
+CM-030,test,"Nhân viên kinh doanh trả lời tận tình, thiết bị thì mới một tháng đã rung mạnh.",response_time;reported_product_concern,response_time=positive;reported_product_concern=negative,x,nháp AI
+CM-031,test,Hàng gửi về kho Long An mà vận đơn lại ghi Bình Dương.,delivery_communication,delivery_communication=negative,x,nháp AI
+CM-032,train,"Phần vật tư liệt kê đầy đủ, phần nhân công thì gộp một cục khó hiểu.",quotation_clarity,quotation_clarity=mixed,x,nháp AI
+CM-033,test,"Lỗi quá dòng tuần trước đã khắc phục xong, cảm ơn anh em kỹ thuật.",service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=neutral,x,nháp AI
+CM-034,test,"Nhắn từ thứ sáu, sang thứ năm tuần sau mới thấy hồi âm.",response_time,response_time=negative,x,nháp AI
+CM-035,test,Bên mình có giao hàng ra Hải Phòng không?,delivery_communication,delivery_communication=neutral,x,nháp AI
+CM-036,test,Trả lời tin nhắn rất nhanh nhưng báo giá thì tính sai thuế.,response_time;quotation_clarity,response_time=positive;quotation_clarity=negative,x,nháp AI
+CM-037,train,"Hỏi thông số có người trả lời liền, nhưng bản vẽ gửi sang lại nhầm model.",response_time;product_documentation,response_time=positive;product_documentation=negative,x,nháp AI
+CM-038,test,Có người gọi lại cho tôi chưa đầy mười phút sau khi nhắn.,response_time,response_time=positive,x,nháp AI
+CM-039,test,"motor chay em, ko nong nhu cai cu",reported_product_concern,reported_product_concern=positive,x,nháp AI
+CM-040,train,Phớt trục mới thay ba hôm đã chảy dầu lại.,reported_product_concern,reported_product_concern=negative,x,nháp AI
+CM-041,train,"Vừa giao trễ vừa thiếu tài liệu, làm dây chuyền phải chờ.",delivery_communication;product_documentation,delivery_communication=negative;product_documentation=negative,x,nháp AI
+CM-042,train,"Biến tần mới tiết kiệm điện thấy rõ, đổi lại màn hình hay bị đơ.",reported_product_concern,reported_product_concern=mixed,x,nháp AI
+CM-043,train,"Bộ chứng từ xuất xưởng xếp theo thứ tự từng máy, đối chiếu mất có năm phút.",product_documentation,product_documentation=positive,x,nháp AI
+CM-044,train,"may het rung roi, cam on a Tuan ky thuat",service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=neutral,x,nháp AI
+CM-045,train,Tài liệu này mà gọi là hướng dẫn thì tôi cũng chịu.,product_documentation,product_documentation=negative,x,nháp AI
+CM-046,test,"Tuyệt vời, gọi năm cuộc không cuộc nào có người nghe.",response_time,response_time=negative,x,nháp AI
+CM-047,test,Tôi không nghĩ báo giá này có vấn đề gì.,quotation_clarity,quotation_clarity=neutral,x,nháp AI
+CM-048,test,"Motor nóng quá mức sau hai giờ, gọi báo thì được hướng dẫn tắt máy ngay.",response_time;reported_product_concern,response_time=positive;reported_product_concern=negative,x,nháp AI
+CM-049,test,BG gửi nhanh mà thiếu VAT.,response_time;quotation_clarity,response_time=positive;quotation_clarity=negative,x,nháp AI
+CM-050,train,"Chiều nay bên tôi có người nhận hàng, cứ giao như lịch đã chốt.",delivery_communication,delivery_communication=neutral,x,nháp AI
+CM-051,test,"Thợ bảo trì đến đúng hẹn, kiểm tra kỹ nhưng máy vẫn kêu to như cũ.",service_coordination;reported_product_concern,service_coordination=mixed;reported_product_concern=negative,x,nháp AI
+CM-052,train,"Kỹ thuật viên giỏi, còn khâu giao phụ tùng thì trễ cả tuần.",delivery_communication;service_coordination,delivery_communication=negative;service_coordination=positive,x,nháp AI
+CM-053,test,"Thợ sửa khéo tay, tiếc là phải gọi đến lần thứ ba mới chịu qua.",service_coordination,service_coordination=mixed,x,nháp AI
+CM-054,test,Giá mà lần nào bảo trì cũng chu đáo như lần này.,service_coordination,service_coordination=mixed,x,nháp AI
+CM-055,train,"Đơn giá từng món rất rõ, riêng phí vận chuyển thì để trống.",quotation_clarity,quotation_clarity=mixed,x,nháp AI
+CM-056,train,"goi 3 lan ko ai bat may, chan that",response_time,response_time=negative,x,nháp AI
+CM-057,test,"Máy vừa lắp đã báo lỗi, may mà anh em kỹ thuật qua xử lý ngay trong chiều.",service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=negative,x,nháp AI
+CM-058,test,"Tài liệu lắp đặt chi tiết, mà thợ bên mình đến lại làm sai sơ đồ.",product_documentation;service_coordination,product_documentation=positive;service_coordination=negative,x,nháp AI
+CM-059,train,Cho tôi xin mã vận đơn của đơn hàng tuần này.,delivery_communication,delivery_communication=neutral,x,nháp AI
+CM-060,train,Bản vẽ gửi kèm thiếu trang đấu nối.,product_documentation,product_documentation=negative,x,nháp AI
+CM-061,test,"Bơm lên nước mạnh, có điều ồn hơn con cũ.",reported_product_concern,reported_product_concern=mixed,x,nháp AI
+CM-062,test,"Báo giá làm kỹ, tuy vậy lại ghi nhầm công suất motor.",quotation_clarity,quotation_clarity=mixed,x,nháp AI
+CM-063,test,Bảng giá trình bày đẹp nhưng không ghi thời hạn hiệu lực.,quotation_clarity,quotation_clarity=mixed,x,nháp AI
+CM-064,train,Nếu motor bị nóng thì nên kiểm tra chỗ nào trước?,reported_product_concern,reported_product_concern=neutral,x,nháp AI
+CM-065,test,"Datasheet đủ thông số, chỉ tiếc toàn tiếng Đức.",product_documentation,product_documentation=mixed,x,nháp AI
+CM-066,test,"Sau khi lắp xong, thợ ở lại chạy thử cùng ca trực đến khi ổn mới về.",service_coordination,service_coordination=positive,x,nháp AI
+CM-067,train,"Máy chạy được, không hơn không kém.",reported_product_concern,reported_product_concern=neutral,x,nháp AI
+CM-068,test,"Giá cả minh bạch, chỉ buồn là hỏi một câu phải đợi ba ngày.",response_time;quotation_clarity,response_time=negative;quotation_clarity=positive,x,nháp AI
+CM-069,train,Ba báo giá cho cùng một mã hàng mà ra ba con số khác nhau.,quotation_clarity,quotation_clarity=negative,x,nháp AI
+CM-070,train,"Biến tần chạy tốt, đội lắp đặt cũng ổn, chỉ có giấy bảo hành là chưa nhận được.",product_documentation;service_coordination;reported_product_concern,product_documentation=negative;service_coordination=positive;reported_product_concern=positive,x,nháp AI
+CM-071,test,Xe đến đúng giờ mà lại thiếu hai con bạc đạn.,delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-072,test,"Đang chạy thử con biến tần mới, có gì tôi báo lại sau.",reported_product_concern,reported_product_concern=neutral,x,nháp AI
+CM-073,train,Hàng về đúng ngày nhưng không thấy kèm giấy chứng nhận chất lượng.,delivery_communication;product_documentation,delivery_communication=positive;product_documentation=negative,x,nháp AI
+CM-074,test,Chờ báo giá sửa quạt hút bụi từ đầu tháng đến giờ.,response_time,response_time=negative,x,nháp AI
+CM-075,test,Mong bên mình gửi thêm bản hướng dẫn cài đặt thông số.,product_documentation,product_documentation=neutral,x,nháp AI
+CM-076,train,"bao gia de hieu, giao thi hoi lau",quotation_clarity;delivery_communication,quotation_clarity=positive;delivery_communication=negative,x,nháp AI
+CM-077,test,"Hồ sơ CO/CQ đầy đủ, hàng hóa nguyên vẹn, chỉ có gọi hotline là không ai nghe.",response_time;delivery_communication;product_documentation,response_time=negative;delivery_communication=positive;product_documentation=positive,x,nháp AI
+CM-078,train,Báo giá rõ đến mức kế toán tôi đọc ba lần vẫn chưa hiểu.,quotation_clarity,quotation_clarity=negative,x,nháp AI
+CM-079,test,"Quạt làm mát chạy tốt, hướng dẫn vệ sinh thì không có dòng nào.",product_documentation;reported_product_concern,product_documentation=negative;reported_product_concern=positive,x,nháp AI
+CM-080,train,Báo giá có đủ hạng mục nhưng lịch lắp đặt bị dời hai lần.,quotation_clarity;service_coordination,quotation_clarity=positive;service_coordination=negative,x,nháp AI
+CM-081,test,"Kho báo còn hàng, đặt xong lại nói hết.",delivery_communication,delivery_communication=negative,x,nháp AI
+CM-082,train,"Động cơ chạy êm ru, tiếc là lúc giao chẳng ai báo trước.",delivery_communication;reported_product_concern,delivery_communication=negative;reported_product_concern=positive,x,nháp AI
+CM-083,train,"Từ lúc đổi sang hộp số Dodge, dây chuyền chưa phải dừng lần nào.",reported_product_concern,reported_product_concern=positive,x,nháp AI
+CM-084,test,"Hàng giao đủ, máy cắm điện vào thì không lên nguồn.",delivery_communication;reported_product_concern,delivery_communication=positive;reported_product_concern=negative,x,nháp AI
+CM-085,test,"Catalogue dễ tra cứu, giá niêm yết lại khác giá trong báo giá.",quotation_clarity;product_documentation,quotation_clarity=negative;product_documentation=positive,x,nháp AI
+CM-086,train,"Đặt hàng xong được giao liền, riêng tài liệu tiếng Việt thì xin mãi chưa có.",delivery_communication;product_documentation,delivery_communication=positive;product_documentation=negative,x,nháp AI
+CM-087,test,"Tuần sau xưởng nghỉ, xin dời lịch bảo dưỡng sang đầu tháng.",service_coordination,service_coordination=neutral,x,nháp AI
+CM-088,train,"Máy kéo tải khỏe, chỉ là lúc khởi động hơi giật.",reported_product_concern,reported_product_concern=mixed,x,nháp AI
+CM-089,train,Hotline bắt máy nhanh nhưng hẹn gọi lại rồi mất hút.,response_time,response_time=mixed,x,nháp AI
+CM-090,test,"Ban ngày hỏi gì đáp nấy, ngoài giờ thì không liên lạc được với ai.",response_time,response_time=mixed,x,nháp AI
+CM-091,test,"Đợt đầu giao rất đúng hẹn, đợt sau thì chờ mãi không thấy.",delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-092,train,KTV nhiệt tình nhưng đến trễ.,service_coordination,service_coordination=mixed,x,nháp AI
+CM-093,train,"Lắp đặt nhanh gọn, chi phí phát sinh lại không nói trước trong báo giá.",quotation_clarity;service_coordination,quotation_clarity=negative;service_coordination=positive,x,nháp AI
+CM-094,test,Inverter hay bị trip khi chạy full tải.,reported_product_concern,reported_product_concern=negative,x,nháp AI
+CM-095,test,"Báo giá rõ, giao nhanh, lắp gọn, không có gì để chê.",quotation_clarity;delivery_communication;service_coordination,quotation_clarity=positive;delivery_communication=positive;service_coordination=positive,x,nháp AI
+CM-096,train,"Từ ngày thay bạc đạn, máy hết kêu hẳn.",service_coordination;reported_product_concern,service_coordination=positive;reported_product_concern=neutral,x,nháp AI
+CM-097,test,Bản vẽ kích thước chính xác mà sơ đồ đấu dây lại của đời máy cũ.,product_documentation,product_documentation=mixed,x,nháp AI
+CM-098,test,Hàng tới sớm một ngày nhưng giao nhầm cổng nên mất nửa buổi tìm.,delivery_communication,delivery_communication=mixed,x,nháp AI
+CM-099,test,xin file datasheet cua bom Italvibras giup em,product_documentation,product_documentation=neutral,x,nháp AI
+CM-100,test,"Nói là giao trong tuần, giờ sang tuần thứ ba rồi đó.",delivery_communication,delivery_communication=negative,x,nháp AI

@@ -424,7 +424,7 @@ def _clause_sentiment(text: str, theme: str, aspect: dict, other_spans: list[tup
 
     Reads the theme's clause, then the following clauses of the sentence up to one about another theme.
     """
-    from ..rules import NEGATIVE_HINTS, POSITIVE_HINTS, _score_sentiment_window
+    from ..rules import NEGATIVE_HINTS, POSITIVE_HINTS, _score_sentiment_window, sentence_clauses
 
     start, end = aspect["start"], aspect["end"]
     for s, e in other_spans:
@@ -452,6 +452,12 @@ def _clause_sentiment(text: str, theme: str, aspect: dict, other_spans: list[tup
     for part in parts:
         n, p = _score_sentiment_window(_AIM_RE.split(part)[0], NEGATIVE_HINTS, POSITIVE_HINTS)
         neg, posi = neg + n, posi + p
+    for clause in (c for sentence in sentence_clauses(text) for c in sentence):
+        if clause["asking"] and clause["start"] < end and clause["end"] > start:
+            return "neutral"
+        if clause["inferred"] and clause["start"] < limit and clause["end"] > start:
+            if not any(clause["start"] <= s < clause["end"] for s, _ in other_spans):
+                neg, posi = neg + clause["neg"], posi + clause["pos"]
     if neg or posi:
         return "mixed" if neg and posi else "negative" if neg else "positive"
     return "neutral" if _REQUEST_RE.search(text[start:end]) else ""
@@ -518,7 +524,7 @@ def enrich_with_model(base: dict, text: str, model: "LocalVocModel") -> dict:
         if t == "reported_product_concern" and has_priority:
             aspect_sent[t] = "negative"
             continue
-        if basis.get(t) == "rule" and t in aspect_sent:
+        if basis.get(t) in ("rule", "contrast") and t in aspect_sent:
             continue
         stated = _clause_sentiment(text, t, a, [(s, e) for name, s, e in theme_spans if name != t]) if a else ""
         if stated:

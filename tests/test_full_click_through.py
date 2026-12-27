@@ -48,7 +48,8 @@ class ProductTableTests(unittest.TestCase):
 
 class SharedClauseTests(unittest.TestCase):
     def test_words_about_another_theme_are_not_credited(self):
-        text = "Máy chạy êm, tài liệu hướng dẫn còn thiếu"
+        # "Máy sơn xanh" praises nothing, so the machine must not take the complaint about the documents.
+        text = "Máy sơn xanh, tài liệu hướng dẫn còn thiếu"
         clause = "tài liệu hướng dẫn còn thiếu"
         start = text.index(clause)
 

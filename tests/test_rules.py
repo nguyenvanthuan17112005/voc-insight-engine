@@ -53,6 +53,53 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(result["aspect_sentiments"]["quotation_clarity"], "positive")
         self.assertEqual(result["aspect_sentiments"]["delivery_communication"], "negative")
 
+    def test_shorthand_counts_as_the_full_theme_keyword(self):
+        for text, theme in (
+            ("GH trễ, ko ai báo.", "delivery_communication"),
+            ("BG gửi chậm.", "quotation_clarity"),
+            ("KTV hỗ trợ tốt.", "service_coordination"),
+            ("Chưa có hdsd.", "product_documentation"),
+        ):
+            result = analyze_text(text)
+            self.assertIn(theme, result["themes"], text)
+            for ev in result["evidence"]:
+                self.assertEqual(text[ev["start"]:ev["end"]], ev["quote"])
+
+    def test_shorthand_inside_a_product_code_is_ignored(self):
+        result = analyze_text("Mã BG-200 và GH/12 trên tem.")
+        self.assertNotIn("quotation_clarity", result["themes"])
+        self.assertNotIn("delivery_communication", result["themes"])
+
+    def test_mixed_english_terms(self):
+        hot = analyze_text("Inverter bị overheating.")
+        self.assertEqual(hot["aspect_sentiments"]["reported_product_concern"], "negative")
+        offline = analyze_text("PLC không online được sau khi cài.")
+        self.assertIn("reported_product_concern", offline["themes"])
+        support = analyze_text("Support của team kỹ thuật rất tốt.")
+        self.assertIn("response_time", support["themes"])
+        self.assertEqual(support["aspect_sentiments"]["service_coordination"], "positive")
+    def test_contrast_word_gives_the_silent_clause_the_opposite_polarity(self):
+        same = analyze_text("Giao hàng nhanh nhưng tài xế để đồ giữa sân.")
+        self.assertEqual(same["aspect_sentiments"]["delivery_communication"], "mixed")
+        self.assertEqual(same["aspect_sentiment_basis"]["delivery_communication"], "contrast")
+        other = analyze_text("Báo giá rõ ràng, còn tài liệu thì phải tự đi tìm.")
+        self.assertEqual(other["aspect_sentiments"]["quotation_clarity"], "positive")
+        self.assertEqual(other["aspect_sentiments"]["product_documentation"], "negative")
+        request = analyze_text("Báo giá rõ ràng nhưng xin gửi thêm catalogue.")
+        self.assertEqual(request["aspect_sentiments"]["product_documentation"], "neutral")
+
+    def test_complaint_that_never_happened_is_praise(self):
+        result = analyze_text("Giao hàng không trễ lần nào.")
+        self.assertEqual(result["aspect_sentiments"]["delivery_communication"], "positive")
+
+    def test_question_is_neutral(self):
+        result = analyze_text("Khi nào giao hàng thiếu lần trước được bù vậy?")
+        self.assertEqual(result["aspect_sentiments"]["delivery_communication"], "neutral")
+
+    def test_upper_case_co_cq_are_certificates(self):
+        self.assertIn("product_documentation", analyze_text("CO gửi trễ quá.")["themes"])
+        self.assertNotIn("product_documentation", analyze_text("bao gia co chi tiet")["themes"])
+
 
 if __name__ == "__main__":
     unittest.main()
