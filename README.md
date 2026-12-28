@@ -8,6 +8,31 @@ Toàn bộ hệ thống chạy trên máy nội bộ: backend Python, cơ sở d
 
 ---
 
+## Chạy thử nhanh
+
+Cần có sẵn **Git**, **Python 3.11 trở lên** và **Node.js 20 trở lên**. Mở PowerShell rồi chạy lần lượt:
+
+```powershell
+git clone https://github.com/thanhdz12344/voc-full.git
+cd voc-full
+python -m pip install -r requirements.txt
+
+cd frontend
+npm install
+npm run build
+cd ..
+
+python scripts/start_web.py
+```
+
+Mở <http://127.0.0.1:8000>, đăng nhập bằng `administrator` / `admin123`. Lần chạy đầu, hệ thống tự nạp 897 phản hồi mẫu. Bấm `Ctrl + C` để tắt.
+
+**Bật mô hình AI (nên làm một lần):** vào **Quản trị và kiểm toán**, tìm thẻ **Mô hình AI cục bộ**, bấm **Huấn luyện lại**, chờ khoảng 20 giây rồi bấm **Bật**. Chưa làm bước này thì hệ thống vẫn chạy nhưng chỉ dùng luật từ khóa.
+
+Hướng dẫn đầy đủ, cách bật trợ lý AI và cách xử lý lỗi: [mục 9](#9-cài-đặt-và-chạy).
+
+---
+
 ## Mục lục
 
 1. [Bài toán](#1-bài-toán)
@@ -66,9 +91,13 @@ Mỗi nhãn đều kèm đoạn bằng chứng trong câu gốc, nên nhân viê
 |---|---|
 | ![Màn Kiểm duyệt AI](docs/assets/readme/06-kiem-duyet.png) | ![Màn Chủ đề và cảm xúc](docs/assets/readme/07-chu-de.png) |
 
-| Khám phá phản hồi |
+| Phản hồi khách hàng | Nhập liệu |
+|---|---|
+| ![Màn Phản hồi khách hàng](docs/assets/readme/08-kham-pha.png) | ![Màn Nhập liệu](docs/assets/readme/10-nhap-lieu.png) |
+
+| Thử trực tiếp: gõ một câu, xem hệ thống tách từng ý |
 |---|
-| ![Màn Khám phá phản hồi](docs/assets/readme/08-kham-pha.png) |
+| ![Màn Thử trực tiếp](docs/assets/readme/09-thu-truc-tiep.png) |
 
 > Mọi ảnh được chụp trên **dữ liệu mẫu** (`data/seed/voc_demo.db`), không chứa dữ liệu khách hàng thật.
 
@@ -164,15 +193,26 @@ Dự đoán của AI và nhãn sau kiểm duyệt được lưu riêng, nên lu�
 - **Trợ lý phân tích**: số liệu được tính từ SQLite, sau đó (nếu bật) LLM cục bộ diễn đạt lại. Câu trả lời luôn kèm trích dẫn để mở câu gốc. Trợ lý từ chối các yêu cầu ngoài phạm vi như chấm điểm nhân viên hoặc kết luận nguyên nhân gốc khi thiếu bằng chứng.
 - **Rào chắn**: che PII trước khi đưa vào mô hình, đóng khung văn bản không tin cậy để chống prompt injection, giới hạn token, chỉ chấp nhận LLM chạy trên `localhost`.
 
-Số đo hiện có trên **204 bản ghi tổng hợp** (chưa có nhãn do người gán độc lập):
+### Số đo hiện có
+
+Bộ câu do người duyệt nhãn (câu tự soạn, không phải phản hồi thật của khách), đo ở chế độ `hybrid`:
+
+| Bộ câu | F1 chủ đề | Đoán đúng khen chê |
+|---|---:|---:|
+| 120 câu thông thường | 0,910 | 134/151 (89%) |
+| 60 câu khó (viết tắt, mỉa mai, vừa khen vừa chê) | 0,810 | 34/62 (55%) |
+
+Khen chê chỉ tính trên những chủ đề máy đã tìm đúng.
+
+Bộ 204 bản ghi tổng hợp, mỗi câu một chủ đề, dùng để so sánh các cách phân loại:
 
 | Cấu hình | Theme macro-F1 | Aspect-sentiment macro-F1 |
 |---|---:|---:|
-| `rules_only` | 0,459 | 0,267 |
+| `rules_only` | 0,523 | 0,315 |
 | `model_only` | 0,816 | 0,858 |
-| `hybrid` (đang bật) | 0,559 | 0,563 |
+| `hybrid` (đang dùng) | 0,552 | 0,417 |
 
-Các số này chỉ phản ánh dữ liệu tổng hợp và **chưa đủ để kết luận độ chính xác trên dữ liệu vận hành thật**. Chi tiết và lựa chọn cấu hình: [`docs/decisions/ai-config.md`](docs/decisions/ai-config.md).
+Ở bộ này `model_only` cao hơn vì các câu được sinh theo cùng khuôn với dữ liệu huấn luyện và mỗi câu chỉ có một nhãn. Các số trên **chưa đủ để kết luận độ chính xác trên dữ liệu vận hành thật**. Xem thêm [`docs/decisions/ai-config.md`](docs/decisions/ai-config.md).
 
 ## 8. Bảo vệ dữ liệu
 
@@ -185,30 +225,78 @@ Các số này chỉ phản ánh dữ liệu tổng hợp và **chưa đủ đ�
 
 ## 9. Cài đặt và chạy
 
-**Yêu cầu:** Python 3.11 trở lên, `numpy`, Node.js 20 trở lên.
+### Cần cài trước
+
+| Phần mềm | Phiên bản | Kiểm tra bằng lệnh |
+|---|---|---|
+| Python | 3.11 trở lên | `python --version` |
+| Node.js | 20 trở lên | `node --version` |
+| Git | bất kỳ | `git --version` |
+
+### Bước 1. Tải mã nguồn
 
 ```powershell
-# 1. Cài phụ thuộc Python (chỉ cần numpy cho mô hình cục bộ)
-python -m pip install -r requirements.txt
+git clone https://github.com/thanhdz12344/voc-full.git
+cd voc-full
+```
 
-# 2. Build giao diện
+### Bước 2. Cài thư viện Python
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+### Bước 3. Build giao diện
+
+```powershell
 cd frontend
 npm install
 npm run build
 cd ..
+```
 
-# 3. Chạy máy chủ (lần đầu tự chép dữ liệu mẫu vào data/runtime/)
+### Bước 4. Chạy
+
+```powershell
 python scripts/start_web.py
 ```
 
-Mở `http://127.0.0.1:8000`, bấm **Đăng nhập** và chọn một tài khoản demo.
+Mở <http://127.0.0.1:8000> và đăng nhập bằng một tài khoản demo ở [mục 4](#4-ba-vai-trò-và-quyền-hạn). Lần đầu, dữ liệu mẫu được chép vào `data/runtime/`. Muốn dùng cổng khác: `python scripts/start_web.py --port 8080`.
 
-Huấn luyện lại mô hình cục bộ (thư mục `models/` không nằm trong repo):
+### Bước 5. Huấn luyện và bật mô hình (nên làm)
+
+Thư mục `models/` không nằm trong repo, nên máy mới phải tự huấn luyện một lần. Không cần card đồ họa.
+
+1. Đăng nhập bằng tài khoản Quản trị viên.
+2. Vào **Quản trị và kiểm toán**, tìm thẻ **Mô hình AI cục bộ**.
+3. Bấm **Huấn luyện lại**, chờ khoảng 20 giây.
+4. Bấm **Bật**.
+
+Hoặc huấn luyện bằng lệnh, sau đó vẫn cần bấm **Bật**:
 
 ```powershell
-$env:PYTHONPATH = "src"
-python scripts/train_local_model.py --db data/runtime/voc_workspace.db
+python scripts/train_local_model.py
 ```
+
+### Bước 6. Bật trợ lý AI chạy trên máy (không bắt buộc)
+
+Không có bước này, trợ lý vẫn trả lời bằng số liệu hệ thống theo mẫu câu có sẵn. Muốn câu trả lời tự nhiên hơn, cài [Ollama](https://ollama.com) rồi tải mô hình (khoảng 6,6 GB):
+
+```powershell
+ollama pull qwen3.5:9b
+```
+
+Khi Ollama đang chạy, hệ thống tự nhận. Muốn tắt, đặt `$env:VOC_LOCAL_LLM = "off"` trước khi chạy máy chủ.
+
+### Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `python` không được nhận diện | Cài lại Python và chọn **Add Python to PATH**, rồi mở lại PowerShell |
+| Trang trắng hoặc báo thiếu giao diện | Chưa chạy `npm run build` ở Bước 3 |
+| Cổng 8000 đang bị dùng | Chạy lại với `--port 8080` |
+| Báo thiếu `numpy` khi huấn luyện | Chạy lại Bước 2 |
+| Muốn trả dữ liệu mẫu về ban đầu | Tắt máy chủ, đổi tên `data/runtime/voc_workspace.db` rồi chạy lại |
 
 Phát triển giao diện với hot reload (cần máy chủ Python chạy song song):
 
@@ -226,6 +314,7 @@ npm run dev
 | `VOC_DEMO_ACCOUNTS_ENABLED` | `true` | Bật tài khoản demo; luôn tắt khi production |
 | `VOC_ADMIN_PASSWORD`, `VOC_REVIEWER_PASSWORD`, `VOC_ANALYST_PASSWORD` | — | Mật khẩu thật cho ba vai trò |
 | `VOC_ALLOW_PUBLIC_DEMO` | `false` | Cho phép mở ra mạng khi tài khoản demo còn bật; mặc định máy chủ từ chối khởi động |
+| `VOC_LOCAL_LLM` | `auto` | Đặt `off` để trợ lý không dùng Ollama |
 | `VOC_LOCAL_MODEL_ENABLED` | `false` | Bật mô hình cục bộ khi chưa có `configs/ai_config.json` |
 | `VOC_PUBLIC_INTAKE_ENABLED` | `false` | Cho phép gửi phản hồi không cần đăng nhập |
 | `VOC_CORE_STRICT` | `false` | Khóa các tính năng ngoài phạm vi lõi |
@@ -233,7 +322,7 @@ npm run dev
 ## 10. Kiểm thử
 
 ```powershell
-# Backend: 226 test (API, phân quyền, số liệu, bảo mật, trang chủ)
+# Backend: 430 test (API, phân quyền, số liệu, bảo mật, trang chủ)
 $env:PYTHONPATH = "src"
 python -m unittest discover -s tests
 
@@ -278,8 +367,9 @@ Một số nhóm test đáng chú ý:
 
 ## 12. Hạn chế hiện tại
 
-- Số đo độ chính xác mới dựa trên dữ liệu tổng hợp; cần một tập đánh giá do người gán nhãn độc lập.
-- Nhận diện tiếng Việt không dấu còn hạn chế.
+- Số đo độ chính xác mới dựa trên câu tự soạn và dữ liệu tổng hợp, chưa đo trên phản hồi thật của khách hàng.
+- Câu mỉa mai và câu vừa khen vừa chê cùng một chủ đề còn hay bị đoán sai.
+- Tiếng Việt không dấu và viết tắt đã nhận được nhiều cách viết thường gặp, nhưng chưa phải tất cả.
 - Sổ hành động đã có người phụ trách, hạn xử lý và lý do quyết định, nhưng chưa có lịch sử từng lần đổi trạng thái.
 - Bản đóng gói Docker chưa được chạy thử trên máy chủ thật.
 

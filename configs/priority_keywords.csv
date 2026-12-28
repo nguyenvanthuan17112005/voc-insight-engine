@@ -65,3 +65,61 @@ P63,service_interruption,nghỉ sản xuất
 P64,service_interruption,ngừng dây chuyền
 P65,service_interruption,ngưng dây chuyền
 P66,service_interruption,ngưng máy
+P67,service_interruption,chuyền * ngừng
+P68,service_interruption,chuyền * ngưng
+P69,service_interruption,chuyền * dừng
+P70,service_interruption,ngừng * chuyền
+P71,service_interruption,ngưng * chuyền
+P72,service_interruption,dừng * chuyền
+P73,service_interruption,chuyền phải đứng
+P74,service_interruption,chuyền bị đứng
+P75,service_interruption,làm đứng chuyền
+P76,service_interruption,bị đứng chuyền
+P77,service_interruption,xưởng * đứng máy
+P78,service_interruption,bị đứng máy
+P79,service_interruption,phải đứng máy
+P80,service_interruption,đứng máy vì
+P81,service_interruption,đứng máy do
+P82,service_interruption,xưởng phải dừng
+P83,service_interruption,xưởng phải ngừng
+P84,service_interruption,xưởng phải ngưng
+P85,service_interruption,chuyen * ngung
+P86,service_interruption,ca chuyen dung
+P87,service_interruption,ca chuyen phai dung
+P88,service_interruption,dung ca chuyen
+P89,safety,có * khói
+P90,safety,đầy khói
+P91,safety,khói * đầy
+P92,safety,chảy nhựa
+P93,safety,hở * lõi
+P94,safety,cáp * hở
+P95,safety,dây * hở
+P96,safety,văng ra
+P97,safety,suýt * trúng
+P98,safety,rơi * trúng
+P99,safety,khẩn cấp * không ăn
+P100,safety,khẩn cấp * không hoạt động
+P101,safety,khẩn cấp * không tác dụng
+P102,safety,khẩn cấp * vẫn quay
+P103,safety,khẩn cấp * vẫn chạy
+P104,safety,khan cap * khong an
+P105,safety,khan cap * khong hoat dong
+P106,safety,khan cap * van quay
+P107,safety,khan cap * van chay
+P108,safety,mất phanh
+P109,safety,hỏng phanh
+P110,safety,tuột phanh
+P111,safety,dầu * phun
+P112,safety,hơi nóng * phun
+P113,safety,nước * vào tủ
+P114,safety,nước * vào hộp điện
+P115,safety,nước * vào biến tần
+P116,safety,nuoc * vao tu dien
+P117,safety,ngập tủ điện
+P118,safety,nguy hiểm quá
+P119,safety,rất nguy hiểm
+P120,safety,quá nguy hiểm
+P121,safety,nóng đỏ
+P122,safety,cháy cuộn
+P123,safety,cháy khét
+P124,safety,nổ cầu chì

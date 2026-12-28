@@ -36,6 +36,10 @@ def survey_csv(rows, delimiter=","):
 
 class SameNumbersAndSafeInputTests(unittest.TestCase):
     def setUp(self):
+        # Ollama running on this machine must not change the wording these tests compare.
+        env = mock.patch.dict(os.environ, {"VOC_LOCAL_LLM": "off"})
+        env.start()
+        self.addCleanup(env.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.store = VocStore(db_path=Path(tmp.name) / "t.db")

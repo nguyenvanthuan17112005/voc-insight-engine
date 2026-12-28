@@ -25,6 +25,8 @@ THEME_KEYWORDS = {
         "chưa phản hồi", "không nghe máy", "không ai nghe máy", "gọi hotline", "nhắn zalo",
         # English word mixed into Vietnamese (RFP: mixed technical terms)
         "support",
+        # How customers put it on the phone and in chat
+        "hotline", "nghe máy", "bắt máy", "gọi lại", "tổng đài", "bat may",
     ],
     "quotation_clarity": [
         "báo giá", "hạng mục", "chi phí", "phần vận chuyển", "rõ ràng",
@@ -51,6 +53,7 @@ THEME_KEYWORDS = {
         "quấn dây", "quấn lại", "sửa chữa", "thay bạc đạn", "thay vòng bi", "lắp encoder",
         "lắp thắng", "lắp quạt", "lắp tủ điện", "đào tạo", "chẩn đoán", "đo rung",
         "trễ hẹn", "lỡ hẹn",
+        "kỹ thuật hẹn", "kỹ thuật tới", "kỹ thuật xuống", "kỹ thuật làm", "kỹ thuật nhiệt tình", "kỹ thuật hướng dẫn",
         "team kỹ thuật", "đội kỹ thuật", "anh kỹ thuật", "anh em kỹ thuật", "thợ",
         # Left out on purpose after measuring: "tủ điện" (usually a location, "mùi khét ở tủ điện"),
         # "đúng hẹn" (mostly about delivery) and "tư vấn" (sales advice, not service coordination).
@@ -70,6 +73,7 @@ THEME_KEYWORDS = {
         "overheating", "không online",
         # The equipment runs well, or a past symptom is gone (T06 records its state either way)
         "chạy êm", "chạy tốt", "kéo tải", "hết rung", "hết kêu", "không còn rung", "không còn kêu", "phải dừng",
+        "kêu lạch cạch", "kêu rè", "chạy ồn", "tự ngắt", "rò nước", "rỉ nước", "chạy yếu", "trầy sơn", "tróc sơn",
     ],
 }
 
@@ -104,6 +108,8 @@ NEGATIVE_HINTS = [
     # Rút từ 40 câu "train" của phieu_100_cau_moi.csv (không lấy từ phần test)
     "nhầm", "im lặng", "mất hút", "bị đơ", "bị dời", "để trống", "bị ướt", "sai số", "giao sai", "sai hàng",
     "không nói trước", "chẳng ai", "không thấy kèm", "xin mãi", "hồi lâu", "phải dừng", "outdated",
+    # Lời nói thường ngày
+    "chờ lâu", "đợi lâu", "chờ mãi", "đợi mãi", "gọi mãi", "gọi hoài", "hẹn hoài", "bừa bộn", "làm ẩu", "quên mang", "khó đọc", "không kèm", "không tách", "không ai bắt máy", "không ai nghe", "ko ai", "kêu lạch cạch", "kêu rè", "chạy ồn", "tự ngắt", "rò nước", "rỉ nước", "chạy yếu",
 ]
 
 POSITIVE_HINTS = [
@@ -119,6 +125,8 @@ POSITIVE_HINTS = [
     "đúng lịch", "chạy êm", "chạy khỏe", "đánh giá cao", "tiện lợi", "rất tiện", "cẩn thận", "về sớm",
     # Rút từ 40 câu "train" của phieu_100_cau_moi.csv (không lấy từ phần test)
     "giỏi", "trả lời liền", "giao liền", "đúng ngày", "rất rõ", "tải khỏe", "tiết kiệm điện", "gửi đúng",
+    # Lời nói thường ngày
+    "gọn gàng", "sạch sẽ", "làm kỹ", "rất kỹ", "đóng gói kỹ", "trả lời luôn", "rep liền", "rep lẹ", "bắt máy ngay", "dễ đọc", "dễ làm theo", "dễ tra", "đúng giờ", "rất ưng",
 ]
 
 # Cụm không dấu nhiều chữ an toàn cho văn bản không có dấu (tránh trùng chữ đơn như "chăm"/"chậm", "chạy"/"cháy")
@@ -133,6 +141,7 @@ UNACCENTED_NEGATIVE_HINTS = [
     "khong khop", "kho hieu", "con han che", "chua duoc chot",
     "thieu phan", "khong co tai lieu",
     "can duoc cai thien", "can cai thien", "can phai cai thien",
+    "den tre", "lam au", "rep cham", "giao thieu", "cho lau", "doi lau", "cho mai", "goi mai", "khong ai bat may", "khong ai nghe", "ko ai",
 ]
 
 UNACCENTED_POSITIVE_HINTS = [
@@ -141,6 +150,7 @@ UNACCENTED_POSITIVE_HINTS = [
     "chu dao", "tan tinh", "nhanh chong", "kip thoi", "hop ly", "day du",
     "rat tot", "phan hoi nhanh", "giao nhanh",
     "dung trong tam", "tach ro", "huu ich", "tra loi ngay", "nhan du", "khop nhau",
+    "rep nhanh", "rep le", "tra loi nhanh", "lam ky", "rat ky", "dong goi ky", "gon gang", "dung ngay", "dung gio",
 ]
 
 # ANL 03: "an absence of complaint is not positive sentiment". These statements carry no theme
@@ -201,12 +211,21 @@ def _normalize_plain(text):
     return norm
 
 
+# "*" in a keyword stands for up to eight words of the same clause, none of them a negation:
+# "chuyền * ngừng" finds "chuyền số 2 bị ngừng" but not "chuyền không ngừng".
+_GAP = r"(?:(?!(?:không|chưa|chẳng|ko|khong|chua|chang)\b)[^\s.,;:!?]+\s+){0,8}?"
+
+
 @lru_cache(maxsize=4096)
 def _prepare_keyword(kw):
     def pattern(phrase):
         # Any run of spaces or a line break may stand between two words.
-        return re.compile(r"\s+".join(re.escape(word) for word in phrase.split()), re.IGNORECASE)
+        parts = [r"\s+".join(re.escape(word) for word in part.split()) for part in phrase.split("*")]
+        return re.compile((r"\s+" + _GAP).join(parts), re.IGNORECASE)
 
+    if "*" in kw:
+        # No accent-free fallback: "van chuyen dung hen" must not read as "chuyền ... dừng".
+        return pattern(kw), None
     norm_kw = _normalize_plain(kw)
     return pattern(kw), pattern(norm_kw) if norm_kw.strip() else None
 
@@ -219,6 +238,7 @@ ABBREVIATIONS = {
     "bg": "báo giá",
     "ktv": "kỹ thuật viên",
     "hdsd": "hướng dẫn",
+    "rep": "trả lời",
 }
 _ABBREVIATION_RE = re.compile(
     r"(?<![\w\-/#])(?:" + "|".join(ABBREVIATIONS) + r")(?![\w\-/])", re.IGNORECASE
@@ -336,7 +356,7 @@ MAX_TAXONOMY_THEMES = 12
 MAX_THEMES_BEFORE_REVIEW = 5
 
 NEGATION_CUES = {"không", "chưa", "chẳng", "chả", "ko", "k", "hết", "khong", "chua", "chang"}
-SELF_NEGATED_PREFIXES = ("không ", "chưa ", "khong ", "chua ")
+SELF_NEGATED_PREFIXES = ("không ", "chưa ", "khong ", "chua ", "ko ")
 
 
 def _valid_theme_names(config_dir=None):
@@ -473,7 +493,11 @@ def _score_sentiment_window(window, negative_hints, positive_hints, counts=None)
         if not spans:
             continue
         if kw_lower.startswith(SELF_NEGATED_PREFIXES):
-            neg_hits += 1
+            # "Chưa bao giờ gọi mà không ai nghe": the never comes first, so it denies the complaint.
+            if never and all(s[0] >= never.end() for s in spans):
+                pos_hits += 1
+            else:
+                neg_hits += 1
         elif never and any(s[0] >= never.start() for s in spans):
             pos_hits += 1
         else:
@@ -585,6 +609,12 @@ def _clause_for_span(text, start, end):
     return text[win_start:win_end]
 
 
+_DIRECTLY_NEGATED_RE = re.compile(
+    r"\b(?:không|chưa|chẳng|ko|khong|chua|chang)(?:\s+(?:phải|phai|bị|bi|hề|he|còn|con|cần|can|để|de|cảnh|canh|làm|lam))*\s*$",
+    re.IGNORECASE,
+)
+
+
 def scan_priority_only(text, config_dir=None):
     """Run deterministic priority keyword scan even when full analysis is held (DAT 03, ANL 05)."""
     text = text or ""
@@ -601,6 +631,13 @@ def scan_priority_only(text, config_dir=None):
                     continue
                 filtered_spans.append((start, end, quote))
             spans = filtered_spans
+        if "*" in rule["keyword"]:
+            spans = [
+                (start, end, quote) for start, end, quote in spans
+                if not _DIRECTLY_NEGATED_RE.search(text[:start])
+                and not (rule["group"] == "service_interruption"
+                         and _MAINTENANCE_STOP_CONTEXT_RE.search(_clause_for_span(text, start, end)))
+            ]
         if spans:
             priority_flags.append({
                 "rule_id": rule["rule_id"],
@@ -713,7 +750,8 @@ _SUB_CLAUSE_RE = re.compile(
 _SENTENCE_RE = re.compile(r"[.!?\n]+")
 # A question or a "nếu ... thì" sentence asks; it does not report.
 _ASKING_RE = re.compile(
-    r"^\s*nếu\b.*\bthì\b|\b(?:khi\s+nào|bao\s+giờ|bao\s+lâu|chỗ\s+nào|ở\s+đâu|được\s+chưa|cho\s+hỏi)\b|\bcó\b.*\bkhông\s*(?:ạ|vậy)?\s*$",
+    r"^\s*nếu\b.*\bthì\b|\b(?:khi\s+nào|bao\s+giờ|bao\s+lâu|chỗ\s+nào|ở\s+đâu|được\s+chưa|cho\s+hỏi)\b|\bcó\b.*\bkhông(?:\s+(?:ạ|vậy|shop|em|anh|chị|nhỉ|ad))*\s*$|"
+    r"\b(?:mấy\s+giờ|số\s+nào|cho\s+hoi|bao\s+lau|khi\s+nao|may\s+gio)\b|\bco\b.*\bkhong(?:\s+(?:a|vay|shop|em|anh|chi))*\s*$",
     re.IGNORECASE,
 )
 
