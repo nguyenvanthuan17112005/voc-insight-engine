@@ -8,6 +8,41 @@ P06,safety,nóng bất thường
 P07,safety,mùi khét
 P08,safety,bốc khói
 P09,safety,thương tích
+P13,safety,có khói
+P14,safety,xẹt lửa
+P15,safety,tia lửa
+P16,safety,rò điện
+P17,safety,nhiễm điện
+P18,safety,điện giật
+P19,safety,bị giật
+P20,safety,chảy nhựa
+P21,safety,nóng rát
+P22,safety,nóng đỏ
+P23,safety,cháy sém
+P24,safety,bị chập
+P25,safety,nổ cầu chì
+P26,safety,dừng khẩn cấp
+P27,safety,bị thương
+P28,safety,hở lõi
+P29,safety,văng ra
+P30,safety,rơi khỏi
+P31,safety,dầu nóng
+P32,safety,mất phanh
+P33,safety,nước tràn
+P34,safety,tiếng nổ
 P10,service_interruption,dừng sản xuất
 P11,service_interruption,ngừng máy
 P12,service_interruption,máy dừng
+P35,service_interruption,đứng máy
+P36,service_interruption,đứng chuyền
+P37,service_interruption,ngưng sản xuất
+P38,service_interruption,ngừng chạy
+P39,service_interruption,chuyền dừng
+P40,service_interruption,chuyền ngừng
+P41,service_interruption,chuyền đang ngưng
+P42,service_interruption,chuyền phải dừng
+P43,service_interruption,dừng toàn bộ chuyền
+P44,service_interruption,ngừng từ
+P45,service_interruption,sản xuất tê liệt
+P46,service_interruption,chết giữa ca
+P47,service_interruption,không khởi động được

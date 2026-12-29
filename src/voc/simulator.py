@@ -359,9 +359,11 @@ def _resolve_template_pools(inline_bank=None):
                 if "|" not in str(k):
                     continue
                 theme, sent = str(k).split("|", 1)
+                t_key = theme.strip()
+                s_key = sent.strip()
                 cleaned = _clean_str_list(v)
-                if cleaned and (theme.strip(), sent.strip()) in service_pools:
-                    service_pools[(theme.strip(), sent.strip())] = cleaned
+                if cleaned and t_key and s_key:
+                    service_pools[(t_key, s_key)] = cleaned
                     used_inline = True
         for src_key, target_name in (
             ("mixed_templates", "mixed"),

@@ -1,12 +1,12 @@
-# [RFP: AT 08] Quy trình Đo lường Hiệu quả & Thời gian Xử lý Tác vụ (Usefulness & Value)
+# RFP: [AT 08](http://127.0.0.1:8000/rfp?q=AT%2008) Quy trình Đo lường Hiệu quả & Thời gian Xử lý Tác vụ (Usefulness & Value)
 
-- **Mã nghiệm thu RFP**: `AT 08 — Usefulness and value`
+- **Mã nghiệm thu RFP**: `[AT 08](http://127.0.0.1:8000/rfp?q=AT%2008) — Usefulness and value`
 - **Tệp biểu mẫu ghi log đi kèm**: [AT08_timing_log_template.csv](./AT08_timing_log_template.csv) (50 tác vụ chuẩn hóa cho 6 nhân sự)
 - **Giai đoạn thực hiện theo kế hoạch RFP**: Tuần 7–10 (20 ngày quan sát thực tế tại Song Nhật)
 
 ---
 
-## 1. Mục tiêu & Ngưỡng Nghiệm thu (`RFP Mục 8 — AT 08`)
+## 1. Mục tiêu & Ngưỡng Nghiệm thu (`RFP Mục 8 — [AT 08](http://127.0.0.1:8000/rfp?q=AT%2008)`)
 
 1. **Giảm thời gian xử lý trung vị (Median Handling Time Reduction)**:
    - Đạt mức giảm **>= 25%** thời gian xử lý trung vị trên tối thiểu **50 tác vụ phân tích tương đương** thực hiện bởi **6 nhân sự** (so sánh quy trình thủ công hiện tại với quy trình có hỗ trợ VoC Insight Engine).
@@ -31,18 +31,18 @@
   - Nhóm tác vụ 3: Tổng hợp chỉ số kỳ và rà soát bản thảo báo cáo nội bộ (`03_MEASURE` / `04_REPORTS`).
 - **Quy tắc bấm giờ**:
   - Thời gian `T_voc` **bắt buộc bao gồm** cả thời gian nhân sự rà soát, kiểm tra trích dẫn gốc và hiệu chỉnh nhãn (*human review & corrections*).
-  - **Đo tách riêng** (không trộn vào thời gian từng tác vụ nhưng bắt buộc ghi nhận độc lập trong báo cáo G3):
+  - **Đo tách riêng** (không trộn vào thời gian từng tác vụ nhưng bắt buộc ghi nhận độc lập trong báo cáo [G3](http://127.0.0.1:8000/rfp?q=G3)):
     - Thời gian chuẩn bị & xuất 3 tệp CSV (`export_preparation_mins`).
     - Thời gian bảo trì taxonomy & từ khóa (`taxonomy_maintenance_mins`).
     - Thời gian quản trị hệ thống, phân quyền, sao lưu (`administration_mins`).
 
 ---
 
-## 3. Lưu ý Quan trọng Về Giá trị Kinh tế (Annex E Boundary)
+## 3. Lưu ý Quan trọng Về Giá trị Kinh tế ([Annex E](http://127.0.0.1:8000/rfp?q=Annex%20E) Boundary)
 
-Theo đúng điều khoản `AT 08` trong RFP:
-- **Đạt mục tiêu giảm `>= 25%` ở `AT 08` KHÔNG tự động chứng minh mức tiết kiệm 2 phút/mục trong mô hình Phụ lục E.**
-- Kết quả đo thời gian thực tế (`T_manual`, `T_voc`) cộng với chi phí giờ công chuẩn bị dữ liệu và quản trị phải được đưa ngược lại vào bảng tính kinh tế của `DEL 01` / `DEL 04` để ra quyết định mở rộng tại cổng `G3`.
+Theo đúng điều khoản [`AT 08`](http://127.0.0.1:8000/rfp?q=AT%2008) trong RFP:
+- **Đạt mục tiêu giảm `>= 25%` ở [`AT 08`](http://127.0.0.1:8000/rfp?q=AT%2008) KHÔNG tự động chứng minh mức tiết kiệm 2 phút/mục trong mô hình Phụ lục E.**
+- Kết quả đo thời gian thực tế (`T_manual`, `T_voc`) cộng với chi phí giờ công chuẩn bị dữ liệu và quản trị phải được đưa ngược lại vào bảng tính kinh tế của [`DEL 01`](http://127.0.0.1:8000/rfp?q=DEL%2001) / [`DEL 04`](http://127.0.0.1:8000/rfp?q=DEL%2004) để ra quyết định mở rộng tại cổng [`G3`](http://127.0.0.1:8000/rfp?q=G3).
 
 ---
 

@@ -53,6 +53,43 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(result["aspect_sentiments"]["quotation_clarity"], "positive")
         self.assertEqual(result["aspect_sentiments"]["delivery_communication"], "negative")
 
+    def test_safety_and_stoppage_unaccented(self):
+        for txt in (
+            "day chuyen ngung chay roi, xuong gap giup",
+            "Tu dien xet lua, tho so khong dam lai gan.",
+            "Vo dong co bi ro dien, tho cham vao bi giat.",
+            "Nut dung khan cap cua MTR-100 khong an.",
+        ):
+            res = analyze_text(txt)
+            self.assertTrue(len(res["priority_flags"]) > 0, msg=txt)
+            self.assertEqual(res["sentiment_hint"], "negative", msg=txt)
+
+    def test_abbreviations_and_mixed_clauses(self):
+        res1 = analyze_text("bg ro ma gh tre qua")
+        self.assertIn("quotation_clarity", res1["themes"])
+        self.assertIn("delivery_communication", res1["themes"])
+
+        res2 = analyze_text("Báo giá gọn gàng, tiếc là tài liệu kèm theo toàn tiếng Anh.")
+        self.assertIn("quotation_clarity", res2["themes"])
+        self.assertIn("product_documentation", res2["themes"])
+        self.assertEqual(res2["sentiment_hint"], "mixed")
+
+    def test_double_negation_and_sarcasm_and_questions(self):
+        pos = analyze_text("Chưa bao giờ nhắn mà không được trả lời.")
+        self.assertEqual(pos["sentiment_hint"], "positive")
+
+        pos2 = analyze_text("Giao hàng chưa sai hẹn bữa nào.")
+        self.assertEqual(pos2["sentiment_hint"], "positive")
+
+        sarc = analyze_text("Bên mình trả lời nhanh ghê, mới có 3 ngày chứ mấy.")
+        self.assertEqual(sarc["sentiment_hint"], "negative")
+
+        sarc2 = analyze_text("MTR-100 tiết kiệm điện thật, vì có chạy được đâu.")
+        self.assertEqual(sarc2["sentiment_hint"], "negative")
+
+        q = analyze_text("Cho em hỏi gửi yêu cầu qua mail hay gọi điện thì được trả lời sớm hơn?")
+        self.assertEqual(q["sentiment_hint"], "neutral")
+
 
 if __name__ == "__main__":
     unittest.main()
