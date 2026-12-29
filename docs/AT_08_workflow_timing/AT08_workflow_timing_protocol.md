@@ -1,12 +1,12 @@
 # RFP: [AT 08](http://127.0.0.1:8000/rfp?q=AT%2008) Quy trình Đo lường Hiệu quả & Thời gian Xử lý Tác vụ (Usefulness & Value)
 
-- **Mã nghiệm thu RFP**: `[AT 08](http://127.0.0.1:8000/rfp?q=AT%2008) — Usefulness and value`
+- **Mã nghiệm thu RFP**: [`AT 08`](http://127.0.0.1:8000/rfp?q=AT%2008) — Usefulness and value
 - **Tệp biểu mẫu ghi log đi kèm**: [AT08_timing_log_template.csv](./AT08_timing_log_template.csv) (50 tác vụ chuẩn hóa cho 6 nhân sự)
 - **Giai đoạn thực hiện theo kế hoạch RFP**: Tuần 7–10 (20 ngày quan sát thực tế tại Song Nhật)
 
 ---
 
-## 1. Mục tiêu & Ngưỡng Nghiệm thu (`RFP Mục 8 — [AT 08](http://127.0.0.1:8000/rfp?q=AT%2008)`)
+## 1. Mục tiêu & Ngưỡng Nghiệm thu (RFP Mục 8 — [`AT 08`](http://127.0.0.1:8000/rfp?q=AT%2008))
 
 1. **Giảm thời gian xử lý trung vị (Median Handling Time Reduction)**:
    - Đạt mức giảm **>= 25%** thời gian xử lý trung vị trên tối thiểu **50 tác vụ phân tích tương đương** thực hiện bởi **6 nhân sự** (so sánh quy trình thủ công hiện tại với quy trình có hỗ trợ VoC Insight Engine).

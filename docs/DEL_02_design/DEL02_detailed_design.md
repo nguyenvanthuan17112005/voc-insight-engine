@@ -1,6 +1,6 @@
 # RFP: [DEL 02](http://127.0.0.1:8000/rfp?q=DEL%2002) Tài liệu Thiết kế Kiến trúc & Đặc tả Kỹ thuật Chi tiết
 
-- **Mã bàn giao RFP**: `[DEL 02](http://127.0.0.1:8000/rfp?q=DEL%2002) — Design`
+- **Mã bàn giao RFP**: [`DEL 02`](http://127.0.0.1:8000/rfp?q=DEL%2002) — Design
 - **Hệ thống**: SongNhat Vietnam — Voice of Customer (VoC) Insight Engine
 - **Phiên bản**: `v1.0` (đồng bộ hoàn toàn với mã nguồn `src/voc/`)
 - **Tài liệu liên quan**:
@@ -106,11 +106,11 @@ flowchart TD
 - **[SEC 01](http://127.0.0.1:8000/rfp?q=SEC%2001) & [SEC 02](http://127.0.0.1:8000/rfp?q=SEC%2002) (`src/voc/auth.py`)**: Băm mật khẩu PBKDF2-HMAC-SHA256, token HttpOnly Cookie / Bearer; thu hồi phiên/tài khoản có hiệu lực tức thời (`0ms`, truy vấn trực tiếp SQLite không cache). Phân quyền fail-closed 3 vai trò: `analyst`, `reviewer`, `admin`.
 - **[SEC 03](http://127.0.0.1:8000/rfp?q=SEC%2003) (`src/voc/pii.py`)**: Che email, số điện thoại, CCCD, tên chữ ký trước khi gửi ra Colab AI và trên chế độ xem chia sẻ.
 - **[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004) (`src/voc/store.py`)**: Cưỡng chế 5 lớp phía server (strip số liệu thô khỏi JSON trước khi trả về client):
-  1. `[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004).1`: Ngưỡng tối thiểu `k >= 5` khách hàng định danh.
-  2. `[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004).2`: Ẩn ô bù trừ (*complementary suppression*) khi chỉ có đúng 1 ô bị ẩn.
-  3. `[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004).3`: Chặn xếp hạng khi có phân khúc bị ẩn.
-  4. `[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004).4`: Chống suy luận chênh lệch đa kỳ (*period differencing*).
-  5. `[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004).5`: Chặn trích dẫn gốc đối với vai trò không có quyền `restricted` (`analyst` bị chặn cả lọc `/api/items?theme=...` trên chủ đề đang bị `suppressed`).
+  1. [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004)`.1`: Ngưỡng tối thiểu `k >= 5` khách hàng định danh.
+  2. [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004)`.2`: Ẩn ô bù trừ (*complementary suppression*) khi chỉ có đúng 1 ô bị ẩn.
+  3. [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004)`.3`: Chặn xếp hạng khi có phân khúc bị ẩn.
+  4. [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004)`.4`: Chống suy luận chênh lệch đa kỳ (*period differencing*).
+  5. [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004)`.5`: Chặn trích dẫn gốc đối với vai trò không có quyền `restricted` (`analyst` bị chặn cả lọc `/api/items?theme=...` trên chủ đề đang bị `suppressed`).
 - **[SEC 06](http://127.0.0.1:8000/rfp?q=SEC%2006) (`src/voc/operations.py`)**: Chính sách lưu trữ `90` ngày cho dữ liệu thô (`raw`) và `365` ngày cho kho phân tích (`corpus`); quy trình `restore` bắt buộc chạy lại `deletion_ledger` trước khi mở phục vụ.
 - **[SEC 07](http://127.0.0.1:8000/rfp?q=SEC%2007) (`src/voc/pii.py`)**: Phát hiện và đóng khung văn bản không tin cậy trong thẻ `<FEEDBACK_DATA>` để chống Prompt Injection.
 

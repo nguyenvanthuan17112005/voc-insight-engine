@@ -7,7 +7,7 @@
 | **Mục đích phù hợp** | Demo, thuyết trình, bảo vệ đồ án | Thu thập khảo sát khách hàng thật giai đoạn Pilot |
 | **Tốc độ mở trang** | Ngủ đông 30–60 giây sau 15 phút không truy cập | Mở tức thì (~0 giây), uptime 99.9% |
 | **Độ bền dữ liệu** | Ổ đĩa tạm (mất SQLite khi restart/redeploy nếu không mua Persistent Disk) | Lưu vĩnh viễn trên Google Sheets, không mất dữ liệu |
-| **Tuân thủ RFP (`[DAT 01](http://127.0.0.1:8000/rfp?q=DAT%2001)–02`)** | Nạp trực tiếp qua API | Nạp theo lô CSV có đối soát manifest, idempotency, dễ kiểm duyệt PII |
+| **Tuân thủ RFP ([`DAT 01`](http://127.0.0.1:8000/rfp?q=DAT%2001)`–02`)** | Nạp trực tiếp qua API | Nạp theo lô CSV có đối soát manifest, idempotency, dễ kiểm duyệt PII |
 
 ---
 

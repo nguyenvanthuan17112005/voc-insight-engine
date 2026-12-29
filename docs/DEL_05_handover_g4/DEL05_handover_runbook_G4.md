@@ -1,6 +1,6 @@
 # RFP: [DEL 05](http://127.0.0.1:8000/rfp?q=DEL%2005) Tài liệu Bàn giao Cuối kỳ, Đào tạo & Runbook Vận hành (Cổng [G4](http://127.0.0.1:8000/rfp?q=G4))
 
-- **Mã bàn giao RFP**: `[DEL 05](http://127.0.0.1:8000/rfp?q=DEL%2005) — Handover` (Cổng kiểm soát [`G4`](http://127.0.0.1:8000/rfp?q=G4))
+- **Mã bàn giao RFP**: [`DEL 05`](http://127.0.0.1:8000/rfp?q=DEL%2005) — Handover (Cổng kiểm soát [`G4`](http://127.0.0.1:8000/rfp?q=G4))
 - **Hệ thống**: SongNhat Vietnam — Voice of Customer (VoC) Insight Engine
 - **Tài liệu triển khai bổ sung**: [DEMO_SETUP.md](../DEMO_SETUP.md)
 
@@ -15,7 +15,7 @@
 | `src/voc/web/` | Máy chủ HTTP (`app.py`) và giao diện web tĩnh (`static/*.html`, `*.js`, `styles.css`, `i18n.js`). |
 | `configs/` | Cấu hình nghiệp vụ: `taxonomy_v0.1.csv`, `priority_keywords.csv`, `keyword_library.json`, `compliance_seed.json`. |
 | `tests/` | Bộ kiểm thử tự động (`test_auth_sec.py`, `test_counting.py`, `test_evaluation_at.py`, `test_grouping_trends_csat.py`, `test_intake_lifecycle.py`, `test_ops_security_nfr.py`, `test_reporting_at05.py`, `test_web.py`) và fixtures (`at01_at02_holdout_600.jsonl`, `at03_safety_60_fixtures.jsonl`, `vn02_local_40_scenarios.jsonl`). |
-| `scripts/benchmark_nfr.py` | Kịch bản kiểm thử tải & hiệu năng `[NFR 01](http://127.0.0.1:8000/rfp?q=NFR%2001)–03` ([`AT 07`](http://127.0.0.1:8000/rfp?q=AT%2007)). |
+| `scripts/benchmark_nfr.py` | Kịch bản kiểm thử tải & hiệu năng [`NFR 01`](http://127.0.0.1:8000/rfp?q=NFR%2001)`–03` ([`AT 07`](http://127.0.0.1:8000/rfp?q=AT%2007)). |
 | `docs/` | Hồ sơ bàn giao theo từng mã RFP (`DEL_01`, `DEL_02`, `DEL_04`, `DEL_05`, `AT_08`, `counting-policy.md`, `data-policy.md`). |
 
 ### 1.2. Thư viện & Giấy phép (Licenses)
@@ -100,7 +100,7 @@ python -m voc.cli export-exit --out data/exports/songnhat_voc_exit.zip
 
 | Hạng mục | Trạng thái kỹ thuật | Xác nhận Bên mời thầu (Song Nhật) |
 | :--- | :--- | :--- |
-| Kho mã nguồn, cấu hình và bộ test tự động | Đã sẵn sàng trong repository | `[ ] Chờ ký duyệt [G4](http://127.0.0.1:8000/rfp?q=G4)` |
-| Hướng dẫn triển khai & đào tạo 3 vai trò | Hoàn tất tại tài liệu này | `[ ] Chờ ký duyệt [G4](http://127.0.0.1:8000/rfp?q=G4)` |
-| Diễn tập Backup / Restore có áp lại `deletion_ledger` | Đã kiểm thử tự động (`test_ops_security_nfr.py`) | `[ ] Chờ ký duyệt [G4](http://127.0.0.1:8000/rfp?q=G4)` |
-| Diễn tập Xuất gói thoát hệ thống [`DEL 06`](http://127.0.0.1:8000/rfp?q=DEL%2006) (ZIP + SHA-256) | Đã kiểm thử tự động (`test_ops_security_nfr.py`) | `[ ] Chờ ký duyệt [G4](http://127.0.0.1:8000/rfp?q=G4)` |
+| Kho mã nguồn, cấu hình và bộ test tự động | Đã sẵn sàng trong repository | [ ] Chờ ký duyệt [`G4`](http://127.0.0.1:8000/rfp?q=G4) |
+| Hướng dẫn triển khai & đào tạo 3 vai trò | Hoàn tất tại tài liệu này | [ ] Chờ ký duyệt [`G4`](http://127.0.0.1:8000/rfp?q=G4) |
+| Diễn tập Backup / Restore có áp lại `deletion_ledger` | Đã kiểm thử tự động (`test_ops_security_nfr.py`) | [ ] Chờ ký duyệt [`G4`](http://127.0.0.1:8000/rfp?q=G4) |
+| Diễn tập Xuất gói thoát hệ thống [`DEL 06`](http://127.0.0.1:8000/rfp?q=DEL%2006) (ZIP + SHA-256) | Đã kiểm thử tự động (`test_ops_security_nfr.py`) | [ ] Chờ ký duyệt [`G4`](http://127.0.0.1:8000/rfp?q=G4) |

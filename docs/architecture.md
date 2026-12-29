@@ -1,6 +1,6 @@
 # Kiến trúc Hệ thống VoC Insight Engine
 
-Tài liệu thiết kế chi tiết đầy đủ cho bàn giao **[`DEL 02`](http://127.0.0.1:8000/rfp?q=DEL%2002)** (bao gồm sơ đồ kiến trúc 5 tầng, lược đồ SQLite, API, mô hình Taxonomy/Evidence và bảo mật `[SEC 01](http://127.0.0.1:8000/rfp?q=SEC%2001)–07`) được lưu tại:
+Tài liệu thiết kế chi tiết đầy đủ cho bàn giao **[`DEL 02`](http://127.0.0.1:8000/rfp?q=DEL%2002)** (bao gồm sơ đồ kiến trúc 5 tầng, lược đồ SQLite, API, mô hình Taxonomy/Evidence và bảo mật [`SEC 01`](http://127.0.0.1:8000/rfp?q=SEC%2001)`–07`) được lưu tại:
 
 - [docs/DEL_02_design/DEL02_detailed_design.md](./DEL_02_design/DEL02_detailed_design.md)
 

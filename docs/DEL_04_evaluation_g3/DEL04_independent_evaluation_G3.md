@@ -1,6 +1,6 @@
 # RFP: [DEL 04](http://127.0.0.1:8000/rfp?q=DEL%2004) Hồ sơ Đánh giá Độc lập & Bằng chứng Nghiệm thu (Cổng [G3](http://127.0.0.1:8000/rfp?q=G3))
 
-- **Mã bàn giao RFP**: `[DEL 04](http://127.0.0.1:8000/rfp?q=DEL%2004) — Evaluation` (Cổng kiểm soát [`G3`](http://127.0.0.1:8000/rfp?q=G3))
+- **Mã bàn giao RFP**: [`DEL 04`](http://127.0.0.1:8000/rfp?q=DEL%2004) — Evaluation (Cổng kiểm soát [`G3`](http://127.0.0.1:8000/rfp?q=G3))
 - **Hệ thống**: SongNhat Vietnam — Voice of Customer (VoC) Insight Engine
 - **Phạm vi minh bạch**: Tài liệu tổng hợp toàn bộ kết quả kiểm thử tự động đã thực thi trên mã nguồn hiện tại ([`AT 01`](http://127.0.0.1:8000/rfp?q=AT%2001)–[`AT 07`](http://127.0.0.1:8000/rfp?q=AT%2007)), phân tách rạch ròi giữa **bằng chứng tự động/proxy** và **hạng mục chờ 20 ngày quan sát thực tế tại Song Nhật** ([`AT 08`](http://127.0.0.1:8000/rfp?q=AT%2008) & holdout dữ liệu thật [G1](http://127.0.0.1:8000/rfp?q=G1)).
 
@@ -46,8 +46,8 @@ Chạy trên cùng bộ `at01_at02_holdout_600.jsonl` (600 mẫu, 300 cụm `cas
 | **[AT 02](http://127.0.0.1:8000/rfp?q=AT%2002) End-to-End Macro F1** (`>= 0.80`) | **`0.8437`** (PASS) | `0.8365` (PASS) | `-0.0072` |
 
 - **Phân tích đánh đổi ([`ANL 01`](http://127.0.0.1:8000/rfp?q=ANL%2001))**:
-  - Colab AI cải thiện rõ rệt khả năng nhận diện chủ đề (`[AT 01](http://127.0.0.1:8000/rfp?q=AT%2001) Macro F1` tăng từ `0.9276 -> 0.9605`, xóa sạch 72 ca bỏ sót).
-  - Tuy nhiên AI có xu hướng gán thừa nhãn trên các câu ngoài phạm vi (`18/24` câu ngoài phạm vi vẫn bị gắn nhãn, làm `FP` tăng từ `17 -> 55` và kéo `neutral precision` từ `1.0 -> 0.6944`, khiến `[AT 02](http://127.0.0.1:8000/rfp?q=AT%2002) E2E F1` giảm nhẹ `0.0072`).
+  - Colab AI cải thiện rõ rệt khả năng nhận diện chủ đề ([`AT 01`](http://127.0.0.1:8000/rfp?q=AT%2001) Macro F1 tăng từ `0.9276 -> 0.9605`, xóa sạch 72 ca bỏ sót).
+  - Tuy nhiên AI có xu hướng gán thừa nhãn trên các câu ngoài phạm vi (`18/24` câu ngoài phạm vi vẫn bị gắn nhãn, làm `FP` tăng từ `17 -> 55` và kéo `neutral precision` từ `1.0 -> 0.6944`, khiến [`AT 02`](http://127.0.0.1:8000/rfp?q=AT%2002) E2E F1 giảm nhẹ `0.0072`).
   - Khuyến nghị vận hành: giữ **Baseline từ khóa** làm tầng mặc định tốc độ cao, chỉ bật **Colab AI fallback** sau khi siết prompt từ chối gán nhãn cho câu ngoài phạm vi và xác nhận lại trên holdout thật ở cổng [G1](http://127.0.0.1:8000/rfp?q=G1).
 
 ---
@@ -69,6 +69,6 @@ python -m voc.cli evaluate --gold tests/fixtures/at01_at02_holdout_600.jsonl
 | Điều kiện mở cổng [G3](http://127.0.0.1:8000/rfp?q=G3) | Hiện trạng | Ký xác nhận |
 | :--- | :--- | :--- |
 | Toàn bộ bộ test tự động ([`AT 03`](http://127.0.0.1:8000/rfp?q=AT%2003)–[`AT 07`](http://127.0.0.1:8000/rfp?q=AT%2007), `test_web`) đạt 100% PASS | Đã đạt | `[x] Tự động` |
-| Chạy [`AT 01`](http://127.0.0.1:8000/rfp?q=AT%2001) & [`AT 02`](http://127.0.0.1:8000/rfp?q=AT%2002) trên tập holdout 600 mẫu thật của Song Nhật | `[ ] Chờ dữ liệu thật [G1](http://127.0.0.1:8000/rfp?q=G1)` | `____________` |
+| Chạy [`AT 01`](http://127.0.0.1:8000/rfp?q=AT%2001) & [`AT 02`](http://127.0.0.1:8000/rfp?q=AT%2002) trên tập holdout 600 mẫu thật của Song Nhật | [ ] Chờ dữ liệu thật [`G1`](http://127.0.0.1:8000/rfp?q=G1) | `____________` |
 | Hoàn tất 20 ngày quan sát, đo 50 tác vụ / 6 nhân sự ([`AT 08`](http://127.0.0.1:8000/rfp?q=AT%2008)) và >= 3 quyết định chủ sở hữu | `[ ] Chờ giai đoạn Tuần 7–10` | `____________` |
 | Xác nhận hiệu quả chi phí – hoàn vốn thực tế ([Annex E](http://127.0.0.1:8000/rfp?q=Annex%20E)) | `[ ] Chờ dữ liệu vận hành` | `____________` |

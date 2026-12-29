@@ -26,7 +26,7 @@ cd voc-insight-engine
 PYTHONPATH=src python3 -m voc.web.app --host 127.0.0.1 --port 8000
 ```
 
-Lần chạy đầu tiên, hệ thống **tự động khởi tạo** cơ sở dữ liệu `data/runtime/voc_workspace.db` cùng **3 tài khoản Demo** (mật khẩu băm `PBKDF2-SHA256`, xác thực phiên `HttpOnly` Cookie / `Bearer` token phía server theo `[SEC 01](http://127.0.0.1:8000/rfp?q=SEC%2001) / [SEC 02](http://127.0.0.1:8000/rfp?q=SEC%2002)`):
+Lần chạy đầu tiên, hệ thống **tự động khởi tạo** cơ sở dữ liệu `data/runtime/voc_workspace.db` cùng **3 tài khoản Demo** (mật khẩu băm `PBKDF2-SHA256`, xác thực phiên `HttpOnly` Cookie / `Bearer` token phía server theo [`SEC 01`](http://127.0.0.1:8000/rfp?q=SEC%2001) / [`SEC 02`](http://127.0.0.1:8000/rfp?q=SEC%2002)):
 
 | Tài khoản | Mật khẩu mặc định | Vai trò & Quyền hạn |
 | :--- | :--- | :--- |
@@ -48,16 +48,16 @@ Mở trình duyệt:
    - Bấm **Nạp 3 file CSV mẫu** để kiểm tra đối soát manifest, idempotency xuyên batch (bấm lại lần 2 sẽ tính vào `duplicate_retries`, không chèn trùng DB), hàng cách ly và quét ưu tiên trên văn bản quá dài.
 2. **Mô phỏng Khách hàng gửi phản hồi (`/customer`)**:
    - Mở `http://127.0.0.1:8000/customer`, gửi 1 phản ánh hoặc khảo sát NPS (server tự ép `author_role = customer`, `access_label = internal`).
-3. **Phân loại & Cảm xúc khía cạnh (`02_CLASSIFY` — `[AT 01](http://127.0.0.1:8000/rfp?q=AT%2001) / [AT 02](http://127.0.0.1:8000/rfp?q=AT%2002)`)**:
+3. **Phân loại & Cảm xúc khía cạnh (`02_CLASSIFY` — [`AT 01`](http://127.0.0.1:8000/rfp?q=AT%2001) / [`AT 02`](http://127.0.0.1:8000/rfp?q=AT%2002))**:
    - Mở `http://127.0.0.1:8000/employee/classification`, lọc theo 6 chủ đề chuẩn (`configs/taxonomy_v0.1.csv`), `Chưa gán chủ đề` (`abstention`), hoặc `Chưa chốt` (`unresolved`); thử sửa nhãn kèm lý do ([`INS 08`](http://127.0.0.1:8000/rfp?q=INS%2008) — tự động chuyển các báo cáo cũ sang `superseded`).
-4. **Đo lường, Biểu đồ 4 màu & Bảo vệ nhóm nhỏ (`03_MEASURE` — `[SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004) / [ANL 06](http://127.0.0.1:8000/rfp?q=ANL%2006) / [ANL 07](http://127.0.0.1:8000/rfp?q=ANL%2007) / [DAT 05](http://127.0.0.1:8000/rfp?q=DAT%2005)`)**:
+4. **Đo lường, Biểu đồ 4 màu & Bảo vệ nhóm nhỏ (`03_MEASURE` — [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004) / [`ANL 06`](http://127.0.0.1:8000/rfp?q=ANL%2006) / [`ANL 07`](http://127.0.0.1:8000/rfp?q=ANL%2007) / [`DAT 05`](http://127.0.0.1:8000/rfp?q=DAT%2005))**:
    - Mở `http://127.0.0.1:8000/employee/measurement`:
      - Xem biểu đồ thanh xếp chồng **Theme Distribution & Sentiment Breakdown** (Positive / Neutral / Mixed / Negative), **Channel Mix**, **Survey NPS Breakdown**, **CSAT**, **Xu hướng cùng kỳ + Series Break**, và **Gợi ý gom nhóm chuyển tiếp/lặp lại**.
-     - Thử chuyển sang tài khoản **`analyst`** (nút **Đổi TK** ở góc phải): toàn bộ phân khúc `< 5` khách định danh và ô bù trừ bị **khóa và strip thành `null` ngay từ JSON phía server** (`LOCKED [SEC 04](http://127.0.0.1:8000/rfp?q=SEC%2004)`).
+     - Thử chuyển sang tài khoản **`analyst`** (nút **Đổi TK** ở góc phải): toàn bộ phân khúc `< 5` khách định danh và ô bù trừ bị **khóa và strip thành `null` ngay từ JSON phía server** (LOCKED [`SEC 04`](http://127.0.0.1:8000/rfp?q=SEC%2004)).
      - Với tài khoản **`admin`/`reviewer`**, bỏ tick *Bật chế độ Báo cáo chia sẻ* để xem biểu đồ nội bộ đầy đủ.
 5. **Báo cáo 3 khối chuẩn RFP & Duyệt hành động (`04_REPORTS` & `05_REVIEW`)**:
    - Tại `/employee/reports`, tạo báo cáo để xem 3 khối tách biệt (*Observed Facts / Customer Allegations + Counter-examples / Analyst Hypotheses*), chuyển trạng thái theo máy trạng thái chuẩn `draft → under_review → approved/rejected`, và xuất Markdown / CSV / In PDF.
-   - Tại `/employee/review`, duyệt bản ghi ưu tiên và ghi nhận hành động nội bộ kèm bằng chứng kết quả (`[INS 06](http://127.0.0.1:8000/rfp?q=INS%2006) / [INS 07](http://127.0.0.1:8000/rfp?q=INS%2007)`).
+   - Tại `/employee/review`, duyệt bản ghi ưu tiên và ghi nhận hành động nội bộ kèm bằng chứng kết quả ([`INS 06`](http://127.0.0.1:8000/rfp?q=INS%2006) / [`INS 07`](http://127.0.0.1:8000/rfp?q=INS%2007)).
 6. **Đối chiếu tiến độ RFP (`07_RFP_MAP`)**:
    - Mở `http://127.0.0.1:8000/employee/compliance` để xem bảng đối chiếu trực tiếp 46 yêu cầu lõi + mở xem tài liệu RFP tại `/rfp`.
 
@@ -85,7 +85,7 @@ $env:PYTHONPATH="src"
 python -m unittest discover -s tests -v
 ```
 
-### Đánh giá độc lập [`AT 03`](http://127.0.0.1:8000/rfp?q=AT%2003) (60 ca an toàn) & Holdout `[AT 01](http://127.0.0.1:8000/rfp?q=AT%2001) / [AT 02](http://127.0.0.1:8000/rfp?q=AT%2002)`
+### Đánh giá độc lập [`AT 03`](http://127.0.0.1:8000/rfp?q=AT%2003) (60 ca an toàn) & Holdout [`AT 01`](http://127.0.0.1:8000/rfp?q=AT%2001) / [`AT 02`](http://127.0.0.1:8000/rfp?q=AT%2002)
 ```powershell
 $env:PYTHONPATH="src"
 python -m voc.cli eval-at03
@@ -101,7 +101,7 @@ python -m voc.cli restore --backup <file_backup.db> --target <file_dich.db> --le
 python -m voc.cli export-exit --out data/runtime/exit_bundle
 ```
 
-### Benchmark tải `[NFR 01](http://127.0.0.1:8000/rfp?q=NFR%2001)–03` (10.000 / 1.000 / 50.000 bản ghi, 5 phiên đồng thời)
+### Benchmark tải [`NFR 01`](http://127.0.0.1:8000/rfp?q=NFR%2001)`–03` (10.000 / 1.000 / 50.000 bản ghi, 5 phiên đồng thời)
 ```powershell
 $env:PYTHONPATH="src"
 python scripts/benchmark_nfr.py --quick
