@@ -126,7 +126,7 @@ export function AccountsCard({ role, onToast }: { role: RoleType; onToast?: (msg
                     <span className="min-w-0 flex-1 basis-64">{CONFIRM[asking](a.display_name || a.username)}</span>
                     <Button size="sm" disabled={busy} onClick={() => setPending(null)}>Hủy</Button>
                     <Button size="sm" variant={asking === "lock" ? "danger" : "ok"} disabled={busy} onClick={run} autoFocus>
-                      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                       Xác nhận
                     </Button>
                   </div>

@@ -153,8 +153,8 @@ export function Sidebar({
         } ${mobileOpen ? "flex translate-x-0" : "hidden -translate-x-full"}`}
       >
         {/* Brand Header */}
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/75 px-3.5 dark:border-zinc-800/80">
-          <div className={`flex items-center gap-3 ${iconOnly ? "lg:mx-auto" : ""}`}>
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/75 px-3 dark:border-zinc-800/80">
+          <div className={`flex min-w-0 items-center gap-2 ${iconOnly ? "lg:mx-auto" : ""}`}>
             <SongNhatMark size={36} variant="emerald" />
             {!iconOnly && (
               <div className="min-w-0">
@@ -173,14 +173,14 @@ export function Sidebar({
               onClick={onToggleCollapse}
               title={collapsed ? "Mở rộng thanh bên (phím [)" : "Thu gọn thanh bên (phím [)"}
               aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-              className="hidden cursor-pointer rounded-lg p-1.5 text-soft transition hover:bg-slate-100 hover:text-slate-700 lg:inline-flex dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className="ui-icon-btn max-lg:hidden"
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           )}
           <button
             onClick={onCloseMobile}
-            className="rounded-lg border border-line p-1.5 text-soft hover:bg-slate-100 lg:hidden dark:hover:bg-zinc-800"
+            className="ui-icon-btn border border-line lg:hidden"
             aria-label={VI_WORKSPACE.sidebar.closeSidebar}
           >
             <X className="h-4 w-4" />
@@ -188,7 +188,7 @@ export function Sidebar({
         </div>
 
         {/* Grouped Navigation */}
-        <nav className="scroll-thin min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
+        <nav className="scroll-thin min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {navGroups.map((group) => (
             <div key={group.groupLabel}>
               {!iconOnly && (
@@ -225,7 +225,7 @@ export function Sidebar({
                           className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-emerald-700 dark:bg-emerald-400"
                         />
                       )}
-                      <span className={`flex items-center gap-2.5 ${iconOnly ? "" : "truncate"}`}>
+                      <span className={`flex items-center gap-2 ${iconOnly ? "" : "truncate"}`}>
                         <span
                           className={
                             active
@@ -275,14 +275,14 @@ export function Sidebar({
         {/* Footer: Read-Only Server-Authenticated Role & Session Actions */}
         <div className="shrink-0 border-t border-line bg-slate-50/70 p-3 dark:bg-[#13161D]">
           {!iconOnly ? (
-            <div className="mb-2.5 rounded-xl border border-line bg-white p-2.5 dark:bg-[#1B1F27]">
+            <div className="mb-2 rounded-lg border border-line bg-white p-3 dark:bg-[#1B1F27]">
               <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-soft">
                 <ShieldCheck className="h-3.5 w-3.5 text-brand-ink" />
                 {VI_WORKSPACE.sidebar.accessRole}
               </div>
               <div
                 data-testid="workspace-role-readonly"
-                className="rounded-lg bg-inset px-2.5 py-1.5 text-xs font-semibold text-ink"
+                className="rounded-md bg-inset px-2.5 py-1.5 text-xs font-semibold text-ink"
               >
                 {label(ROLE_LABEL, role)}
               </div>
@@ -291,7 +291,7 @@ export function Sidebar({
             <div
               data-testid="workspace-role-readonly"
               title={label(ROLE_LABEL, role)}
-              className="mb-2.5 flex justify-center rounded-lg border border-line bg-white p-2 text-brand-ink dark:bg-[#1B1F27]"
+              className="mb-2 flex justify-center rounded-lg border border-line bg-white p-2 text-brand-ink dark:bg-[#1B1F27]"
             >
               <ShieldCheck className="h-4 w-4" />
             </div>

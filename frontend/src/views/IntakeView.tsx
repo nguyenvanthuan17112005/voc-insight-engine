@@ -199,19 +199,17 @@ export function IntakeView({ role, data, onToast, onRefresh, onGoReview }: Intak
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-5"
     >
-      <div className="inline-flex rounded-lg bg-slate-200/60 p-1 max-sm:flex dark:bg-zinc-800/70">
+      <div className="ui-tabs max-sm:flex">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`min-h-8 cursor-pointer whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors max-sm:min-h-10 max-sm:flex-auto max-sm:px-1.5 ${
-              tab === t.id ? "bg-white text-ink shadow-2xs dark:bg-zinc-950" : "text-soft hover:text-ink"
-            }`}
+            className="ui-tab max-sm:flex-auto max-sm:px-1.5"
           >
             {t.label}
-            {t.n !== undefined && <span className="ml-1 tabular-nums opacity-75">{formatNumberVi(t.n)}</span>}
+            {t.n !== undefined && <span className="tabular-nums opacity-75">{formatNumberVi(t.n)}</span>}
           </button>
         ))}
       </div>
@@ -282,7 +280,7 @@ export function IntakeView({ role, data, onToast, onRefresh, onGoReview }: Intak
                           setOutcome(null);
                           setError("");
                         }}
-                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-soft hover:bg-inset hover:text-danger-ink max-sm:h-10 max-sm:w-10"
+                        className="ui-icon-btn hover:text-danger-ink"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -540,7 +538,7 @@ function Outcome({
   const Icon = failedFiles > 0 ? AlertCircle : CheckCircle2;
 
   return (
-    <div role="status" className="rounded-xl bg-inset p-4 text-sm">
+    <div role="status" className="rounded-lg bg-inset p-4 text-sm">
       <p className="flex items-start gap-2 font-semibold text-ink">
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${failedFiles > 0 ? "text-danger-ink" : "text-brand-ink"}`} />
         <span>

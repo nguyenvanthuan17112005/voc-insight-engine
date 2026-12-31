@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SongNhatMark } from "@/components/brand/SongNhatLogo";
-import { VoCIcon } from "@/components/landing/VoCIcon";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { PUB_EASE } from "./GridShell";
 
 export type PublicRoute = "landing" | "about";
@@ -95,11 +95,11 @@ export function PublicHeader({
   return (
     <>
       <header data-ondark={onDark ? "true" : "false"} className="sticky top-0 z-50 border-b border-[var(--pub-border)] bg-[var(--pub-bg)]/95 backdrop-blur-sm">
-        <div className="relative mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-4 sm:px-8 sm:py-3">
+        <div className="relative mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-3">
           <button
             type="button"
             onClick={() => onNavigate("landing")}
-            className="flex min-h-11 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:min-h-0"
+            className="flex min-h-11 cursor-pointer items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:min-h-0"
           >
             <SongNhatMark size={24} variant="emerald" />
             <span className="font-display text-base font-semibold tracking-tight text-[var(--pub-text)]">
@@ -123,7 +123,7 @@ export function PublicHeader({
                       setCurrent(item.id);
                       onScrollSection(item.id);
                     }}
-                    className={`relative cursor-pointer whitespace-nowrap rounded-full px-[18px] py-[7px] text-[14.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] ${
+                    className={`relative cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-[14.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] ${
                       on
                         ? "font-semibold text-[var(--pub-accent)]"
                         : "font-normal text-[var(--pub-text-secondary)] hover:bg-[var(--pub-surface-2)] hover:text-[var(--pub-text)]"
@@ -143,7 +143,7 @@ export function PublicHeader({
               })}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {onToggleDark && (
               <button
                 type="button"
@@ -151,23 +151,17 @@ export function PublicHeader({
                 aria-label={themeLabel}
                 aria-pressed={Boolean(dark)}
                 title={themeLabel}
-                className="hidden h-11 w-11 sm:inline-flex cursor-pointer items-center justify-center rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] text-[var(--pub-text-secondary)] transition-[background-color,color,border-color] duration-300 hover:text-[var(--pub-text)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:h-10 md:w-10"
+                className="hidden h-11 w-11 sm:inline-flex cursor-pointer items-center justify-center rounded-full border border-[var(--pub-border)] bg-[var(--pub-surface)] text-[var(--pub-text-secondary)] transition-[background-color,color,border-color] duration-300 hover:text-[var(--pub-text)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] md:h-10 md:w-10"
               >
                 {/* Keyed so the new icon turns in once (pub-theme-icon in index.css). */}
-                <VoCIcon
-                  key={dark ? "sun" : "moon"}
-                  name={dark ? "sun" : "moon"}
-                  size={19}
-                  variant="regular"
-                  className="pub-theme-icon"
-                />
+                {dark ? <Sun key="sun" className="pub-theme-icon h-5 w-5" /> : <Moon key="moon" className="pub-theme-icon h-5 w-5" />}
               </button>
             )}
 
             <button
               type="button"
               onClick={primaryAction}
-              className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-lg bg-[var(--pub-accent)] px-4 py-2 text-sm font-semibold text-[var(--pub-accent-ink)] transition-[background-color,color] duration-300 hover:bg-[var(--pub-accent-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pub-bg)] sm:px-4 sm:text-sm md:min-h-0"
+              className="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full bg-[var(--pub-accent)] px-4 py-2 text-sm font-semibold text-[var(--pub-accent-ink)] transition-[background-color,color] duration-300 hover:bg-[var(--pub-accent-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pub-bg)] sm:px-4 sm:text-sm md:min-h-0"
             >
               {primaryLabel}
             </button>
@@ -178,12 +172,12 @@ export function PublicHeader({
               onClick={() => setMobileMenu((v) => !v)}
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileMenu}
-              className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--pub-border)] bg-[var(--pub-surface)] px-3 text-sm text-[var(--pub-text)] transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] lg:hidden"
+              className="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--pub-border)] bg-[var(--pub-surface)] px-3 text-sm text-[var(--pub-text)] transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] lg:hidden"
             >
               {mobileMenu ? (
-                <VoCIcon name="x" size={16} variant="regular" />
+                <X className="h-5 w-5" />
               ) : (
-                <VoCIcon name="list" size={16} variant="regular" />
+                <Menu className="h-5 w-5" />
               )}
             </button>
           </div>
@@ -224,9 +218,9 @@ export function PublicHeader({
                     type="button"
                     onClick={onToggleDark}
                     aria-pressed={Boolean(dark)}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left font-medium text-[var(--pub-text)] transition-colors hover:bg-[var(--pub-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] sm:hidden"
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-[var(--pub-text)] transition-colors hover:bg-[var(--pub-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] sm:hidden"
                   >
-                    <VoCIcon name={dark ? "sun" : "moon"} size={16} variant="regular" />
+                    {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                     {dark ? "Giao diện sáng" : "Giao diện tối"}
                   </button>
                 )}
@@ -237,7 +231,7 @@ export function PublicHeader({
                       setMobileMenu(false);
                       primaryAction();
                     }}
-                    className="min-h-11 w-full cursor-pointer rounded-lg bg-[var(--pub-accent)] px-3 py-2.5 text-center font-medium text-[var(--pub-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pub-surface)]"
+                    className="min-h-11 w-full cursor-pointer rounded-full bg-[var(--pub-accent)] px-3 py-2.5 text-center font-medium text-[var(--pub-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pub-surface)]"
                   >
                     {primaryLabel}
                   </button>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, CheckCircle2, Copy, Edit3, Sparkles, X, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Pencil, Sparkles, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HandlingPanel } from "@/components/HandlingPanel";
@@ -97,7 +97,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
     if (it.label_stage === "reviewed" || it.label_stage === "approved") {
       return (
         <Badge variant="positive" className="gap-1">
-          <CheckCircle2 className="h-3 w-3" />
+          <CheckCircle2 className="h-3.5 w-3.5" />
           Nhân viên đã xác nhận ({stageLabelVi(it.label_stage)})
         </Badge>
       );
@@ -105,14 +105,14 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
     if (it.label_stage === "rejected") {
       return (
         <Badge variant="negative" className="gap-1">
-          <XCircle className="h-3 w-3" />
+          <XCircle className="h-3.5 w-3.5" />
           Đã từ chối
         </Badge>
       );
     }
     return (
       <Badge variant={it.needs_review ? "mixed" : "neutral"} className="gap-1">
-        <Sparkles className="h-3 w-3" />
+        <Sparkles className="h-3.5 w-3.5" />
         {it.needs_review ? "Kết quả AI · Chờ kiểm duyệt" : "Kết quả phân tích AI"}
       </Badge>
     );
@@ -156,7 +156,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
                     onClick={() => onCopyId(item.record_id)}
                     title={VI_WORKSPACE.evidence.copyIdTitle}
                     aria-label={VI_WORKSPACE.evidence.copyIdTitle}
-                    className="cursor-pointer rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    className="ui-icon-btn"
                   >
                     <Copy className="h-3.5 w-3.5" />
                   </button>
@@ -167,7 +167,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
                 size="sm"
                 onClick={onClose}
 >
-                <X className="h-3.5 w-3.5" /> {VI_WORKSPACE.evidence.close}
+                <X className="h-4 w-4" /> {VI_WORKSPACE.evidence.close}
               </Button>
             </div>
 
@@ -181,7 +181,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
               const hasCust = Boolean(custLabel);
               const hasProd = prodVal !== "Chưa rõ";
               return (
-                <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-line bg-inset p-4 text-xs">
+                <div className="mb-4 grid grid-cols-2 gap-3 rounded-lg border border-line bg-inset p-4 text-xs">
                   {!hasCase && !hasCust && !hasProd ? (
                     <div className="col-span-2 text-soft">
                       Chưa liên kết vụ việc / sản phẩm
@@ -210,7 +210,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
                             aria-label={`Sao chép mã khách hàng ${custRaw}`}
                             className="cursor-pointer rounded p-0.5 text-soft hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                           >
-                            <Copy className="h-3 w-3" />
+                            <Copy className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       )}
@@ -246,7 +246,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
 
             {/* Priority Alert */}
             {item.priority_flag && (
-              <div className="mb-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+              <div className="mb-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger-ink" />
                 <div>
                   <strong>{VI_WORKSPACE.evidence.priorityAlert}</strong> {formatKw(item.priority_keywords)}
@@ -257,7 +257,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
             <HandlingPanel key={item.record_id} item={item} role={role} onAssigned={onAssigned} onGoReports={onGoReports} className="mb-5" />
             {onEditLabels && (
               <Button onClick={() => onEditLabels(item.record_id)} className="mb-5 w-full">
-                <Edit3 className="h-4 w-4" /> Sửa nhãn
+                <Pencil className="h-4 w-4" /> Sửa nhãn
               </Button>
             )}
 
@@ -265,7 +265,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
             <div className="mb-1.5 text-xs font-semibold text-soft">
               {VI_WORKSPACE.evidence.rawTextHeading}
             </div>
-            <div className="mb-5 rounded-xl border border-line bg-inset p-4 text-sm leading-relaxed text-ink">
+            <div className="mb-5 rounded-lg border border-line bg-inset p-4 text-sm leading-relaxed text-ink">
               <HighlightSpan text={humanizeBackendText(item.full_text)} span={activeAspect?.evidence_span} />
             </div>
 
@@ -280,7 +280,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
                 </span>
               )}
             </div>
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {(item.aspects || []).map((a, idx) => {
                 const isSelected = idx === activeAspectIdx;
                 const snippet = humanizeBackendText(a.evidence_span).trim();
@@ -289,7 +289,7 @@ export function EvidenceDrawer({ item, onClose, onCopyId, role, onAssigned, onGo
                     key={idx}
                     type="button"
                     onClick={() => setActiveAspectIdx(idx)}
-                    className={`block w-full cursor-pointer rounded-xl border p-3.5 text-left text-sm transition ${
+                    className={`block w-full cursor-pointer rounded-lg border p-4 text-left text-sm transition ${
                       isSelected
                         ? "border-emerald-500/60 bg-emerald-50/40 dark:border-emerald-500/50 dark:bg-emerald-500/10"
                         : "border-line hover:border-slate-300 dark:hover:border-zinc-700"

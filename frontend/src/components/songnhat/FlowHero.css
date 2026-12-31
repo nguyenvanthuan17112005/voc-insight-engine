@@ -85,9 +85,9 @@
 .snv .snv-title-editorial svg{position:absolute;left:0;top:94%;width:103%;height:.22em;overflow:visible}
 .snv .snv-title-editorial path{stroke-dasharray:1;stroke-dashoffset:0;fill:none;stroke-linecap:round;stroke-width:2.3}
 .snv .snv-flow-lead{font-size:clamp(16px,4.1cqw,18px);line-height:1.55;color:var(--f-lead);max-width:40ch;text-wrap:pretty}
-.snv .snv-flow-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:24px}
+.snv .snv-flow-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:24px}
 .snv .snv-pill{
-  display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;
   border-radius:999px;background:var(--f-pill);color:var(--f-pill-ink);font-size:15px;font-weight:700;letter-spacing:-.01em
 }
 .snv .snv-pill:hover{background:var(--f-pill-hover)}
@@ -110,7 +110,7 @@
 
 /* ---------- Hero card: one survey answer, split into two ideas ---------- */
 .snv .snv-card{
-  position:relative;background:var(--f-card);color:var(--f-card-ink);border-radius:17px;padding:clamp(22px,2.8vw,38px);
+  position:relative;background:var(--f-card);color:var(--f-card-ink);border-radius:16px;padding:clamp(22px,2.8vw,38px);
   border:1px solid var(--f-card-edge);box-shadow:var(--f-shadow)
 }
 .snv .snv-card-head,.snv .snv-card-foot{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
@@ -200,7 +200,7 @@
 .snv .snv-stream-slot[data-state=in]{opacity:1;visibility:visible;transform:none}
 .snv .snv-stream-quote{font-size:clamp(22px,2.4vw,38px);line-height:1.45;letter-spacing:-.03em;max-width:28ch;margin-inline:auto;text-wrap:balance}
 .snv .snv-stream-quote :is(em,b){
-  font:inherit;padding:2px 6px;border-radius:5px;box-decoration-break:clone;-webkit-box-decoration-break:clone;
+  font:inherit;padding:2px 6px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone;
   background:var(--u)
 }
 .snv .snv-stream-quote em{--u:var(--f-stream-hl-good)}
@@ -231,7 +231,7 @@
 
 /* ---------- "Đối chiếu câu gốc" ---------- */
 .snv .snv-case{
-  width:min(92vw,540px);max-height:90dvh;border:1px solid var(--s-line);border-radius:18px;padding:0;margin:auto;
+  width:min(92vw,540px);max-height:90dvh;border:1px solid var(--s-line);border-radius:16px;padding:0;margin:auto;
   color:var(--s-text);background:var(--s-surface);box-shadow:0 28px 80px rgba(0,0,0,.3);overscroll-behavior:contain
 }
 .snv .snv-case::backdrop{background:rgba(17,19,23,.72)}
@@ -239,8 +239,8 @@
 .snv .snv-case-meta{font-size:15px;color:var(--s-dim)}
 .snv .snv-case h2{font-size:clamp(24px,2.2vw,28px);letter-spacing:-.02em;margin-top:6px}
 .snv .snv-case blockquote{font-size:clamp(20px,1.9vw,23px);line-height:1.5;margin:20px 0;padding-left:16px;border-left:3px solid var(--s-line)}
-.snv .snv-case ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.snv .snv-case li{padding:12px 16px;border-radius:10px}
+.snv .snv-case ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.snv .snv-case li{padding:12px 16px;border-radius:12px}
 .snv .snv-case li[data-tone=positive]{background:var(--s-positive-bg);color:var(--s-positive)}
 .snv .snv-case li[data-tone=negative]{background:var(--s-negative-bg);color:var(--s-negative)}
 .snv .snv-case li b{display:block;font-weight:700}
@@ -248,7 +248,7 @@
 .snv .snv-case-next{margin-top:18px;line-height:1.6;color:var(--s-dim)}
 .snv .snv-case-next strong{color:var(--s-text)}
 .snv .snv-case-close{
-  margin-top:22px;min-height:46px;padding:0 24px;border-radius:999px;font-weight:700;
+  margin-top:24px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:700;
   background:var(--s-main);color:var(--s-on)
 }
 
@@ -346,5 +346,5 @@ header[data-ondark=true] [aria-current=location]{color:#48d9ac!important}
   .snv .snv-flow-hero{width:92%;padding-top:28px}
   .snv .snv-flow-eyebrow{font-size:12px}
   .snv .snv-card-results{gap:12px}
-  .snv .snv-pill{min-height:48px;padding:0 22px;font-size:15px}
+  .snv .snv-pill{min-height:48px;padding:0 24px;font-size:15px}
 }

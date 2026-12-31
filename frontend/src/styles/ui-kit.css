@@ -18,13 +18,20 @@
   --ws-scroll: #c3cad2;
   --ws-scroll-hover: #94a0ad;
   --ws-menu-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.22);
-  --ws-radius-card: 12px;
+  --ws-tabs: #e8ecf0;
+  --ws-tab-on: #ffffff;
+  /* Corners, one step per role: 4px marked text, inner 6px, ctl 8px, card 12px, dialog 16px (rounded-2xl).
+     Icons: Lucide only, 14px beside 12px text, 16px in buttons and lists, 20px on their own. */
+  --ws-radius-inner: 6px;
   --ws-radius-ctl: 8px;
+  --ws-radius-card: 12px;
 }
 .dark {
   --ws-card: #181b22;
   --ws-inset: #20242d;
   --ws-line: #2b303a;
+  --ws-tabs: #25282f;
+  --ws-tab-on: #09090b;
   --ws-field-line: #3b414d;
   --ws-ink: #f4f4f5;
   --ws-soft: #b6bac3;
@@ -116,6 +123,71 @@
   @media (max-width: 639px) {
     .ui-field,
     .ui-btn {
+      min-height: 2.5rem;
+    }
+  }
+  /* Icon-only button: one size and hover everywhere. */
+  .ui-icon-btn {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--ws-radius-ctl);
+    color: var(--ws-soft);
+    transition: background-color 120ms, color 120ms;
+  }
+  .ui-icon-btn:hover {
+    background: var(--ws-inset);
+    color: var(--ws-ink);
+  }
+  .ui-tabs {
+    display: inline-flex;
+    border-radius: var(--ws-radius-ctl);
+    background: var(--ws-tabs);
+    padding: 0.25rem;
+  }
+  .ui-tab {
+    display: inline-flex;
+    min-height: 2rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    white-space: nowrap;
+    border-radius: var(--ws-radius-inner);
+    padding-inline: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    color: var(--ws-soft);
+    transition: background-color 120ms, color 120ms;
+  }
+  .ui-tab:hover {
+    color: var(--ws-ink);
+  }
+  .ui-tab:is([aria-pressed="true"], [aria-selected="true"]) {
+    background: var(--ws-tab-on);
+    color: var(--ws-ink);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+  }
+  .ui-icon-btn:focus-visible,
+  .ui-tab:focus-visible {
+    outline: 2px solid var(--ws-brand-ink);
+    outline-offset: 1px;
+  }
+  .ui-icon-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  @media (max-width: 639px) {
+    .ui-icon-btn {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    .ui-tab {
       min-height: 2.5rem;
     }
   }
@@ -224,7 +296,7 @@
     max-height: 20rem;
     overflow-y: auto;
     border: 1px solid var(--ws-line);
-    border-radius: 10px;
+    border-radius: var(--ws-radius-card);
     background: var(--ws-card);
     box-shadow: var(--ws-menu-shadow);
     padding: 0.25rem;
@@ -235,7 +307,7 @@
     min-height: 2.25rem;
     align-items: center;
     gap: 1.25rem;
-    border-radius: 6px;
+    border-radius: var(--ws-radius-ctl);
     padding: 0.375rem 0.625rem;
     font-size: 0.8125rem;
     font-weight: 400;

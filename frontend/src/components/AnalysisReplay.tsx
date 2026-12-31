@@ -128,7 +128,7 @@ export function AnalysisReplay({ text, result, aspects, reviewReason }: Props) {
     pieces.push(
       <motion.span
         key={`s${i}`}
-        className="relative rounded-[4px] px-0.5 font-semibold"
+        className="relative rounded px-0.5 font-semibold"
         initial={false}
         animate={visible ? { ...style, opacity: 1 } : { backgroundColor: "rgba(0,0,0,0)", boxShadow: "inset 0 0 0 transparent", opacity: 1 }}
         transition={{ duration: reduced ? 0 : 0.35, delay: reduced ? 0 : (i % 6) * 0.06 }}

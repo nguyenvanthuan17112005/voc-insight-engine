@@ -716,7 +716,7 @@ export default function App() {
           data-testid="unauthorized-state"
           className="pub-theme-root flex min-h-screen items-center justify-center bg-[var(--pub-bg)] px-5 py-12 text-[var(--pub-text)]"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[var(--pub-border)] bg-[var(--pub-surface)] p-7 shadow-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--pub-border)] bg-[var(--pub-surface)] p-6 shadow-sm">
             <h1 className="font-display text-2xl font-semibold text-[var(--pub-text)]">
               Tài khoản chưa được cấp quyền hợp lệ
             </h1>
@@ -731,14 +731,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="min-h-11 cursor-pointer rounded-lg bg-[var(--pub-accent)] px-4 py-2.5 text-sm font-medium text-[var(--pub-accent-ink)] transition hover:bg-[var(--pub-accent-hover)]"
+                className="min-h-11 cursor-pointer rounded-full bg-[var(--pub-accent)] px-4 py-2.5 text-sm font-medium text-[var(--pub-accent-ink)] transition hover:bg-[var(--pub-accent-hover)]"
               >
                 Đăng xuất
               </button>
               <button
                 type="button"
                 onClick={() => openGuideSection("top")}
-                className="min-h-11 cursor-pointer rounded-lg border border-[var(--pub-border)] bg-[var(--pub-bg)] px-4 py-2.5 text-sm font-medium text-[var(--pub-text)] transition hover:bg-[var(--pub-surface-2)]"
+                className="min-h-11 cursor-pointer rounded-full border border-[var(--pub-border)] bg-[var(--pub-bg)] px-4 py-2.5 text-sm font-medium text-[var(--pub-text)] transition hover:bg-[var(--pub-surface-2)]"
               >
                 Hướng dẫn sử dụng
               </button>

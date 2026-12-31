@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Edit3,
+  Pencil,
   Loader2,
   Search,
   Plus,
@@ -248,7 +248,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
         </button>
       ) : (
       <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg bg-slate-200/60 p-1 max-sm:w-full dark:bg-zinc-800/70">
+        <div className="ui-tabs max-sm:w-full">
           {[
             { label: "Tất cả", n: queue.total_matching, on: !query.priorityOnly, priorityOnly: false },
             { label: "Ưu tiên", n: totalPriority, on: query.priorityOnly, priorityOnly: true },
@@ -258,13 +258,9 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
               type="button"
               aria-pressed={t.on}
               onClick={() => onChangeQuery({ priorityOnly: t.priorityOnly })}
-              className={`min-h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors max-sm:min-h-10 max-sm:flex-1 ${
-                t.on
-                  ? "bg-white text-ink shadow-2xs dark:bg-zinc-950"
-                  : "text-soft hover:text-slate-900 dark:hover:text-zinc-100"
-              }`}
+              className="ui-tab max-sm:flex-1"
             >
-              {t.label} <span className="ml-1 tabular-nums opacity-75">{formatNumberVi(t.n)}</span>
+              {t.label} <span className="tabular-nums opacity-75">{formatNumberVi(t.n)}</span>
             </button>
           ))}
         </div>
@@ -300,7 +296,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
       )}
 
       {isReadOnly && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300">
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span>Vai trò Phân tích viên chỉ được phép xem hàng đợi, không thể gửi quyết định kiểm duyệt.</span>
         </div>
@@ -319,7 +315,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           {/* Left: queue. Everything here is waiting for review, so rows do not repeat that. */}
           <div className={`${panelCls} self-start xl:col-span-5 ${single ? "hidden" : ""}`}>
             <section
@@ -351,7 +347,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
                             });
                           }
                         }}
-                        className={`relative block w-full cursor-pointer border-l-[3px] py-3.5 pr-4 pl-[13px] text-left transition-colors ${
+                        className={`relative block w-full cursor-pointer border-l-[3px] py-3 pr-4 pl-[13px] text-left transition-colors ${
                           isSelected
                             ? "border-l-emerald-600 bg-slate-100/80 dark:border-l-emerald-500 dark:bg-zinc-800/60"
                             : "border-l-transparent hover:bg-inset"
@@ -409,10 +405,10 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
               </span>
               <div className="flex items-center gap-1.5">
                 <Button size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
-                  <ChevronLeft className="h-3.5 w-3.5" /> Trước
+                  <ChevronLeft className="h-4 w-4" /> Trước
                 </Button>
                 <Button size="sm" disabled={page >= pageCount} onClick={() => goToPage(page + 1)}>
-                  Sau <ChevronRight className="h-3.5 w-3.5" />
+                  Sau <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
             </div>
@@ -421,7 +417,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
           {/* Right: read, check the labels, decide. The decision bar stays in view on desktop. */}
           {activeItem && activeEdit && (
             <section ref={detailRef} aria-label="Chi tiết kiểm duyệt" className={`${panelCls} scroll-mt-20 ${single ? "xl:col-span-12" : "xl:col-span-7"}`}>
-              <div className="scroll-thin min-h-0 flex-1 space-y-7 overflow-y-auto p-5 sm:p-6">
+              <div className="scroll-thin min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
                 {!single && (
                 <button
                   type="button"
@@ -518,7 +514,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
                               onClick={() => setLabels(activeEdit.labels.filter((_, i) => i !== idx))}
                               aria-label={`Bỏ chủ đề ${THEME_LABELS[row.theme] || row.theme}`}
                               title="Bỏ chủ đề"
-                              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-soft transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                              className="ui-icon-btn"
                             >
                               <X className="h-4 w-4" />
                             </button>
@@ -551,7 +547,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
                 </div>
               </div>
 
-              <div className="space-y-3 border-t border-line px-5 py-4 sm:px-6">
+              <div className="space-y-3 border-t border-line px-5 py-4">
                 {needsReason && (
                   <div>
                     <label htmlFor="review-reason" className={`mb-1.5 block ${sectionTitle}`}>
@@ -577,7 +573,7 @@ export function ReviewView({ role, queue, query, onChangeQuery, onReload, onExit
                   {labelsChanged ? (
                     <>
                       <Button disabled={locked} onClick={() => submitDecision(activeItem, "edit")} className={primaryBtn}>
-                        {submitting === "edit" ? <VoiceWaveLoader size="sm" label="Đang lưu chỉnh sửa" /> : <Edit3 className="h-4 w-4" />}
+                        {submitting === "edit" ? <VoiceWaveLoader size="sm" label="Đang lưu chỉnh sửa" /> : <Pencil className="h-4 w-4" />}
                         Lưu chỉnh sửa
                       </Button>
                       <Button disabled={locked} onClick={() => setLabels(labelsOf(activeItem))} className={quietBtn}>

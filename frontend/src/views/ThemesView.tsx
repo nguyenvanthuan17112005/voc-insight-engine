@@ -125,7 +125,7 @@ export function ThemesView({
           {overview.theme_metrics.map((t) => {
             const suppressed = Boolean(t.suppressed) || !t.sentiment_breakdown;
             return (
-              <li key={t.theme_id} className="space-y-2.5 py-4">
+              <li key={t.theme_id} className="space-y-3 py-4">
                 <h3 className="text-sm font-semibold text-ink">{t.theme_label}</h3>
                 {suppressed ? (
                   <p className="text-xs text-soft">Đã ẩn số liệu (dưới 5 khách hàng)</p>
@@ -247,9 +247,9 @@ export function ThemesView({
               aria-label="Câu phản hồi cần phân tích"
               value={sandboxText}
               onChange={(e) => setSandboxText(e.target.value)}
-              className="w-full rounded-xl border border-line bg-slate-50/70 p-3 text-base text-ink sm:text-sm outline-none focus:border-emerald-600 dark:bg-[#13161D]"
+              className="w-full rounded-lg border border-line bg-slate-50/70 p-3 text-base text-ink sm:text-sm outline-none focus:border-emerald-600 dark:bg-[#13161D]"
             />
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Bộ phân tích"
                 value={sandboxProvider}

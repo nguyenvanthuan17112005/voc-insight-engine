@@ -266,7 +266,7 @@ export function TopThemesGrid({
   onSelectTheme: (themeId: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-2.5">
+    <div className="grid grid-cols-3 gap-2">
       {themes.slice(0, 6).map((t, idx) => {
         const pal = TILE_PALETTE[idx] || TILE_PALETTE[TILE_PALETTE.length - 1];
         return (

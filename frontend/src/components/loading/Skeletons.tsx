@@ -38,7 +38,7 @@ export function ListDetailSkeleton() {
     <div aria-hidden="true" className="space-y-4">
       <ShimmerBlock className="h-12" />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="space-y-2.5 xl:col-span-7">
+        <div className="space-y-3 xl:col-span-7">
           {Array.from({ length: 8 }).map((_, i) => (
             <ShimmerBlock key={i} className="h-[70px]" />
           ))}

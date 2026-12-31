@@ -56,14 +56,14 @@ export function Topbar({
         <button
           type="button"
           onClick={onOpenMobile}
-          className="shrink-0 rounded-lg border border-line bg-white p-2 text-soft hover:bg-slate-50 lg:hidden dark:bg-zinc-900"
+          className="ui-icon-btn border border-line bg-card lg:hidden"
           aria-label={VI_WORKSPACE.topbar.openMenu}
         >
           <Menu className="h-4 w-4" />
         </button>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="ui-title shrink-0 whitespace-nowrap sm:text-lg lg:text-xl">
               {VIEW_TITLES[view]}
             </h1>
@@ -87,7 +87,7 @@ export function Topbar({
               </button>
 
               {statusOpen && (
-                <div className="absolute left-0 top-full z-30 mt-2 w-72 rounded-xl border border-line bg-white p-3.5 text-xs shadow-lg dark:bg-[#1B1F27]">
+                <div className="absolute left-0 top-full z-30 mt-2 w-72 rounded-xl border border-line bg-white p-4 text-xs shadow-lg dark:bg-[#1B1F27]">
                   <div className="flex items-center justify-between font-semibold text-ink">
                     <span>{loading ? "Đang cập nhật dữ liệu…" : "Đã kết nối máy chủ"}</span>
                     <span className="tabular-nums text-brand-ink">{caseCountText}</span>
@@ -153,7 +153,7 @@ export function Topbar({
 
         {moreOpen && (
           <div className="absolute right-0 top-full z-30 mt-2 w-64 space-y-2 rounded-xl border border-line bg-white p-3 text-xs shadow-lg dark:bg-[#1B1F27]">
-            <div className="rounded-lg bg-inset p-2.5">
+            <div className="rounded-lg bg-inset p-3">
               <div className="flex items-center gap-1.5 font-semibold text-brand-ink">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 Dữ liệu mẫu · {itemCountText}
@@ -193,7 +193,7 @@ export function Topbar({
               className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-soft hover:bg-slate-100 dark:hover:bg-zinc-800"
             >
               <span>Làm mới dữ liệu</span>
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-4 w-4" />
             </button>
           </div>
         )}

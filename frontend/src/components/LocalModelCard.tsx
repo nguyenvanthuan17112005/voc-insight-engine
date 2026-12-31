@@ -118,7 +118,7 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
                 onClick={toggle}
                 disabled={!status?.trained || busy !== ""}
 >
-                {busy === "toggle" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {busy === "toggle" && <Loader2 className="h-4 w-4 animate-spin" />}
                 {status?.enabled ? "Tắt" : "Bật"}
               </Button>
               <Button variant="primary"
@@ -126,7 +126,7 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
                 onClick={retrain}
                 disabled={busy !== "" || status?.problem === "numpy_missing"}
 >
-                {busy === "retrain" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                {busy === "retrain" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 Huấn luyện lại
               </Button>
             </div>
@@ -136,7 +136,7 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
       <CardContent>
         {error && <div className="text-xs text-danger-ink">{error}</div>}
         {status?.problem && (
-          <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             {PROBLEM_TEXT[status.problem] || "Mô hình không chạy."} Hệ thống chỉ còn dùng luật từ khóa nên dễ bỏ sót chủ đề hơn.
           </p>
         )}
@@ -149,7 +149,7 @@ export function LocalModelCard({ role, onToast }: { role: RoleType; onToast?: (m
                 { label: "Nhãn từ kiểm duyệt", val: status.data?.human_review_records ?? 0 },
                 { label: "Nhãn mới chờ học", val: status.human_review_records_available ?? 0 },
               ].map((x) => (
-                <div key={x.label} className="rounded-lg border border-line bg-inset p-2.5">
+                <div key={x.label} className="rounded-lg border border-line bg-inset p-3">
                   <div className="text-[11px] text-soft">{x.label}</div>
                   <div className="mt-0.5 font-semibold tabular-nums text-ink">{x.val}</div>
                 </div>

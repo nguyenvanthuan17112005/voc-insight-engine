@@ -202,7 +202,7 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                   onClick={onCancel}
                   disabled={busy}
                   aria-label="Đóng"
-                  className="cursor-pointer rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  className="ui-icon-btn -mr-1.5 -mt-1"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -288,7 +288,7 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-line px-5 py-3.5">
+              <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
                 <Button type="button" size="sm" onClick={onCancel} disabled={busy}>
                   Hủy
                 </Button>
@@ -298,7 +298,7 @@ export function ActionDecisionDialog({ target, busy, serverError, onCancel, onCo
                   disabled={busy || (touched && invalid)}
                   className={`${copy.confirmCls}`}
                 >
-                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                   {copy.confirm}
                 </Button>
               </div>

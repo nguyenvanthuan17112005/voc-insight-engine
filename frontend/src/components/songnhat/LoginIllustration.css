@@ -6,7 +6,7 @@
   position:relative;isolation:isolate;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
   color:var(--a-text);overflow:hidden;padding:clamp(30px,3.35vw,55px);padding-bottom:clamp(26px,2.6vw,45px);
   background:radial-gradient(120% 80% at 70% 30%,var(--a-glow) 0,var(--a-bg) 70%) var(--a-bg);border:1px solid var(--a-edge);
-  border-radius:23px;text-align:left;font:400 16px/1.55 Inter,system-ui,sans-serif;
+  border-radius:24px;text-align:left;font:400 16px/1.55 Inter,system-ui,sans-serif;
 }
 .night .snv-art{
   --a-bg:#0d201b; --a-glow:#173b31; --a-text:#f7f8fa; --a-dim:#c2d0ca; --a-pos:#5ee9b5; --a-neg:#ff8196;
@@ -27,7 +27,7 @@
 .snv-art .snv-art-copy span{font-size:clamp(15px,1.14vw,17px);display:block;max-width:43ch;color:var(--a-dim);text-wrap:pretty}
 .snv-art .snv-art-copy em,.snv-art .snv-art-copy b{font:inherit;color:var(--a-pos)}
 .snv-art .snv-art-copy b{color:var(--a-neg)}
-.snv-art .snv-art-controls{display:flex;gap:10px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums;margin-top:18px}
+.snv-art .snv-art-controls{display:flex;gap:12px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums;margin-top:16px}
 .snv-art .snv-art-controls span{margin-right:auto;letter-spacing:.04em}
 .snv-art button{background:none;display:grid;place-items:center;color:inherit;border:1px solid var(--a-line);border-radius:50%;height:44px;width:44px;padding:0;cursor:pointer}
 .snv-art button:hover{background:var(--a-hover)}

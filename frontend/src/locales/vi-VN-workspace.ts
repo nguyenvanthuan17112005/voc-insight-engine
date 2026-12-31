@@ -7,7 +7,7 @@ export const VI_WORKSPACE = {
   },
   sidebar: {
     brandName: "SongNhat VoC",
-    subtitle: "Phân tích tiếng nói khách hàng",
+    subtitle: "Phân tích phản hồi",
     backToSite: "Trang chủ",
     signOut: "Đăng xuất",
     accessRole: "Vai trò hiện tại",

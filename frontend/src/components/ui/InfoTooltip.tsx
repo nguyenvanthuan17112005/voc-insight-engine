@@ -74,7 +74,7 @@ export function InfoTooltip({
           id={tipId}
           role="tooltip"
           style={{ left: offset, width: TIP_WIDTH }}
-          className="absolute top-full z-40 mt-1.5 max-w-[calc(100vw-16px)] rounded-lg border border-slate-200 bg-white p-2.5 text-left text-xs font-normal leading-relaxed text-slate-700 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+          className="absolute top-full z-40 mt-1.5 max-w-[calc(100vw-16px)] rounded-xl border border-slate-200 bg-white p-3 text-left text-xs font-normal leading-relaxed text-slate-700 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
         >
           {content}
         </div>

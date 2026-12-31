@@ -51,7 +51,7 @@ function ClaimEvidence({
           title={`Mở phản hồi gốc ${sp.record_id}`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1 text-xs font-medium text-ink transition hover:border-emerald-600 hover:text-emerald-800 dark:hover:border-emerald-400 dark:hover:text-emerald-300"
         >
-          <Eye className="h-3 w-3" aria-hidden="true" />
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
           {sp.record_id}
           {sp.sentiment && <span className="font-normal">· {sentimentLabelVi(sp.sentiment)}</span>}
         </button>
@@ -248,7 +248,7 @@ export function ReportsView({
       <div className="ui-card flex flex-wrap items-center justify-between gap-3 border-rose-200 bg-rose-50/80 p-5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
         <span>Không thể tải dữ liệu báo cáo: {error}</span>
         <Button size="sm" onClick={onReload}>
-          <RefreshCw className="h-3.5 w-3.5" /> Thử lại
+          <RefreshCw className="h-4 w-4" /> Thử lại
         </Button>
       </div>
     );
@@ -378,7 +378,7 @@ export function ReportsView({
       className="space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg bg-slate-200/60 p-1 max-sm:w-full dark:bg-zinc-800/70">
+        <div className="ui-tabs max-sm:w-full">
           {(
             [
               { id: "reports", label: "Báo cáo", n: allReports.length },
@@ -390,11 +390,9 @@ export function ReportsView({
               type="button"
               aria-pressed={tab === t.id}
               onClick={() => onTab(t.id)}
-              className={`min-h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors max-sm:min-h-10 max-sm:flex-1 ${
-                tab === t.id ? "bg-white text-ink shadow-2xs dark:bg-zinc-950" : "text-soft hover:text-ink"
-              }`}
+              className="ui-tab max-sm:flex-1"
             >
-              {t.label} <span className="ml-1 tabular-nums opacity-75">{formatNumberVi(t.n)}</span>
+              {t.label} <span className="tabular-nums opacity-75">{formatNumberVi(t.n)}</span>
             </button>
           ))}
         </div>
@@ -418,13 +416,16 @@ export function ReportsView({
         <>
           <section className="ui-card overflow-hidden" aria-label="Danh sách báo cáo">
             <div className="flex flex-wrap items-center gap-2 p-4">
+              <div className="relative max-sm:w-full">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-soft" />
               <input
-                aria-label="Tìm mã báo cáo"
-                value={reportQuery}
-                onChange={(e) => setReportQuery(e.target.value)}
-                placeholder="Tìm mã hoặc phạm vi"
-                className="ui-field w-full sm:w-64"
+                  aria-label="Tìm mã báo cáo"
+                  value={reportQuery}
+                  onChange={(e) => setReportQuery(e.target.value)}
+                  placeholder="Tìm mã hoặc phạm vi"
+                  className="ui-field w-full pl-9 sm:w-64"
               />
+            </div>
               <select
                 aria-label="Lọc trạng thái báo cáo"
                 value={statusFilter}
@@ -489,7 +490,7 @@ export function ReportsView({
                             {r.status === "under_review" && role !== "analyst" && (
                               <>
                                 <Button variant="primary" size="sm" disabled={locked} onClick={() => handleTransitionReport(rowId, "approved")}>
-                                  {approvingId === rowId && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                                  {approvingId === rowId && <Loader2 className="h-4 w-4 animate-spin" />}
                                   {VI_WORKSPACE.reports.approveBtn}
                                 </Button>
                                 <Button size="sm" disabled={locked} onClick={() => handleTransitionReport(rowId, "rejected")}>
@@ -535,7 +536,7 @@ export function ReportsView({
                           ).catch((e) => onToast(e.message))
                         }
                       >
-                        {ex.fmt === "pdf" && <Download className="h-3.5 w-3.5" />} {ex.label}
+                        {ex.fmt === "pdf" && <Download className="h-4 w-4" />} {ex.label}
                       </Button>
                     ))}
                   </div>
@@ -577,7 +578,7 @@ export function ReportsView({
                 ) : (
                   <ul className="divide-y divide-line px-5 pb-2">
                     {filteredClaims.map((c) => (
-                      <li key={c.claim_id} className="space-y-2.5 py-4 text-[13px]">
+                      <li key={c.claim_id} className="space-y-3 py-4 text-[13px]">
                         <p className="text-sm leading-relaxed text-ink">
                           {humanizeBackendText(c.statement)} <span className="text-xs whitespace-nowrap text-soft">{c.claim_id}</span>
                         </p>

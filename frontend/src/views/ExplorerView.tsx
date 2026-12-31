@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Edit3,
+  Pencil,
   Eye,
   XCircle,
 } from "lucide-react";
@@ -50,7 +50,7 @@ function renderVerificationBadge(it: FeedbackItem) {
   if (it.label_stage === "reviewed" || it.label_stage === "approved") {
     return (
       <Badge variant="positive" className="shrink-0 whitespace-nowrap gap-1">
-        <CheckCircle2 className="h-3 w-3 shrink-0" />
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
         {VI_WORKSPACE.explorer.verifiedLabel}
       </Badge>
     );
@@ -58,7 +58,7 @@ function renderVerificationBadge(it: FeedbackItem) {
   if (it.label_stage === "rejected") {
     return (
       <Badge variant="negative" className="shrink-0 whitespace-nowrap gap-1">
-        <XCircle className="h-3 w-3 shrink-0" />
+        <XCircle className="h-3.5 w-3.5 shrink-0" />
         Đã từ chối
       </Badge>
     );
@@ -130,7 +130,7 @@ export function ExplorerView({
       {loading && items.length === 0 && <ListDetailSkeleton />}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-danger-ink dark:border-rose-900 dark:bg-rose-950/40">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-danger-ink dark:border-rose-900 dark:bg-rose-950/40">
           {error}
         </div>
       )}
@@ -272,7 +272,7 @@ export function ExplorerView({
                   disabled={filters.page <= 1}
                   onClick={() => goToPage(Math.max(1, filters.page - 1))}
 >
-                  <ChevronLeft className="h-3.5 w-3.5" /> Trước
+                  <ChevronLeft className="h-4 w-4" /> Trước
                 </Button>
                 <Button
                   size="sm"
@@ -280,7 +280,7 @@ export function ExplorerView({
                   onClick={() => goToPage(Math.min(totalPages, filters.page + 1))}
                   className="min-h-10 rounded-lg sm:min-h-0 font-sans text-xs normal-case shadow-none"
                 >
-                  Sau <ChevronRight className="h-3.5 w-3.5" />
+                  Sau <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
             </div>
@@ -350,7 +350,7 @@ export function ExplorerView({
                   <span className="text-xs font-semibold text-soft">Chủ đề</span>
                   {onEditLabels && (
                     <Button size="sm" onClick={() => onEditLabels(selected.record_id)}>
-                      <Edit3 className="h-3.5 w-3.5" /> Sửa nhãn
+                      <Pencil className="h-4 w-4" /> Sửa nhãn
                     </Button>
                   )}
                 </div>
@@ -404,7 +404,7 @@ export function ExplorerView({
                 onClick={() => onInspect(selected.record_id)}
                 className="w-full"
               >
-                <Eye className="h-3.5 w-3.5" />
+                <Eye className="h-4 w-4" />
                 Xem đầy đủ bằng chứng
               </Button>
                 </motion.div>

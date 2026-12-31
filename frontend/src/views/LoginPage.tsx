@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, BarChart3, CheckCircle2, Eye, EyeOff, ListChecks, Loader2, LogIn, Moon, Sun, UserCog, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { SongNhatMark } from "@/components/brand/SongNhatLogo";
-import { VoCIcon, type VoCIconName } from "@/components/landing/VoCIcon";
 import { LoginIllustration } from "@/components/songnhat/LoginIllustration";
 import { PasswordHelp } from "@/components/songnhat/PasswordHelp";
 import { fetchDemoAccountsEnabled, loginWithCredentials, loginWithDemoAccount } from "@/lib/api";
@@ -26,25 +25,25 @@ const QUICK_ROLES: readonly {
   account: string;
   label: string;
   hint: string;
-  iconName: VoCIconName;
+  icon: LucideIcon;
 }[] = [
   {
     account: "administrator",
     label: "Quản trị viên",
     hint: "Toàn quyền",
-    iconName: "user-gear",
+    icon: UserCog,
   },
   {
     account: "reviewer",
     label: "Kiểm duyệt viên",
     hint: "Duyệt nhãn",
-    iconName: "list-checks",
+    icon: ListChecks,
   },
   {
     account: "analyst",
     label: "Phân tích viên",
     hint: "Phân tích",
-    iconName: "chart-bar",
+    icon: BarChart3,
   },
 ];
 
@@ -205,7 +204,7 @@ export function LoginPage({
         <main>
           <div className="tools">
             <button type="button" id="back" onClick={onBackToSite}>
-              <VoCIcon name="arrow-left" size={18} variant="regular" className="vocBackIcon" />
+              <ArrowLeft className="vocBackIcon h-4 w-4 shrink-0" aria-hidden="true" />
               Quay lại trang chủ
             </button>
 
@@ -218,13 +217,7 @@ export function LoginPage({
                 aria-pressed={Boolean(dark)}
                 title={themeAriaLabel}
               >
-                <VoCIcon
-                  key={dark ? "sun" : "moon"}
-                  name={dark ? "sun" : "moon"}
-                  size={19}
-                  variant="regular"
-                  className="vocThemeIcon pub-theme-icon"
-                />
+                {dark ? <Sun key="sun" className="vocThemeIcon pub-theme-icon h-4 w-4 shrink-0" aria-hidden="true" /> : <Moon key="moon" className="vocThemeIcon pub-theme-icon h-4 w-4 shrink-0" aria-hidden="true" />}
                 <span>{dark ? "Sáng" : "Tối"}</span>
               </button>
             )}
@@ -329,11 +322,7 @@ export function LoginPage({
                     aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                     onClick={handleTogglePasswordVisibility}
                   >
-                    <VoCIcon
-                      name={showPassword ? "eye-slash" : "eye"}
-                      size={19}
-                      variant="regular"
-                    />
+                    {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
                   </button>
                 </div>
                 {passwordError && (
@@ -373,7 +362,7 @@ export function LoginPage({
                 ) : (
                   <>
                     Đăng nhập{" "}
-                    <VoCIcon name="sign-in" size={19} variant="regular" className="vocSubmitIcon" />
+                    <LogIn className="vocSubmitIcon h-4 w-4" aria-hidden="true" />
                   </>
                 )}
               </button>
@@ -398,12 +387,7 @@ export function LoginPage({
                         {busy ? (
                           <Loader2 className="vocSpin vocRoleIcon" aria-hidden="true" />
                         ) : (
-                          <VoCIcon
-                            name={item.iconName}
-                            size={25}
-                            variant="duotone"
-                            className="vocRoleIcon"
-                          />
+                          <item.icon className="vocRoleIcon" aria-hidden="true" />
                         )}
                         <span>{item.label}</span>
                         <span>{item.hint}</span>

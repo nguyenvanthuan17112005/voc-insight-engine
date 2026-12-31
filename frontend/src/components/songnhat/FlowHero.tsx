@@ -36,7 +36,7 @@ export const FLOW_RECORDS: readonly Record_[] = [
 const sentence = (r: Record_) => r.before + r.good + r.mid + r.bad + r.after;
 
 function Arrow({ down = false }: { down?: boolean }) {
-  return <svg className="snv-arrow" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+  return <svg className="snv-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d={down ? "M12 4v16m-7-7 7 7 7-7" : "M7 17 17 7M8 7h9v9"} />
   </svg>;
 }

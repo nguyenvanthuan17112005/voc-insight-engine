@@ -184,7 +184,7 @@ export function SimulationCard({ role, onToast, onRefresh }: Props) {
         )}
         {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
 
-        {info.enabled && (<div className="grid items-start gap-6 lg:grid-cols-2">
+        {info.enabled && (<div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <div>
             <label htmlFor="sim-preset" className={LABEL}>Kiểu dữ liệu</label>
@@ -298,7 +298,7 @@ export function SimulationCard({ role, onToast, onRefresh }: Props) {
         )}
 
         </div>
-        <div className="min-w-0 space-y-3 rounded-xl bg-inset p-4 text-sm lg:min-h-[22rem]">
+        <div className="min-w-0 space-y-3 rounded-lg bg-inset p-4 text-sm lg:min-h-[22rem]">
           <h3 className="ui-title">Xem trước</h3>
           {!preview ? (
             <p className="text-soft">{total === 0 ? "Chưa chọn phản hồi nào." : "Đang tạo mẫu…"}</p>

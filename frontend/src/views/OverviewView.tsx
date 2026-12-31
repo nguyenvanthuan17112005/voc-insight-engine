@@ -139,7 +139,7 @@ export function OverviewView({
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* 1. The answer */}
-        <section aria-labelledby="ov-mood" className="ui-card p-5 sm:p-6 xl:col-span-7">
+        <section aria-labelledby="ov-mood" className="ui-card p-5 xl:col-span-7">
           <div className="flex items-center gap-1.5">
             <h2 id="ov-mood" className={cardTitle}>
               Cảm xúc khách hàng
@@ -206,7 +206,7 @@ export function OverviewView({
         </section>
 
         {/* 2. What to do about it */}
-        <section aria-labelledby="ov-tasks" className="ui-card flex flex-col p-5 sm:p-6 xl:col-span-5">
+        <section aria-labelledby="ov-tasks" className="ui-card flex flex-col p-5 xl:col-span-5">
           <h2 id="ov-tasks" className={cardTitle}>
             Việc cần làm
           </h2>
@@ -256,7 +256,7 @@ export function OverviewView({
         </section>
 
         {/* 3. Themes: bar length is volume, so the red parts share one baseline and can be compared */}
-        <section aria-labelledby="ov-themes" className="ui-card p-5 sm:p-6 xl:col-span-7">
+        <section aria-labelledby="ov-themes" className="ui-card p-5 xl:col-span-7">
           <div className="flex items-baseline justify-between gap-3">
             <div className="flex items-center gap-1.5">
               <h2 id="ov-themes" className={cardTitle}>
@@ -305,19 +305,15 @@ export function OverviewView({
         </section>
 
         {/* 4. Everything else, one view at a time */}
-        <section aria-label="Số liệu chi tiết" className="ui-card flex flex-col p-5 sm:p-6 xl:col-span-5">
-          <div className="flex rounded-lg bg-slate-100 p-1 dark:bg-zinc-800/70">
+        <section aria-label="Số liệu chi tiết" className="ui-card flex flex-col p-5 xl:col-span-5">
+          <div className="ui-tabs flex">
             {tabs.map((x) => (
               <button
                 key={x.id}
                 type="button"
                 aria-pressed={tab === x.id}
                 onClick={() => setTab(x.id)}
-                className={`min-h-9 flex-1 cursor-pointer whitespace-nowrap rounded-md px-1.5 text-[13px] font-medium transition-colors ${
-                  tab === x.id
-                    ? "bg-white text-ink shadow-2xs dark:bg-zinc-950"
-                    : "text-soft hover:text-slate-900 dark:hover:text-zinc-100"
-                }`}
+                className="ui-tab flex-1 px-1.5"
               >
                 {x.label}
               </button>

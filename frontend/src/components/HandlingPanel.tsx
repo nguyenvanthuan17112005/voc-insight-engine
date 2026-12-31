@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { CheckCircle2, UserPlus, UserRoundCheck } from "lucide-react";
+import { CheckCircle2, UserPlus, UserCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiRequest, formatKw } from "@/lib/api";
@@ -75,7 +75,7 @@ export function HandlingPanel({ item, role, onAssigned, onGoReports, className =
         {h.state === "done" ? (
           <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-ink" />
         ) : (
-          <UserRoundCheck className="h-5 w-5 shrink-0 text-soft" />
+          <UserCheck className="h-5 w-5 shrink-0 text-soft" />
         )}
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-semibold break-words text-ink">{h.owner}</div>
