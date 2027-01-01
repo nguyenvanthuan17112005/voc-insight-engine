@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import "./GuideSections.css";
 import { FlowHero } from "./FlowHero";
+import { IntroFilm, type IntroFilmHandle } from "./IntroFilm";
 
 export type GuideRole = "administrator" | "reviewer" | "analyst";
 type Theme = "light" | "dark";
@@ -278,7 +279,7 @@ function useRiseOnScroll() {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!root.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const blocks = [...root.current.querySelectorAll<HTMLElement>("#roles h2,#roles article,#questions>div,#help>div")]
+    const blocks = [...root.current.querySelectorAll<HTMLElement>("#film>div,#roles h2,#roles article,#questions>div,#help>div")]
       .filter(el => el.getBoundingClientRect().top > innerHeight);
     const io = new IntersectionObserver(entries => entries.forEach(e => {
       // Jumped past by a menu link: show it without making the reader wait.
@@ -294,9 +295,11 @@ function useRiseOnScroll() {
 
 export function GuideSections({ theme, activeRole }: GuideProps) {
   const root = useRiseOnScroll();
+  const film = useRef<IntroFilmHandle>(null);
   return (
     <div className="snv" data-theme={theme} ref={root}>
-      <FlowHero theme={theme}/>
+      <FlowHero theme={theme} onWatchFilm={() => film.current?.watch()}/>
+      <IntroFilm ref={film}/>
       <RoleOverview activeRole={activeRole}/>
       <QuestionExamples/>
       <AccessHelp/>

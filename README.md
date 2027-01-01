@@ -375,4 +375,4 @@ Một số nhóm test đáng chú ý:
 
 ---
 
-Tài liệu liên quan: [Kiến trúc](docs/architecture.md) · [Quyết định cấu hình AI](docs/decisions/ai-config.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md)
+Tài liệu liên quan: [Kiến trúc](docs/architecture.md) · [Vận hành](docs/van-hanh.md) · [Cấu hình chủ đề](docs/cau-hinh-chu-de.md) · [Quy trình kiểm duyệt](docs/quy-trinh-kiem-duyet.md) · [Quyết định cấu hình AI](docs/decisions/ai-config.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md)

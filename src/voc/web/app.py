@@ -81,11 +81,13 @@ CONTENT_TYPES = {
     ".jpeg": "image/jpeg",
     ".png": "image/png",
     ".webp": "image/webp",
+    ".mp4": "video/mp4",
     ".woff2": "font/woff2",
     ".woff": "font/woff",
 }
 _GZIP_TEXT_EXTS = {".js", ".css", ".html", ".svg", ".json", ".map", ".txt"}
 _GZIP_CACHE: dict[tuple[str, int, int], bytes] = {}
+_BYTE_RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
 
 MIN_GZIP_JSON_BYTES = 1024
 _INLINE_SCRIPT_RE = re.compile(rb"<script(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
@@ -325,6 +327,10 @@ def make_handler(store, login_limiter=None):
                     _CSP_CACHE[csp_key] = _content_security_policy(path.read_bytes())
                 self._csp = _CSP_CACHE[csp_key]
 
+            if ext == ".mp4":
+                self._send_video(path, stat.st_size, ctype)
+                return
+
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Cache-Control", cache_control)
@@ -353,6 +359,40 @@ def make_handler(store, login_limiter=None):
             self.end_headers()
             if not getattr(self, "_head_only", False):
                 self.wfile.write(raw)
+
+        def _send_video(self, path, size, ctype):
+            """Players ask for parts of a video: without them they cannot skip ahead, and Safari does not play at all."""
+            start, end, status = 0, size - 1, HTTPStatus.OK
+            wanted = _BYTE_RANGE_RE.fullmatch((self.headers.get("Range") or "").strip())
+            if wanted and any(wanted.groups()):
+                first, last = wanted.groups()
+                if first:
+                    start, end = int(first), min(int(last), size - 1) if last else size - 1
+                else:
+                    start = max(0, size - int(last))
+                status = HTTPStatus.PARTIAL_CONTENT
+                if start > end:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Accept-Ranges", "bytes")
+            if status == HTTPStatus.PARTIAL_CONTENT:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.end_headers()
+            if getattr(self, "_head_only", False):
+                return
+            with path.open("rb") as video:
+                video.seek(start)
+                left = end - start + 1
+                while left > 0 and (part := video.read(min(left, 256 * 1024))):
+                    self.wfile.write(part)
+                    left -= len(part)
 
         def _send_bytes(self, raw, ctype, filename=None):
             self.send_response(HTTPStatus.OK)

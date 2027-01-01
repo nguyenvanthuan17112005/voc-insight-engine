@@ -6,7 +6,7 @@ import { PUB_EASE } from "./GridShell";
 
 export type PublicRoute = "landing" | "about";
 
-export type GuideNavTarget = "top" | "roles" | "questions" | "help";
+export type GuideNavTarget = "top" | "film" | "roles" | "questions" | "help";
 
 interface PublicNavProps {
   active: PublicRoute;
@@ -20,6 +20,7 @@ interface PublicNavProps {
 }
 
 const GUIDE_LINKS: { id: GuideNavTarget; label: string }[] = [
+  { id: "film", label: "Video" },
   { id: "roles", label: "Vai trò" },
   { id: "questions", label: "Trợ lý AI" },
   { id: "help", label: "Hỗ trợ" },

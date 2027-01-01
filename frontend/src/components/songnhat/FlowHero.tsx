@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as RPointerEvent } from "react";
 import { useReducedMotion } from "motion/react";
+import { Play } from "lucide-react";
 import { THEME_LABELS } from "@/lib/api";
 import { CHANNEL_LABEL } from "@/lib/labels";
 import { weaveSilkRibbon } from "./silkRenderer";
@@ -308,7 +309,7 @@ function jump(id: string, block: ScrollLogicalPosition = "start") {
   document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block });
 }
 
-export function FlowHero({ theme = "dark" }: { theme?: "light" | "dark" }) {
+export function FlowHero({ theme = "dark", onWatchFilm }: { theme?: "light" | "dark"; onWatchFilm: () => void }) {
   const still = Boolean(useReducedMotion());
   const isDark = theme === "dark";
   const flowRef = useRef<HTMLDivElement | null>(null);
@@ -532,7 +533,7 @@ export function FlowHero({ theme = "dark" }: { theme?: "light" | "dark" }) {
             <p className="snv-flow-lead">Tách từng ý trong phản hồi để nhân viên kiểm tra trước khi đưa vào báo cáo.</p>
             <div className="snv-flow-actions">
               <button type="button" className="snv-pill" onClick={replay}>Xem phân tích <Arrow /></button>
-              <button type="button" className="snv-flow-link" onClick={() => jump("stream")}>Dòng phản hồi <Arrow down /></button>
+              <button type="button" className="snv-flow-link" onClick={() => { onWatchFilm(); jump("film"); }}><Play size={16} aria-hidden="true" /> Xem video 39 giây</button>
             </div>
           </div>
           <div className="snv-card-intro" onAnimationEnd={e => { if (e.target === e.currentTarget) setIntroDone(true); }}>

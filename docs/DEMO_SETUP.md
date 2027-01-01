@@ -1,5 +1,7 @@
 # Hướng dẫn Setup & Chạy Demo (`src/voc` + Google Colab Pro + `NGROK_AUTHTOKEN`)
 
+> Tài liệu này viết cho giao diện cũ (`/employee`, `/customer`). Cài đặt và chạy giao diện hiện tại: xem [README, mục 9](../README.md#9-cài-đặt-và-chạy).
+
 ## 1. Yêu cầu môi trường
 - **Python 3.11+** (lõi `src/voc` chỉ dùng thư viện chuẩn — **không cần `pip install`**, không cần Docker hay Rust).
 - *(Tùy chọn)* Tài khoản **Google Colab** (khuyên dùng Colab Pro GPU **L4** hoặc **T4**; có thể chạy độc lập bằng bộ luật + phủ định tiếng Việt không cần Colab).
@@ -11,8 +13,8 @@
 
 ### Windows (PowerShell)
 ```powershell
-git clone https://github.com/Trungnef1/voc-insight-engine.git
-cd voc-insight-engine
+git clone https://github.com/thanhdz12344/voc-full.git
+cd voc-full
 
 $env:PYTHONPATH="src"
 python -m voc.web.app --host 127.0.0.1 --port 8000
@@ -20,8 +22,8 @@ python -m voc.web.app --host 127.0.0.1 --port 8000
 
 ### macOS / Linux
 ```bash
-git clone https://github.com/Trungnef1/voc-insight-engine.git
-cd voc-insight-engine
+git clone https://github.com/thanhdz12344/voc-full.git
+cd voc-full
 
 PYTHONPATH=src python3 -m voc.web.app --host 127.0.0.1 --port 8000
 ```

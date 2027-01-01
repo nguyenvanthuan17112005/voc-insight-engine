@@ -31,6 +31,7 @@ frontend/dist/
 *.log
 *.mp4
 *.webm
+!frontend/public/songnhat/gioi-thieu.mp4
 videos/
 docs/reference/**/output/
 docs/reference/**/artifacts/

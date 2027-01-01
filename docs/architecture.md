@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống thực tế — Song Nhật VoC Insight Engine
 
-Tài liệu này mô tả kiến trúc **đang chạy thực tế** trong mã nguồn (đối chiếu theo `docs/evidence/FULL_PROJECT_AUDIT/02_SYSTEM_ARCHITECTURE.md` và cập nhật sau Phase 1).
+Tài liệu này mô tả kiến trúc **đang chạy thực tế** trong mã nguồn (cập nhật ngày 01/01/2027).
 
 ## 1. Các thành phần chính
 
@@ -13,8 +13,13 @@ Tài liệu này mô tả kiến trúc **đang chạy thực tế** trong mã ng
   - Phân tích đầu vào: luật từ khóa/phủ định/ưu tiên + mô hình logistic regression cục bộ (`numpy`, `models/local_voc_model/`).
   - Trợ lý AI (`answer_copilot_safe`): truy vấn xác định trên SQLite, tùy chọn LLM/embedding cục bộ qua Ollama (`127.0.0.1`), kiểm tra số liệu & từ chối ngoài phạm vi RFP.
 
+- **Thử trực tiếp (`/api/ai/live`, `src/voc/ai/live_breakdown.py`)**: phân tích một câu bất kỳ và trả từng bước cho màn `#workspace/live`. Câu thử không được lưu.
+- **Dữ liệu mô phỏng (`/api/sim/*`, `src/voc/simulator.py`)**: tạo, xem trước, nhập và xóa phản hồi giả. Chỉ Kiểm duyệt viên và Quản trị viên được dùng.
+- **Vận hành (`src/voc/operations.py`, `src/voc/cli.py`)**: sao lưu, khôi phục kèm sổ xóa, dọn dữ liệu quá hạn, xuất toàn bộ. Cách dùng: [van-hanh.md](van-hanh.md).
+- **Đóng gói (`Dockerfile`)**: build giao diện, huấn luyện mô hình rồi chạy `scripts/start_web.py`. Chưa chạy thử trên máy chủ thật.
+
 ## 2. Luồng dữ liệu tóm tắt
 
 1. **Tiếp nhận**: CSV 3 schema / form nội bộ / webhook → kiểm tra cột, version, trùng lặp → `raw_records` (hợp lệ vào `items` `accepted`, lỗi vào `quarantined`; vẫn quét cờ ưu tiên an toàn).
 2. **Phân tích & Che PII**: `rules.analyze_text` + `local_model` (nếu bật) → gắn chủ đề, cảm xúc khía cạnh, cờ `needs_review`. Khi đọc cho `analyst`, che PII và ẩn trích dẫn nguyên văn (`SEC 04`).
-3. **Kiểm duyệt & Báo cáo**: `reviewer`/`administrator` kiểm duyệt hàng đợi (ưu tiên → `needs_review` → mới nhất) và tạo/duyệt báo cáo snapshot kèm trích dẫn.
+3. **Kiểm duyệt & Báo cáo**: `reviewer`/`administrator` kiểm duyệt hàng đợi (ưu tiên → câu máy dễ sai → kiểm tra ngẫu nhiên, xem [quy-trinh-kiem-duyet.md](quy-trinh-kiem-duyet.md)) và tạo/duyệt báo cáo snapshot kèm trích dẫn.
